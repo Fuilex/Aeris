@@ -191,6 +191,7 @@ public sealed class AirPodsManager : IDisposable
             _noiseCoordinator.ResetState();
             _mediaService.Reset();
             _batteryAggregator.Reset();
+            _state = _state with { HasReceivedHardwareCustomEq = false };
         }
 
         var nextState = _state with
@@ -419,6 +420,13 @@ public sealed class AirPodsManager : IDisposable
                 });
                 break;
             }
+            case AacpParsedEvent.CustomEqReceived eq:
+                UpdateState(_state with
+                {
+                    CustomEq = eq.Settings.Clamped(),
+                    HasReceivedHardwareCustomEq = true
+                });
+                break;
         }
     }
 
@@ -542,6 +550,62 @@ public sealed class AirPodsManager : IDisposable
             UpdateState(_state with { MicrophoneMode = mode });
         }
     }
+
+    public CustomEqSupportStatus GetCustomEqSupportStatus() =>
+        DeviceCapabilitiesService.EvaluateCustomEqSupport(
+            _state.ResolvedModel,
+            _state.FirmwareVersion,
+            _state.HasReceivedHardwareCustomEq,
+            _state.IsAdvancedControlAvailable,
+            IsDemoMode);
+
+    public async Task<bool> SetCustomEqAsync(CustomEqSettings settings)
+    {
+        var clamped = settings.Clamped();
+        if (IsDemoMode)
+        {
+            UpdateState(_state with
+            {
+                CustomEq = clamped,
+                HasReceivedHardwareCustomEq = _state.IsAdvancedControlAvailable
+            });
+            return true;
+        }
+
+        if (!_aapClient.IsConnected)
+            return false;
+
+        bool sent = await _aapClient.SendCustomEqAsync(clamped).ConfigureAwait(false);
+        if (sent)
+        {
+            UpdateState(_state with { CustomEq = clamped });
+        }
+        else
+        {
+            // Re-broadcast confirmed state if write failed
+            UpdateState(_state);
+        }
+        return sent;
+    }
+
+    public Task<bool> SetCustomEqModeAsync(CustomEqMode mode) =>
+        SetCustomEqAsync(_state.CustomEq.WithMode(mode));
+
+    public Task<bool> SetCustomEqBandsAsync(int low, int mid, int high) =>
+        SetCustomEqAsync(_state.CustomEq.WithBands(low, mid, high));
+
+    public Task<bool> ResetCustomEqAsync() =>
+        SetCustomEqAsync(_state.CustomEq.ResetBands());
+
+    public Task<NowPlayingInfo> GetNowPlayingAsync() =>
+        IsDemoMode
+            ? Task.FromResult(new NowPlayingInfo("The Warning", "Neverending White Lights", false, true, null))
+            : NowPlayingMediaService.GetCurrentAsync();
+
+    public Task<bool> ToggleNowPlayingAsync() =>
+        IsDemoMode
+            ? Task.FromResult(true)
+            : NowPlayingMediaService.TogglePlayPauseAsync();
 
     public void SetVolume(float level01)
     {

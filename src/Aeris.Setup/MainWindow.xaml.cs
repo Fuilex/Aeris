@@ -300,10 +300,10 @@ public partial class MainWindow : Window
     {
         Title = _isUninstallMode
             ? T("Aeris — Удаление", "Aeris — Uninstall")
-            : T("Aeris 2.2 — Установка", "Aeris 2.2 — Setup");
+            : T("Aeris 2.3 — Установка", "Aeris 2.3 — Setup");
         BtnLangToggle.Content = _isEnglish ? "RU" : "EN";
 
-        TxtWelcomeBadge.Text = T("УСТАНОВЩИК AERIS 2.2 • WINDOWS 11 X64", "AERIS 2.2 INSTALLER • WINDOWS 11 X64");
+        TxtWelcomeBadge.Text = T("УСТАНОВЩИК AERIS 2.3 • WINDOWS 11 X64", "AERIS 2.3 INSTALLER • WINDOWS 11 X64");
         TxtWelcomeTitle.Text = T("Добро пожаловать в Aeris", "Welcome to Aeris");
         TxtWelcomeSub.Text = T(
             "Нативное управление Apple AirPods для Windows 11 в эстетике Liquid Glass — с аппаратным шумоподавлением и точным зарядом 1%.",

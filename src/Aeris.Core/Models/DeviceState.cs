@@ -56,6 +56,7 @@ public sealed record DeviceCapabilities
     public bool HasChargingCase { get; init; } = true;
     public bool SupportsMicrophoneSelection { get; init; } = true;
     public bool SupportsPressHoldConfig { get; init; }
+    public bool SupportsCustomEq { get; init; }
 
     public bool SupportsAnyListeningModeControl =>
         SupportsNoiseCancellation || SupportsTransparency || SupportsAdaptive;
@@ -109,6 +110,9 @@ public sealed record AirPodsDeviceState
     public MicrophoneMode MicrophoneMode { get; init; } = MicrophoneMode.Automatic;
     public PressHoldAction PressHoldLeft { get; init; } = PressHoldAction.NoiseControl;
     public PressHoldAction PressHoldRight { get; init; } = PressHoldAction.NoiseControl;
+
+    public CustomEqSettings CustomEq { get; init; } = CustomEqSettings.Default;
+    public bool HasReceivedHardwareCustomEq { get; init; }
 
     public string? FirmwareVersion { get; init; }
     public string? SerialNumber { get; init; }

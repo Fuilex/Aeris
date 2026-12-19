@@ -27,4 +27,8 @@
     <Geometry x:Key="IconChevronRight">M9.5,6 L15.5,12 L9.5,18</Geometry>
     <Geometry x:Key="IconBluetooth">M7,7.5 L17,16.5 L12,21 L12,3 L17,7.5 L7,16.5</Geometry>
     <Geometry x:Key="IconInfoCircle">M12,3 A9,9 0 1,1 11.99,3 Z M12,10.5 L12,16.5 M12,7.2 L12,7.5</Geometry>
+    <Geometry x:Key="IconCheckmark">M5.2,12.5 L9.8,17.2 L18.8,7.2</Geometry>
+    <Geometry x:Key="IconPlay">M8.5,5.6 L18.8,12 L8.5,18.4 Z</Geometry>
+    <Geometry x:Key="IconPause">M7.5,5.5 H10.5 V18.5 H7.5 Z M13.5,5.5 H16.5 V18.5 H13.5 Z</Geometry>
+    <Geometry x:Key="IconMusicNote">M10,17.5 A2.5,2.5 0 1,1 7.5,15 C8.3,15 9,15.35 9.5,15.9 V7.2 L18.5,5.2 V14.5 A2.5,2.5 0 1,1 16,12 C16.8,12 17.5,12.35 18,12.9 V7.6 L11,9.1 V17.5 Z</Geometry>
 </ResourceDictionary>

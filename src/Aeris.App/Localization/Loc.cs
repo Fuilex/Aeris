@@ -210,4 +210,25 @@ public sealed class Loc : INotifyPropertyChanged
     public string WelcomeStep4Body => T(
         "Настройте запуск Aeris под себя. Любой параметр можно изменить позже в настройках.",
         "Customize how Aeris launches. You can change any preference later in Settings.");
+
+    // Hardware Custom Equalizer (iOS 27 AACP 0x63)
+    public string EqualizerTitle => T("Эквалайзер", "Equalizer");
+    public string EqualizerRecommended => T("Рекомендуемый", "Recommended");
+    public string EqualizerCustom => T("Пользовательский", "Custom");
+    public string EqualizerReset => T("Сбросить", "Reset");
+    public string EqualizerBandLow => T("НИЗКИЕ", "LOW");
+    public string EqualizerBandMid => T("СРЕДНИЕ", "MID");
+    public string EqualizerBandHigh => T("ВЫСОКИЕ", "HIGH");
+    public string EqualizerDescription => T(
+        "AirPods созданы для точной передачи музыки, фильмов, сериалов и вызовов. Если вы предпочитаете другой профиль звучания, можно настроить передачу любого воспроизводимого аудио. Настройки сохраняются прямо в памяти AirPods.",
+        "AirPods are designed and engineered by Apple to faithfully represent music, TV shows and movies, and calls. If you prefer a different sound profile, you can customize how AirPods represent any audio played. Settings are saved directly on your AirPods.");
+    public string EqualizerSyncedBadge => T("Сохранено в AirPods", "Saved on AirPods");
+    public string EqualizerFirmwareHint => T(
+        "Аппаратный эквалайзер требует прошивку AirPods с поддержкой iOS 27. Изменения отправляются напрямую в наушники.",
+        "Hardware Equalizer requires iOS 27-era AirPods firmware. Changes are written directly to your AirPods.");
+    public string EqualizerServiceRequiredHint => T(
+        "Для настройки аппаратного эквалайзера необходим активный канал службы AerisService.",
+        "An active AerisService control channel is required to configure the hardware Equalizer.");
+    public string EqualizerNoMediaTitle => T("Воспроизведите аудио", "Play audio to audition");
+    public string EqualizerNoMediaSubtitle => T("Настройки применяются мгновенно в AirPods", "Changes apply live directly on AirPods");
 }

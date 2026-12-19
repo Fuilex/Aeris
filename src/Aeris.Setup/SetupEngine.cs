@@ -19,7 +19,7 @@ public sealed record InstallResult(bool Success, bool RestartRequired, string? E
 
 public static class SetupEngine
 {
-    public const string AppVersion = "2.2.0";
+    public const string AppVersion = "2.3.0";
     public const string UsbIpInstallerName = "USBip-0.9.8.1-x64.exe";
     public const string UsbIpExpectedSha256 = "38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a";
     private const string PayloadResourceName = "Aeris.Setup.payload.zip";

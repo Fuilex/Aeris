@@ -128,6 +128,8 @@ def main() -> None:
     welcome_1 = Image.open(SRC_DIR / "welcome_1_dark.png")
     settings_dark = Image.open(SRC_DIR / "settings_dark.png")
     popup_dark = Image.open(SRC_DIR / "popup_dark.png")
+    eq_dark_path = SRC_DIR / "equalizer_dark.png"
+    eq_dark = Image.open(eq_dark_path) if eq_dark_path.exists() else None
 
     # 1. Hero Showcase: 3-up (Light AirPods Pro 2 | Center Dark AirPods Pro 2 | Dark AirPods Max)
     W, H = 1600, 820
@@ -173,22 +175,41 @@ def main() -> None:
     wel.save(wel_out, format="PNG", optimize=True)
     verify_stats(wel_out)
 
-    # 3. Settings & Connection Pop-up Showcase
+    # 3. Equalizer & Settings/Pop-up Showcase (Equalizer left, Settings + Pop-up right if available)
     W3, H3 = 1600, 780
     sp = make_studio_backdrop(W3, H3, "obsidian")
 
-    s_card = frame_window(settings_dark, 660, radius=15)
-    p_card = frame_window(popup_dark, 250, radius=15)
-
-    gap3 = 88
-    total_w3 = s_card.width + gap3 + p_card.width
-    sx = (W3 - total_w3) // 2
-    sy = (H3 - s_card.height) // 2
-    px = sx + s_card.width + gap3
-    py = (H3 - p_card.height) // 2
-
-    paste_with_shadow(sp, s_card, sx, sy, blur=30, dy=18, opacity=0.52)
-    paste_with_shadow(sp, p_card, px, py, blur=30, dy=18, opacity=0.55)
+    if eq_dark is not None:
+        e_card = frame_window(eq_dark, 668, radius=15)
+        s_card = frame_window(settings_dark, 668, radius=15)
+        p_card = frame_window(popup_dark, 210, radius=14)
+        gap3 = 48
+        total_w3 = e_card.width + gap3 + s_card.width + gap3 + p_card.width
+        if total_w3 > W3 - 80:
+            # 2-up ultra-clean: Hardware Equalizer + Settings
+            gap3 = 72
+            total_w3 = e_card.width + gap3 + s_card.width
+            ex = (W3 - total_w3) // 2
+            ey = (H3 - e_card.height) // 2
+            paste_with_shadow(sp, e_card, ex, ey, blur=30, dy=18, opacity=0.55)
+            paste_with_shadow(sp, s_card, ex + e_card.width + gap3, ey, blur=30, dy=18, opacity=0.52)
+        else:
+            ex = (W3 - total_w3) // 2
+            ey = (H3 - e_card.height) // 2
+            paste_with_shadow(sp, e_card, ex, ey, blur=30, dy=18, opacity=0.55)
+            paste_with_shadow(sp, s_card, ex + e_card.width + gap3, ey, blur=30, dy=18, opacity=0.52)
+            paste_with_shadow(sp, p_card, ex + e_card.width + gap3 + s_card.width + gap3, (H3 - p_card.height) // 2, blur=26, dy=16, opacity=0.52)
+    else:
+        s_card = frame_window(settings_dark, 660, radius=15)
+        p_card = frame_window(popup_dark, 250, radius=15)
+        gap3 = 88
+        total_w3 = s_card.width + gap3 + p_card.width
+        sx = (W3 - total_w3) // 2
+        sy = (H3 - s_card.height) // 2
+        px = sx + s_card.width + gap3
+        py = (H3 - p_card.height) // 2
+        paste_with_shadow(sp, s_card, sx, sy, blur=30, dy=18, opacity=0.52)
+        paste_with_shadow(sp, p_card, px, py, blur=30, dy=18, opacity=0.55)
 
     sp_out = OUT_DIR / "settings-popup.png"
     sp.save(sp_out, format="PNG", optimize=True)

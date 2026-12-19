@@ -4,7 +4,7 @@
 ; Licensed under GNU GPL-3.0. Service architecture & installer flow adapted from WPods v0.4.5.
 
 #define MyAppName "Aeris"
-#define MyAppVersion "2.2.0"
+#define MyAppVersion "2.3.0"
 #define MyAppPublisher "Aeris"
 #define MyAppExeName "Aeris.exe"
 #define UsbIpInstaller "USBip-0.9.8.1-x64.exe"

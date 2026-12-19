@@ -16,7 +16,9 @@ public static class AacpPacketBuilder
     public const ushort OpcodeControlCommand = 0x0009;
     public const ushort OpcodeRequestNotifications = 0x000F;
     public const ushort OpcodeMetadata = 0x001D;
+    public const ushort OpcodeEqFeatureEnable = 0x0029;
     public const ushort OpcodeFeatureFlags = 0x004D;
+    public const ushort OpcodeCustomEq = 0x0063;
 
     public const byte CmdMicMode = 0x01;
     public const byte CmdEarDetectionConfig = 0x0A;
@@ -79,4 +81,29 @@ public static class AacpPacketBuilder
 
     public static byte[] BuildSetOneBudAnc(bool enabled) =>
         BuildControlCommand(CmdOneBudAnc, enabled ? (byte)0x01 : (byte)0x02);
+
+    /// <summary>
+    /// Enables hardware Custom EQ writes on AirPods (raw AACP opcode 0x29).
+    /// Must be sent as a raw data packet (never wrapped inside control command 0x09)
+    /// right after RequestNotifications during the AACP handshake.
+    /// </summary>
+    public static byte[] BuildEqFeatureEnable() =>
+    [
+        0x04, 0x00, 0x04, 0x00,
+        0x29, 0x00,
+        0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+    ];
+
+    /// <summary>
+    /// Builds the 13-byte AACP Custom EQ frame (opcode 0x63) written directly to AirPods memory.
+    /// </summary>
+    public static byte[] BuildSetCustomEq(CustomEqSettings settings) =>
+        settings.ToPacket();
+
+    public static byte[] BuildSetCustomEq(bool customEnabled, int low, int mid, int high) =>
+        new CustomEqSettings(
+            customEnabled ? CustomEqMode.Custom : CustomEqMode.Recommended,
+            low,
+            mid,
+            high).ToPacket();
 }

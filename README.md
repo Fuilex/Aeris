@@ -49,9 +49,9 @@
       <sub><strong>First-Run Welcome Walkthrough</strong> &mdash; live theme/language picker and interactive listening-mode physics preview.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/settings-popup.png" width="100%" alt="In-window Settings view and instant connection pop-up card" />
+      <img src="docs/images/settings-popup.png" width="100%" alt="Hardware 3-band Equalizer and Settings view" />
       <br />
-      <sub><strong>Settings &amp; Connection Pop-up</strong> &mdash; grouped Liquid Glass preferences, service diagnostics, and instant connect card.</sub>
+      <sub><strong>Hardware Equalizer &amp; Settings</strong> &mdash; native iOS 27 3-band spline EQ persisted in AirPods memory alongside grouped preferences.</sub>
     </td>
   </tr>
 </table>
@@ -63,6 +63,7 @@
 | Area | Details |
 | :--- | :--- |
 | **Hardware Listening Modes** | Direct switching between Off, Transparency, Adaptive Audio, and Active Noise Cancellation over Apple's Accessory Protocol (`PSM 0x1001`) with two-way stem press synchronization. |
+| **Hardware Custom Equalizer** | Native iOS 27 3-band hardware equalizer (`0x63`, Recommended / Custom, Low / Mid / High 0–100) written directly to AirPods memory — no software DSP or Equalizer APO, synced automatically with iPhone/iPad/Mac. |
 | **1% Battery Telemetry** | Individual battery rings for Left, Right, and Charging Case (with last-known case timestamp fallback), plus a single-ring layout for AirPods Max. |
 | **Smart Audio Controls** | Conversation Awareness, Personalized Volume, and Automatic Ear Detection (auto-pause on remove, auto-resume on insert). |
 | **Liquid Glass Interface** | Native Windows 11 Desktop Acrylic (`DWMSBT_TRANSIENTWINDOW`), 60–240 Hz damped harmonic spring physics (`CompositionTarget.Rendering`), Light and Dark themes, and `Reduce Motion` support. |

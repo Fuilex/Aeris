@@ -18,6 +18,7 @@ public partial class SettingsView : UserControl
     public event EventHandler? BackRequested;
     public event EventHandler? AppearanceChanged;
     public event EventHandler? LanguageChanged;
+    public event EventHandler? EqualizerRequested;
     public event EventHandler? ReplayWelcomeRequested;
 
     public SettingsView()
@@ -68,6 +69,7 @@ public partial class SettingsView : UserControl
             LblAutoPause.Text = loc.AutoPauseLabel;
             LblAutoResume.Text = loc.AutoResumeLabel;
             LblAllowOff.Text = loc.AllowOffModeTitle;
+            LblSettingsEqualizer.Text = loc.EqualizerTitle;
             LblHotkey.Text = loc.HotkeysLabel;
             TxtHotkeyValue.Text = s.Hotkeys.CycleListeningMode;
 
@@ -126,6 +128,11 @@ public partial class SettingsView : UserControl
     public void RefreshAboutSection(AirPodsDeviceState state)
     {
         var loc = Loc.Current;
+        var caps = Aeris.Core.Services.DeviceCapabilitiesService.GetCapabilities(state.ResolvedModel);
+        RowSettingsEqualizer.Visibility = caps.SupportsCustomEq ? Visibility.Visible : Visibility.Collapsed;
+        DivSettingsEqualizer.Visibility = caps.SupportsCustomEq ? Visibility.Visible : Visibility.Collapsed;
+        ValSettingsEqualizer.Text = state.CustomEq.IsCustom ? loc.EqualizerCustom : loc.EqualizerRecommended;
+
         ValAboutName.Text = state.FriendlyName;
         string modelText = AirPodsModelCatalog.GetInfo(state.ResolvedModel).DisplayName;
         if (!string.IsNullOrWhiteSpace(state.AppleModelNumber))
@@ -197,6 +204,7 @@ public partial class SettingsView : UserControl
     }
 
     private void OnBackClick(object sender, RoutedEventArgs e) => BackRequested?.Invoke(this, EventArgs.Empty);
+    private void OnOpenEqualizerClick(object sender, MouseButtonEventArgs e) => EqualizerRequested?.Invoke(this, EventArgs.Empty);
     private void OnReplayWelcomeClick(object sender, RoutedEventArgs e) => ReplayWelcomeRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnAutoStartToggled(object sender, RoutedEventArgs e)

@@ -1,0 +1,274 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Aeris.App.Localization;
+using Aeris.App.Motion;
+using Aeris.Core.Models;
+using Aeris.Windows.Services;
+
+namespace Aeris.App.Views;
+
+public partial class EqualizerView : UserControl
+{
+    private AirPodsManager? _manager;
+    private readonly SpringValue _customRevealOpacity = new(0.0, 1.0, 0.24);
+    private readonly SpringValue _customRevealY = new(14.0, 0.88, 0.30);
+    private readonly DispatcherTimer _mediaPollTimer;
+
+    private bool _isCustomVisible;
+    private bool _isActive;
+    private byte[]? _lastThumbBytes;
+
+    public event EventHandler? BackRequested;
+
+    public EqualizerView()
+    {
+        InitializeComponent();
+
+        SpringInteraction.AttachPressScale(BackButton, 0.90);
+        SpringInteraction.AttachPressScale(BtnMediaPlayPause, 0.90);
+        SpringInteraction.AttachPressScale(BtnReset, 0.97);
+
+        _customRevealOpacity.Updated = (o, _) =>
+        {
+            double clamped = Math.Clamp(o, 0.0, 1.0);
+            CustomSection.Opacity = clamped;
+            if (!_isCustomVisible && clamped <= 0.02)
+                CustomSection.Visibility = Visibility.Collapsed;
+        };
+        _customRevealY.Updated = (y, _) => CustomSectionY.Y = y;
+
+        EqGraph.BandsChanged += OnGraphBandsChanged;
+
+        _mediaPollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _mediaPollTimer.Tick += async (_, _) => await RefreshNowPlayingAsync();
+    }
+
+    public void Bind(AirPodsManager manager)
+    {
+        _manager = manager;
+        RefreshUI(_manager.CurrentState, animate: false);
+    }
+
+    public void SetActive(bool active)
+    {
+        _isActive = active;
+        if (active)
+        {
+            _mediaPollTimer.Start();
+            if (_manager is not null)
+                RefreshUI(_manager.CurrentState, animate: false);
+            _ = RefreshNowPlayingAsync();
+        }
+        else
+        {
+            _mediaPollTimer.Stop();
+        }
+    }
+
+    public void RefreshTheme() => EqGraph.RefreshTheme();
+
+    public void RefreshUI(AirPodsDeviceState state, bool animate = true)
+    {
+        if (_manager is null) return;
+
+        var loc = Loc.Current;
+        loc.Language = _manager.Settings.Language;
+
+        TitleLabel.Text = loc.EqualizerTitle;
+        LblRecommended.Text = loc.EqualizerRecommended;
+        LblCustom.Text = loc.EqualizerCustom;
+        TxtDescription.Text = loc.EqualizerDescription;
+        TxtResetLabel.Text = loc.EqualizerReset;
+        EqGraph.SetLabels(loc.EqualizerBandLow, loc.EqualizerBandMid, loc.EqualizerBandHigh);
+
+        var support = _manager.GetCustomEqSupportStatus();
+        bool canControl = state.IsConnected && state.IsAdvancedControlAvailable && support != CustomEqSupportStatus.UnsupportedModel;
+
+        if (support == CustomEqSupportStatus.AapChannelRequired)
+        {
+            StatusNoticePill.Visibility = Visibility.Visible;
+            TxtStatusNotice.Text = loc.EqualizerServiceRequiredHint;
+        }
+        else if (support == CustomEqSupportStatus.FirmwareUnconfirmed)
+        {
+            StatusNoticePill.Visibility = Visibility.Visible;
+            string fwSuffix = !string.IsNullOrWhiteSpace(state.FirmwareVersion) ? $" ({state.FirmwareVersion})" : string.Empty;
+            TxtStatusNotice.Text = loc.EqualizerFirmwareHint + fwSuffix;
+        }
+        else
+        {
+            StatusNoticePill.Visibility = Visibility.Collapsed;
+        }
+
+        var eq = state.CustomEq.Clamped();
+        bool isCustom = eq.IsCustom;
+
+        CheckRecommended.Visibility = isCustom ? Visibility.Collapsed : Visibility.Visible;
+        CheckCustom.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+
+        RowRecommended.IsEnabled = canControl;
+        RowCustom.IsEnabled = canControl;
+        RowRecommended.Opacity = canControl ? 1.0 : 0.55;
+        RowCustom.Opacity = canControl ? 1.0 : 0.55;
+
+        EqGraph.SetInteractive(canControl && isCustom);
+        EqGraph.SetBands(eq.Low, eq.Mid, eq.High, animate: animate);
+
+        UpdateResetButtonState(eq.Low, eq.Mid, eq.High, canControl && isCustom);
+        UpdateCustomSectionVisibility(isCustom, animate: animate);
+    }
+
+    private void UpdateCustomSectionVisibility(bool visible, bool animate)
+    {
+        _isCustomVisible = visible;
+        if (visible)
+            CustomSection.Visibility = Visibility.Visible;
+
+        if (!animate || SpringScheduler.ShouldReduceMotion)
+        {
+            _customRevealOpacity.SnapTo(visible ? 1.0 : 0.0);
+            _customRevealY.SnapTo(visible ? 0.0 : 12.0);
+            CustomSection.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            return;
+        }
+
+        if (visible)
+        {
+            if (CustomSection.Opacity < 0.05)
+                _customRevealY.SnapTo(14.0);
+            _customRevealOpacity.SetTarget(1.0);
+            _customRevealY.SetTarget(0.0);
+        }
+        else
+        {
+            _customRevealOpacity.SetTarget(0.0);
+            _customRevealY.SetTarget(10.0);
+        }
+    }
+
+    private void UpdateResetButtonState(int low, int mid, int high, bool canControl)
+    {
+        bool isModified = low != CustomEqSettings.NeutralValue
+            || mid != CustomEqSettings.NeutralValue
+            || high != CustomEqSettings.NeutralValue;
+
+        BtnReset.IsEnabled = canControl && isModified;
+        TxtResetLabel.Foreground = (Brush)Application.Current.Resources[isModified ? "AccentBrush" : "TertiaryTextBrush"];
+    }
+
+    private async Task RefreshNowPlayingAsync()
+    {
+        if (!_isActive || _manager is null) return;
+
+        var info = await _manager.GetNowPlayingAsync();
+        var loc = Loc.Current;
+
+        if (!info.HasActiveSession || string.IsNullOrWhiteSpace(info.Title))
+        {
+            TxtMediaTitle.Text = loc.EqualizerNoMediaTitle;
+            TxtMediaArtist.Text = loc.EqualizerNoMediaSubtitle;
+            AlbumArtImage.Visibility = Visibility.Collapsed;
+            FallbackMusicGlyph.Visibility = Visibility.Visible;
+            SetPlayPauseGlyph(isPlaying: false);
+            return;
+        }
+
+        TxtMediaTitle.Text = info.Title;
+        TxtMediaArtist.Text = string.IsNullOrWhiteSpace(info.Artist) ? loc.EqualizerSyncedBadge : info.Artist;
+        SetPlayPauseGlyph(info.IsPlaying);
+
+        if (info.ThumbnailBytes is { Length: > 0 })
+        {
+            if (_lastThumbBytes is null || !_lastThumbBytes.SequenceEqual(info.ThumbnailBytes))
+            {
+                _lastThumbBytes = info.ThumbnailBytes;
+                try
+                {
+                    using var ms = new MemoryStream(info.ThumbnailBytes);
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.DecodePixelWidth = 96;
+                    bmp.StreamSource = ms;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    AlbumArtImage.Source = bmp;
+                    AlbumArtImage.Visibility = Visibility.Visible;
+                    FallbackMusicGlyph.Visibility = Visibility.Collapsed;
+                }
+                catch
+                {
+                    AlbumArtImage.Visibility = Visibility.Collapsed;
+                    FallbackMusicGlyph.Visibility = Visibility.Visible;
+                }
+            }
+        }
+        else
+        {
+            _lastThumbBytes = null;
+            AlbumArtImage.Visibility = Visibility.Collapsed;
+            FallbackMusicGlyph.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void SetPlayPauseGlyph(bool isPlaying)
+    {
+        MediaPlayPauseIcon.Data = (Geometry)Application.Current.Resources[isPlaying ? "IconPause" : "IconPlay"];
+        MediaPlayPauseIcon.Margin = isPlaying ? new Thickness(0) : new Thickness(2, 0, 0, 0);
+    }
+
+    private void OnBackClick(object sender, RoutedEventArgs e) =>
+        BackRequested?.Invoke(this, EventArgs.Empty);
+
+    private async void OnRecommendedClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_manager is null || !RowRecommended.IsEnabled) return;
+        await _manager.SetCustomEqModeAsync(CustomEqMode.Recommended);
+    }
+
+    private async void OnCustomClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_manager is null || !RowCustom.IsEnabled) return;
+        await _manager.SetCustomEqModeAsync(CustomEqMode.Custom);
+    }
+
+    private async void OnGraphBandsChanged(object? sender, (int Low, int Mid, int High) bands)
+    {
+        if (_manager is null) return;
+        UpdateResetButtonState(bands.Low, bands.Mid, bands.High, true);
+        await _manager.SetCustomEqBandsAsync(bands.Low, bands.Mid, bands.High);
+    }
+
+    private async void OnResetClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        EqGraph.SetBands(CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, animate: true);
+        UpdateResetButtonState(CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, true);
+        await _manager.ResetCustomEqAsync();
+    }
+
+    private async void OnPlayPauseClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        await _manager.ToggleNowPlayingAsync();
+        await Task.Delay(180);
+        await RefreshNowPlayingAsync();
+    }
+
+    private void OnModeRowEnter(object sender, MouseEventArgs e)
+    {
+        if (sender is Border b && b.IsEnabled)
+            b.Background = (Brush)Application.Current.Resources["ControlHoverBrush"];
+    }
+
+    private void OnModeRowLeave(object sender, MouseEventArgs e)
+    {
+        if (sender is Border b)
+            b.Background = Brushes.Transparent;
+    }
+}

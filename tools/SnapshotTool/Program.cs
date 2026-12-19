@@ -83,7 +83,7 @@ public static class Program
         var win = new MainWindow(manager, () => null, () => { });
         win.HideDemoChromeForPreview();
         win.Width = 436;
-        win.Height = 724;
+        win.Height = 748;
         win.ShowActivated = false;
         win.WindowStartupLocation = WindowStartupLocation.Manual;
         win.Left = -3200;
@@ -113,6 +113,13 @@ public static class Program
         win.ApplyCurrentThemeAndBackdrop();
         win.NavigateToSettings(true);
         CaptureWindow(win, (FrameworkElement)win.Content, "settings_dark.png", true);
+        win.NavigateToSettings(false);
+
+        // 5. Hardware Custom Equalizer View (Dark, custom curve Low=72, Mid=46, High=64)
+        manager.SetCustomEqAsync(new CustomEqSettings(CustomEqMode.Custom, 72, 46, 64)).GetAwaiter().GetResult();
+        win.NavigateToEqualizer(true);
+        CaptureWindow(win, (FrameworkElement)win.Content, "equalizer_dark.png", true);
+        win.NavigateToEqualizer(false);
 
         // --- CONNECTION POPUP SHOT ---
         var popup = new ConnectionPopupWindow();

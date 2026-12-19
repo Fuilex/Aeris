@@ -126,4 +126,91 @@ public class AacpProtocolTests
         Assert.True(AirPodsModelCatalog.TryGetByAppleModelNumber(meta.ModelName, out var modelInfo));
         Assert.Equal(AirPodsModel.AirPodsPro2UsbC, modelInfo.Model);
     }
+
+    [Fact]
+    public void BuildsExactEqFeatureEnableAndCustomEqPackets()
+    {
+        // Opcode 0x29 raw enable packet: 04 00 04 00 | 29 00 | 00 FF*7
+        byte[] expectedEnable =
+        [
+            0x04, 0x00, 0x04, 0x00,
+            0x29, 0x00,
+            0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
+        ];
+        Assert.Equal(expectedEnable, AacpPacketBuilder.BuildEqFeatureEnable());
+
+        // Custom EQ enabled (state=2), Low=72, Mid=48, High=65
+        var custom = new CustomEqSettings(CustomEqMode.Custom, 72, 48, 65);
+        byte[] expectedCustom =
+        [
+            0x04, 0x00, 0x04, 0x00,
+            0x63, 0x00,
+            0x05, 0x00,
+            0x01, 0x02, 72, 48, 65
+        ];
+        Assert.Equal(expectedCustom, custom.ToPacket());
+        Assert.Equal(expectedCustom, AacpPacketBuilder.BuildSetCustomEq(custom));
+        Assert.Equal(expectedCustom[4..], custom.ToPayload());
+
+        // Recommended mode (state=1) + boundary clamping
+        byte[] expectedRecommended =
+        [
+            0x04, 0x00, 0x04, 0x00,
+            0x63, 0x00,
+            0x05, 0x00,
+            0x01, 0x01, 0, 50, 100
+        ];
+        Assert.Equal(expectedRecommended, AacpPacketBuilder.BuildSetCustomEq(false, -10, 50, 145));
+    }
+
+    [Fact]
+    public void ParsesInboundCustomEqPacketsAndRejectsInvalidFrames()
+    {
+        byte[] validCustom = [0x04, 0x00, 0x04, 0x00, 0x63, 0x00, 0x05, 0x00, 0x01, 0x02, 82, 44, 61];
+        Assert.True(AacpPacketParser.TryParse(validCustom, out var ev));
+        var parsed = Assert.IsType<AacpParsedEvent.CustomEqReceived>(ev);
+        Assert.Equal(CustomEqMode.Custom, parsed.Settings.Mode);
+        Assert.True(parsed.Settings.IsCustom);
+        Assert.Equal(82, parsed.Settings.Low);
+        Assert.Equal(44, parsed.Settings.Mid);
+        Assert.Equal(61, parsed.Settings.High);
+
+        byte[] validRecommended = [0x04, 0x00, 0x04, 0x00, 0x63, 0x00, 0x05, 0x00, 0x01, 0x01, 50, 50, 50];
+        Assert.True(AacpPacketParser.TryParse(validRecommended, out var recEv));
+        var rec = Assert.IsType<AacpParsedEvent.CustomEqReceived>(recEv);
+        Assert.Equal(CustomEqMode.Recommended, rec.Settings.Mode);
+        Assert.False(rec.Settings.IsCustom);
+        Assert.True(rec.Settings.IsNeutral);
+
+        // Truncated or invalid state must fail cleanly
+        byte[] truncated = [0x04, 0x00, 0x04, 0x00, 0x63, 0x00, 0x05, 0x00, 0x01];
+        Assert.False(AacpPacketParser.TryParse(truncated, out _));
+
+        byte[] invalidState = [0x04, 0x00, 0x04, 0x00, 0x63, 0x00, 0x05, 0x00, 0x01, 0x09, 50, 50, 50];
+        Assert.False(AacpPacketParser.TryParse(invalidState, out _));
+    }
+
+    [Fact]
+    public void EvaluatesCustomEqSupportByModelFirmwareAndHardwareConfirmation()
+    {
+        Assert.Equal(
+            CustomEqSupportStatus.UnsupportedModel,
+            Aeris.Core.Services.DeviceCapabilitiesService.EvaluateCustomEqSupport(AirPodsModel.AirPodsPro1, "6F21", false, true));
+
+        Assert.Equal(
+            CustomEqSupportStatus.AapChannelRequired,
+            Aeris.Core.Services.DeviceCapabilitiesService.EvaluateCustomEqSupport(AirPodsModel.AirPodsPro2UsbC, "8A21", false, false));
+
+        Assert.Equal(
+            CustomEqSupportStatus.Supported,
+            Aeris.Core.Services.DeviceCapabilitiesService.EvaluateCustomEqSupport(AirPodsModel.AirPodsPro2UsbC, "7B21", hasReceivedHardwareEq: true, isAapConnected: true));
+
+        Assert.Equal(
+            CustomEqSupportStatus.Supported,
+            Aeris.Core.Services.DeviceCapabilitiesService.EvaluateCustomEqSupport(AirPodsModel.AirPodsPro3, "8A14", hasReceivedHardwareEq: false, isAapConnected: true));
+
+        Assert.Equal(
+            CustomEqSupportStatus.FirmwareUnconfirmed,
+            Aeris.Core.Services.DeviceCapabilitiesService.EvaluateCustomEqSupport(AirPodsModel.AirPodsPro2UsbC, "7B21", hasReceivedHardwareEq: false, isAapConnected: true));
+    }
 }

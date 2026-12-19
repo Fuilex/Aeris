@@ -8,7 +8,7 @@
         ResizeMode="NoResize"
         ShowInTaskbar="True"
         Background="Transparent"
-        Title="Aeris 2.2 — Установка"
+        Title="Aeris 2.3 — Установка"
         AllowsTransparency="False">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome GlassFrameThickness="-1" CaptionHeight="0" ResizeBorderThickness="0" CornerRadius="8" />
@@ -90,7 +90,7 @@
                                 BorderThickness="0.7"
                                 Padding="6,1.5" Margin="8,0,0,0"
                                 VerticalAlignment="Center">
-                            <TextBlock Text="2.2" FontSize="10" FontWeight="SemiBold"
+                            <TextBlock Text="2.3" FontSize="10" FontWeight="SemiBold"
                                        Foreground="{DynamicResource AccentBrush}" />
                         </Border>
                     </StackPanel>

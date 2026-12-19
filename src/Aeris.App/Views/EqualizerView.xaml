@@ -1,0 +1,299 @@
+<UserControl x:Class="Aeris.App.Views.EqualizerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Aeris.App.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 1. iOS 27 Header Bar: Circular Liquid Glass Back Button + Centered Title -->
+        <Grid Grid.Row="0" Height="52" Margin="18,8,18,4">
+            <Button x:Name="BackButton"
+                    Style="{StaticResource HeaderIconButtonStyle}"
+                    Width="36" Height="36"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Click="OnBackClick">
+                <Path Data="{StaticResource IconBack}"
+                      Stroke="{DynamicResource PrimaryTextBrush}"
+                      StrokeThickness="2.2"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round"
+                      Width="13" Height="13"
+                      Stretch="Uniform"
+                      Margin="0,0,1.5,0" />
+            </Button>
+
+            <TextBlock x:Name="TitleLabel"
+                       Text="Эквалайзер"
+                       FontFamily="{DynamicResource AerisDisplayFont}"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- 2. Main Scrollable Equalizer Content -->
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Padding="20,6,20,22">
+            <StackPanel>
+
+                <!-- Mode Selector Card: Recommended / Custom (exact iOS 27 layout) -->
+                <Border Style="{StaticResource GlassCardStyle}" Padding="0" ClipToBounds="True">
+                    <StackPanel>
+                        <!-- Recommended Row -->
+                        <Border x:Name="RowRecommended"
+                                Background="Transparent"
+                                Padding="18,14"
+                                Cursor="Hand"
+                                MouseLeftButtonUp="OnRecommendedClick"
+                                MouseEnter="OnModeRowEnter"
+                                MouseLeave="OnModeRowLeave">
+                            <Grid>
+                                <TextBlock x:Name="LblRecommended"
+                                           Text="Рекомендуемый"
+                                           FontFamily="{DynamicResource AerisTextFont}"
+                                           FontSize="14.5"
+                                           FontWeight="Normal"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Path x:Name="CheckRecommended"
+                                      Data="{StaticResource IconCheckmark}"
+                                      Stroke="{DynamicResource AccentBrush}"
+                                      StrokeThickness="2.2"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Width="15" Height="15"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Right"
+                                      VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" Margin="18,0,0,0" />
+
+                        <!-- Custom Row -->
+                        <Border x:Name="RowCustom"
+                                Background="Transparent"
+                                Padding="18,14"
+                                Cursor="Hand"
+                                MouseLeftButtonUp="OnCustomClick"
+                                MouseEnter="OnModeRowEnter"
+                                MouseLeave="OnModeRowLeave">
+                            <Grid>
+                                <TextBlock x:Name="LblCustom"
+                                           Text="Пользовательский"
+                                           FontFamily="{DynamicResource AerisTextFont}"
+                                           FontSize="14.5"
+                                           FontWeight="Normal"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Path x:Name="CheckCustom"
+                                      Data="{StaticResource IconCheckmark}"
+                                      Stroke="{DynamicResource AccentBrush}"
+                                      StrokeThickness="2.2"
+                                      StrokeStartLineCap="Round"
+                                      StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      Width="15" Height="15"
+                                      Stretch="Uniform"
+                                      HorizontalAlignment="Right"
+                                      VerticalAlignment="Center"
+                                      Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Editorial Apple Description below mode selector -->
+                <TextBlock x:Name="TxtDescription"
+                           Text="AirPods созданы для точной передачи музыки, фильмов, сериалов и вызовов. Если вы предпочитаете другой профиль звучания, можно настроить передачу любого воспроизводимого аудио. Настройки сохраняются прямо в памяти AirPods."
+                           FontFamily="{DynamicResource AerisTextFont}"
+                           FontSize="12"
+                           LineHeight="17"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap"
+                           Margin="12,10,12,14" />
+
+                <!-- Honest Firmware / Service Attention Pill (only visible when needed) -->
+                <Border x:Name="StatusNoticePill"
+                        CornerRadius="12"
+                        Background="{DynamicResource SurfaceMutedBrush}"
+                        BorderBrush="{DynamicResource GlassRimBrush}"
+                        BorderThickness="0.7"
+                        Padding="12,8"
+                        Margin="0,0,0,14"
+                        Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="0"
+                              Data="{StaticResource IconInfoCircle}"
+                              Stroke="{DynamicResource AccentBrush}"
+                              StrokeThickness="1.7"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              Width="14" Height="14"
+                              Stretch="Uniform"
+                              VerticalAlignment="Top"
+                              Margin="0,1.5,8,0" />
+                        <TextBlock x:Name="TxtStatusNotice"
+                                   Grid.Column="1"
+                                   Text=""
+                                   FontFamily="{DynamicResource AerisTextFont}"
+                                   FontSize="11.5"
+                                   LineHeight="16"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </Grid>
+                </Border>
+
+                <!-- CUSTOM EQUALIZER SECTION (smoothly animated when Custom mode is active) -->
+                <StackPanel x:Name="CustomSection" RenderTransformOrigin="0.5,0.0">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="CustomSectionY" Y="0" />
+                    </StackPanel.RenderTransform>
+
+                    <!-- Main Equalizer Card: Live Now Playing Preview + 3-Band Spline Graph -->
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="0" Margin="0,0,0,14">
+                        <StackPanel>
+                            <!-- Now Playing Mini-Bar (exact iOS 27 Equalizer audition header) -->
+                            <Grid Margin="16,14,16,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="48" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="42" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Album Artwork Thumbnail -->
+                                <Border Grid.Column="0"
+                                        Width="48" Height="48"
+                                        CornerRadius="10"
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        BorderBrush="{DynamicResource GlassRimBrush}"
+                                        BorderThickness="0.7"
+                                        ClipToBounds="True">
+                                    <Grid>
+                                        <Path x:Name="FallbackMusicGlyph"
+                                              Data="{StaticResource IconMusicNote}"
+                                              Fill="{DynamicResource SecondaryTextBrush}"
+                                              Width="20" Height="20"
+                                              Stretch="Uniform"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                                        <Image x:Name="AlbumArtImage"
+                                               Stretch="UniformToFill"
+                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                               Visibility="Collapsed" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- Track Title & Artist -->
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtMediaTitle"
+                                               Text="Воспроизведите аудио"
+                                               FontFamily="{DynamicResource AerisDisplayFont}"
+                                               FontSize="14.5"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock x:Name="TxtMediaArtist"
+                                               Text="Настройки применяются мгновенно в AirPods"
+                                               FontFamily="{DynamicResource AerisTextFont}"
+                                               FontSize="12.5"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource SecondaryTextBrush}"
+                                               Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <!-- Circular Translucent Blue Play/Pause Button -->
+                                <Button x:Name="BtnMediaPlayPause"
+                                        Grid.Column="4"
+                                        Width="42" Height="42"
+                                        Cursor="Hand"
+                                        Click="OnPlayPauseClick">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Circle"
+                                                    CornerRadius="21"
+                                                    Background="#260A84FF"
+                                                    BorderBrush="#380A84FF"
+                                                    BorderThickness="0.8">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Circle" Property="Background" Value="#380A84FF" />
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="Circle" Property="Background" Value="#4A0A84FF" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <Path x:Name="MediaPlayPauseIcon"
+                                          Data="{StaticResource IconPlay}"
+                                          Fill="{DynamicResource AccentBrush}"
+                                          Width="15" Height="15"
+                                          Stretch="Uniform"
+                                          Margin="2,0,0,0" />
+                                </Button>
+                            </Grid>
+
+                            <Border Height="0.7" Background="{DynamicResource DividerBrush}" Margin="16,0" />
+
+                            <!-- Signature iOS 27 3-Band Spline Equalizer Graph -->
+                            <controls:EqualizerGraphControl x:Name="EqGraph" Margin="14,10,14,6" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Full-Width Reset Pill Button (matches iOS 27 bottom Reset button) -->
+                    <Button x:Name="BtnReset"
+                            Height="46"
+                            Cursor="Hand"
+                            Click="OnResetClick">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Pill"
+                                        CornerRadius="20"
+                                        Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource GlassRimBrush}"
+                                        BorderThickness="0.9">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlPressedBrush}" />
+                                    </Trigger>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter TargetName="Pill" Property="Opacity" Value="0.52" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <TextBlock x:Name="TxtResetLabel"
+                                   Text="Сбросить"
+                                   FontFamily="{DynamicResource AerisTextFont}"
+                                   FontSize="14.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

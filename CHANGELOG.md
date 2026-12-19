@@ -2,6 +2,16 @@
 
 All notable changes to **Aeris** are documented in this file.
 
+## [2.3.0] - 2026-12-20
+
+### Added
+- **Hardware 3-Band Custom Equalizer (iOS 27 AACP `0x63`)**: Native AirPods hardware equalizer written directly to AirPods NVRAM over the existing `AerisService` L2CAP `PSM 0x1001` channel — no Equalizer APO, no software DSP, and Secure Boot stays enabled.
+  - Sends raw AACP EQ feature enable packet (`0x29`) on handshake so AirPods apply and persist hardware EQ changes.
+  - Reads live stored settings from AirPods on connect/reconnect and synchronizes seamlessly with iPhone/iPad/Mac.
+  - Switches between **Recommended** (`state = 1`) and **Custom** (`state = 2`), adjusts **Low / Mid / High** (`0–100`, neutral `50`) with live throttled streaming while dragging, and resets to neutral in one click.
+  - Pixel-accurate iOS 27 Liquid Glass `EqualizerView` with continuous thermal-aqua cubic Bézier spline, horizontal cyan dotted neutral axis, fading dashed rails, live Windows Now Playing audition strip (track title, artist, album art, Play/Pause), and model/firmware capability checks.
+- Added unit tests for `0x29` enable packet, `0x63` builder/parser round-trip, boundary clamping, and model/firmware support evaluation.
+
 ## [2.2.0] - 2026-12-19
 
 ### Added

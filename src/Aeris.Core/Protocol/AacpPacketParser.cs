@@ -16,6 +16,7 @@ public abstract record AacpParsedEvent
     public sealed record PersonalizedVolumeChanged(bool Enabled) : AacpParsedEvent;
     public sealed record MicrophoneModeChanged(MicrophoneMode Mode) : AacpParsedEvent;
     public sealed record MetadataReceived(string? ModelName, string? FirmwareVersion, string? SerialNumber, string? DeviceName = null) : AacpParsedEvent;
+    public sealed record CustomEqReceived(CustomEqSettings Settings) : AacpParsedEvent;
 }
 
 public static class AacpPacketParser
@@ -53,6 +54,7 @@ public static class AacpPacketParser
             AacpPacketBuilder.OpcodeBudRole => TryParseBudRole(payload, out parsed),
             AacpPacketBuilder.OpcodeControlCommand => TryParseControl(payload, out parsed),
             AacpPacketBuilder.OpcodeMetadata => TryParseMetadata(payload, out parsed),
+            AacpPacketBuilder.OpcodeCustomEq => TryParseCustomEq(payload, out parsed),
             _ => false
         };
     }
@@ -206,6 +208,29 @@ public static class AacpPacketParser
         string? deviceName = tokens.Count >= 1 && tokens[0] != modelNumber && tokens[0] != firmware && tokens[0] != serial ? tokens[0] : null;
 
         parsed = new AacpParsedEvent.MetadataReceived(modelName, firmware, serial, deviceName);
+        return true;
+    }
+
+    /// <summary>
+    /// Parses inbound AACP opcode 0x63 (CUSTOM_EQ):
+    /// Payload after 6-byte header: [len_lo, len_hi, 0x01, state(1|2), low(0-100), mid(0-100), high(0-100)].
+    /// </summary>
+    public static bool TryParseCustomEq(ReadOnlySpan<byte> payload, out AacpParsedEvent? parsed)
+    {
+        parsed = null;
+        if (payload.Length < 7)
+            return false;
+
+        byte rawState = payload[3];
+        if (rawState is not ((byte)CustomEqMode.Recommended or (byte)CustomEqMode.Custom))
+            return false;
+
+        int low = Math.Clamp((int)payload[4], CustomEqSettings.MinBandValue, CustomEqSettings.MaxBandValue);
+        int mid = Math.Clamp((int)payload[5], CustomEqSettings.MinBandValue, CustomEqSettings.MaxBandValue);
+        int high = Math.Clamp((int)payload[6], CustomEqSettings.MinBandValue, CustomEqSettings.MaxBandValue);
+
+        var eq = new CustomEqSettings((CustomEqMode)rawState, low, mid, high);
+        parsed = new AacpParsedEvent.CustomEqReceived(eq);
         return true;
     }
 }

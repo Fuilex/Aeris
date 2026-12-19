@@ -144,6 +144,8 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
 
         await SendRawAsync(AacpPacketBuilder.BuildFeatureFlags(), ct).ConfigureAwait(false);
         await SendRawAsync(AacpPacketBuilder.BuildRequestNotifications(earDetectionEnabled: true), ct).ConfigureAwait(false);
+        await Task.Delay(40, sessionCts.Token).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildEqFeatureEnable(), ct).ConfigureAwait(false);
         await SendRawAsync(AacpPacketBuilder.BuildSetAllowOffOption(allowOffOption), ct).ConfigureAwait(false);
 
         LastError = string.Empty;
@@ -180,6 +182,9 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
 
     public Task<bool> SendOneBudAncAsync(bool enabled, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetOneBudAnc(enabled), ct);
+
+    public Task<bool> SendCustomEqAsync(CustomEqSettings settings, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetCustomEq(settings), ct);
 
     public async Task<bool> SendRawAsync(byte[] packet, CancellationToken ct = default)
     {

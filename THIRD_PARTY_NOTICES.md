@@ -30,4 +30,10 @@ Aeris is an independent third-party Windows utility and is not affiliated with o
 
 ## Protocol Research References
 
-The Apple Accessory Control Protocol (AACP/AAP) and Apple Continuity BLE advertisement documentation was studied from public open-source community documentation (including `WPods`, `LibrePods`, `AirPodsDesktop`, `PodBridge`, and `ntpods`).
+1. **LibrePods & LibrePods Windows**
+   - Repositories: https://github.com/librepods-org/librepods (commit `7341e41837c5761ddfa400034f2cc6f8abb7d13d`) and https://github.com/raab-ing/librepods-windows
+   - License: GNU General Public License v3.0
+   - Usage: Hardware Custom Equalizer AACP protocol details (opcode `0x63` 3-band payload format and opcode `0x29` EQ feature enable packet) and iOS 27 3-band spline equalizer color scale reference.
+
+2. **Additional Community Documentation**
+   - The Apple Accessory Control Protocol (AACP/AAP) and Apple Continuity BLE advertisement documentation was studied from public open-source community documentation (including `WPods`, `LibrePods`, `AirPodsDesktop`, `PodBridge`, and `ntpods`).

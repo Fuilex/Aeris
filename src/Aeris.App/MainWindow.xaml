@@ -4,7 +4,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:controls="clr-namespace:Aeris.App.Controls"
         xmlns:views="clr-namespace:Aeris.App.Views"
-        Width="436" Height="724"
+        Width="436" Height="748"
         WindowStyle="None"
         ResizeMode="NoResize"
         ShowInTaskbar="True"
@@ -295,6 +295,40 @@
                                                           VerticalAlignment="Center"
                                                           Click="OnEarDetectionToggled" />
                                         </Grid>
+
+                                        <Border x:Name="DivEqualizer" Height="0.7" Background="{DynamicResource DividerBrush}" />
+
+                                        <!-- Hardware 3-Band Custom Equalizer (iOS 27 AACP 0x63) -->
+                                        <Grid x:Name="RowEqualizer"
+                                              Height="44"
+                                              Background="Transparent"
+                                              Cursor="Hand"
+                                              MouseLeftButtonUp="OnEqualizerRowClick">
+                                            <TextBlock x:Name="LblEqualizer"
+                                                       Text="Эквалайзер"
+                                                       FontFamily="{DynamicResource AerisTextFont}"
+                                                       FontSize="13.5"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock x:Name="ValEqualizerMode"
+                                                           Text="Рекомендуемый"
+                                                           FontFamily="{DynamicResource AerisTextFont}"
+                                                           FontSize="12.5"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                                           Margin="0,0,7,0" />
+                                                <Path Data="{StaticResource IconChevronRight}"
+                                                      Stroke="{DynamicResource TertiaryTextBrush}"
+                                                      StrokeThickness="2.0"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      StrokeLineJoin="Round"
+                                                      Width="10" Height="10"
+                                                      Stretch="Uniform"
+                                                      VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
 
@@ -359,6 +393,14 @@
                     <TranslateTransform x:Name="SettingsSlide" X="438" />
                 </Grid.RenderTransform>
                 <views:SettingsView x:Name="SettingsPanel" />
+            </Grid>
+
+            <!-- IN-WINDOW HARDWARE EQUALIZER VIEW (iOS 27 Equalizer push/pop horizontal spring slide) -->
+            <Grid x:Name="EqualizerContainer" Visibility="Collapsed" Opacity="0">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="EqualizerSlide" X="438" />
+                </Grid.RenderTransform>
+                <views:EqualizerView x:Name="EqualizerPanel" />
             </Grid>
         </Grid>
     </Border>

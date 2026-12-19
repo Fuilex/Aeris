@@ -32,9 +32,12 @@ public partial class MainWindow : Window
     private readonly SpringValue _controlsY = new(0.0, 0.92, 0.36);
     private readonly SpringValue _controlsOpacity = new(1.0, 1.0, 0.28);
     private readonly SpringValue _navProgress = new(0.0, 0.96, 0.32); // 0 = Main, 1 = Settings
+    private readonly SpringValue _eqNavProgress = new(0.0, 0.96, 0.32); // 0 = Main, 1 = Equalizer
 
     private bool _isHidingToTray;
     private bool _isSettingsOpen;
+    private bool _isEqualizerOpen;
+    private bool _eqOpenedFromSettings;
     private bool _allowRealClose;
     private bool _isUpdatingUi;
     private string? _loadedHeroPath;
@@ -73,11 +76,15 @@ public partial class MainWindow : Window
         SettingsPanel.BackRequested += (_, _) => NavigateToSettings(false);
         SettingsPanel.AppearanceChanged += (_, _) => ApplyCurrentThemeAndBackdrop();
         SettingsPanel.LanguageChanged += (_, _) => RenderDeviceState(_manager.CurrentState);
+        SettingsPanel.EqualizerRequested += (_, _) => NavigateToEqualizer(true, fromSettings: true);
         SettingsPanel.ReplayWelcomeRequested += (_, _) =>
         {
             NavigateToSettings(false);
             _showWelcomeAction?.Invoke();
         };
+
+        EqualizerPanel.Bind(_manager);
+        EqualizerPanel.BackRequested += (_, _) => NavigateToEqualizer(false);
 
         _manager.StateChanged += (_, state) => Dispatcher.BeginInvoke(() => RenderDeviceState(state));
         _manager.VolumeChanged += (_, vol) => Dispatcher.BeginInvoke(() => VolumeSlider.SetState(vol.Level, vol.IsMuted, vol.IsAvailable));
@@ -100,7 +107,7 @@ public partial class MainWindow : Window
     {
         DemoBadge.Visibility = Visibility.Collapsed;
         DemoToolbar.Visibility = Visibility.Collapsed;
-        Height = 724;
+        Height = 748;
     }
 
     public void ApplyCurrentThemeAndBackdrop()
@@ -114,6 +121,7 @@ public partial class MainWindow : Window
         NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
         ModeBar.RefreshTheme();
         VolumeSlider.RefreshTheme();
+        EqualizerPanel.RefreshTheme();
         RenderDeviceState(_manager.CurrentState);
     }
 
@@ -236,6 +244,44 @@ public partial class MainWindow : Window
         _navProgress.SetTarget(open ? 1.0 : 0.0);
     }
 
+    public void NavigateToEqualizer(bool open, bool fromSettings = false)
+    {
+        _isEqualizerOpen = open;
+        if (open)
+        {
+            _eqOpenedFromSettings = fromSettings;
+            if (fromSettings)
+            {
+                _isSettingsOpen = false;
+                _navProgress.SnapTo(0.0);
+                SettingsContainer.Visibility = Visibility.Collapsed;
+                MainViewContainer.Visibility = Visibility.Visible;
+            }
+            EqualizerContainer.Visibility = Visibility.Visible;
+            EqualizerPanel.SetActive(true);
+        }
+        else
+        {
+            EqualizerPanel.SetActive(false);
+            MainViewContainer.Visibility = Visibility.Visible;
+        }
+
+        if (SpringScheduler.ShouldReduceMotion)
+        {
+            _eqNavProgress.SnapTo(open ? 1.0 : 0.0);
+            EqualizerContainer.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            MainViewContainer.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+            if (!open && _eqOpenedFromSettings)
+            {
+                _eqOpenedFromSettings = false;
+                NavigateToSettings(true);
+            }
+            return;
+        }
+
+        _eqNavProgress.SetTarget(open ? 1.0 : 0.0);
+    }
+
     public void RenderDeviceState(AirPodsDeviceState state)
     {
         _isUpdatingUi = true;
@@ -318,6 +364,14 @@ public partial class MainWindow : Window
 
                 LblEarDetection.Text = loc.AutoPauseTitle;
                 ToggleEarDetection.IsChecked = _manager.Settings.AutoPauseOnEarRemove;
+
+                // Hardware Custom Equalizer entry row (shown only on supported AirPods models)
+                bool hasEq = caps.SupportsCustomEq;
+                RowEqualizer.Visibility = hasEq ? Visibility.Visible : Visibility.Collapsed;
+                DivEqualizer.Visibility = hasEq ? Visibility.Visible : Visibility.Collapsed;
+                LblEqualizer.Text = loc.EqualizerTitle;
+                ValEqualizerMode.Text = state.CustomEq.IsCustom ? loc.EqualizerCustom : loc.EqualizerRecommended;
+                RowEqualizer.Opacity = state.IsAdvancedControlAvailable ? 1.0 : 0.65;
             }
             else
             {
@@ -325,6 +379,11 @@ public partial class MainWindow : Window
                 DisconnectedPanel.Visibility = Visibility.Visible;
                 BtnConnectPrimary.Content = loc.Connect;
                 BtnOpenBtSettings.Content = loc.BluetoothSettings;
+            }
+
+            if (_isEqualizerOpen)
+            {
+                EqualizerPanel.RefreshUI(state, animate: true);
             }
 
             if (_manager.IsDemoMode && _manager.DemoProvider is not null)
@@ -451,6 +510,32 @@ public partial class MainWindow : Window
                 MainViewContainer.Visibility = Visibility.Collapsed;
             }
         };
+
+        _eqNavProgress.Updated = (p, _) =>
+        {
+            double width = ActualWidth > 100 ? ActualWidth : Width;
+            MainSlide.X = -p * (width * 0.25);
+            MainViewContainer.Opacity = Math.Clamp(1.0 - p * 1.15, 0, 1);
+            EqualizerSlide.X = (1.0 - p) * width;
+            EqualizerContainer.Opacity = Math.Clamp(p * 1.15, 0, 1);
+        };
+        _eqNavProgress.Settled = () =>
+        {
+            if (!_isEqualizerOpen && _eqNavProgress.Target == 0)
+            {
+                EqualizerContainer.Visibility = Visibility.Collapsed;
+                MainViewContainer.Visibility = Visibility.Visible;
+                if (_eqOpenedFromSettings)
+                {
+                    _eqOpenedFromSettings = false;
+                    NavigateToSettings(true);
+                }
+            }
+            else if (_isEqualizerOpen && _eqNavProgress.Target == 1)
+            {
+                MainViewContainer.Visibility = Visibility.Collapsed;
+            }
+        };
     }
 
     private void SetupNoiseTexture()
@@ -479,7 +564,7 @@ public partial class MainWindow : Window
 
         DemoBadge.Visibility = Visibility.Visible;
         DemoToolbar.Visibility = Visibility.Visible;
-        Height = 766;
+        Height = 790;
 
         foreach (var preset in _manager.DemoProvider.Presets)
             DemoModelCombo.Items.Add(preset.Label);
@@ -544,6 +629,7 @@ public partial class MainWindow : Window
     }
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => NavigateToSettings(true);
+    private void OnEqualizerRowClick(object sender, MouseButtonEventArgs e) => NavigateToEqualizer(true, fromSettings: false);
     private void OnCloseClick(object sender, RoutedEventArgs e) => HideToTrayAnimated();
     private void OnDriverNoticeClick(object sender, MouseButtonEventArgs e)
     {

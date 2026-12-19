@@ -47,7 +47,9 @@ public sealed class DemoAirPodsProvider
             ConversationAwarenessEnabled = true,
             PersonalizedVolumeEnabled = false,
             AllowOffListeningMode = true,
-            FirmwareVersion = "7B21",
+            FirmwareVersion = "8A21",
+            CustomEq = new CustomEqSettings(CustomEqMode.Custom, 68, 52, 62),
+            HasReceivedHardwareCustomEq = true,
             DriverStatus = DriverIntegrationStatus.Connected,
             IsDemoData = true
         }, 0.62f),
