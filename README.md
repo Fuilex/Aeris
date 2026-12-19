@@ -41,6 +41,12 @@
 
 ## Interface
 
+<p align="center">
+  <img src="docs/images/equalizer-showcase.png" width="100%" alt="Native iOS 27 3-band hardware Equalizer in neutral and custom curve states" />
+  <br />
+  <sub><strong>Hardware 3-Band Equalizer (AACP 0x63)</strong> &mdash; real-time cubic spline curve with live Now Playing audition controls, written directly into AirPods memory and synchronized across devices.</sub>
+</p>
+
 <table>
   <tr>
     <td width="50%" align="center">
@@ -49,9 +55,9 @@
       <sub><strong>First-Run Welcome Walkthrough</strong> &mdash; live theme/language picker and interactive listening-mode physics preview.</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/settings-popup.png" width="100%" alt="Hardware 3-band Equalizer and Settings view" />
+      <img src="docs/images/settings-popup.png" width="100%" alt="In-window Settings view and instant connection pop-up card" />
       <br />
-      <sub><strong>Hardware Equalizer &amp; Settings</strong> &mdash; native iOS 27 3-band spline EQ persisted in AirPods memory alongside grouped preferences.</sub>
+      <sub><strong>Settings &amp; Connection Pop-up</strong> &mdash; grouped Liquid Glass preferences, service diagnostics, and instant connect card.</sub>
     </td>
   </tr>
 </table>

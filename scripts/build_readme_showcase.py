@@ -128,8 +128,8 @@ def main() -> None:
     welcome_1 = Image.open(SRC_DIR / "welcome_1_dark.png")
     settings_dark = Image.open(SRC_DIR / "settings_dark.png")
     popup_dark = Image.open(SRC_DIR / "popup_dark.png")
-    eq_dark_path = SRC_DIR / "equalizer_dark.png"
-    eq_dark = Image.open(eq_dark_path) if eq_dark_path.exists() else None
+    eq_neutral = Image.open(SRC_DIR / "equalizer_neutral_dark.png")
+    eq_custom = Image.open(SRC_DIR / "equalizer_custom_dark.png")
 
     # 1. Hero Showcase: 3-up (Light AirPods Pro 2 | Center Dark AirPods Pro 2 | Dark AirPods Max)
     W, H = 1600, 820
@@ -175,41 +175,37 @@ def main() -> None:
     wel.save(wel_out, format="PNG", optimize=True)
     verify_stats(wel_out)
 
-    # 3. Equalizer & Settings/Pop-up Showcase (Equalizer left, Settings + Pop-up right if available)
+    # 3. Dedicated Hardware Equalizer Showcase (Neutral 50/50/50 | Custom Curve 78/48/66)
+    W_eq, H_eq = 1600, 780
+    eq_bg = make_studio_backdrop(W_eq, H_eq, "obsidian")
+    eq_h = 668
+    eq_l = frame_window(eq_neutral, eq_h, radius=15)
+    eq_r = frame_window(eq_custom, eq_h, radius=15)
+    gap_eq = 76
+    total_eq = eq_l.width + gap_eq + eq_r.width
+    ex = (W_eq - total_eq) // 2
+    ey = (H_eq - eq_h) // 2
+    paste_with_shadow(eq_bg, eq_l, ex, ey, blur=30, dy=18, opacity=0.55)
+    paste_with_shadow(eq_bg, eq_r, ex + eq_l.width + gap_eq, ey, blur=30, dy=18, opacity=0.55)
+
+    eq_out = OUT_DIR / "equalizer-showcase.png"
+    eq_bg.save(eq_out, format="PNG", optimize=True)
+    verify_stats(eq_out)
+
+    # 4. Settings & Connection Pop-up Showcase
     W3, H3 = 1600, 780
     sp = make_studio_backdrop(W3, H3, "obsidian")
 
-    if eq_dark is not None:
-        e_card = frame_window(eq_dark, 668, radius=15)
-        s_card = frame_window(settings_dark, 668, radius=15)
-        p_card = frame_window(popup_dark, 210, radius=14)
-        gap3 = 48
-        total_w3 = e_card.width + gap3 + s_card.width + gap3 + p_card.width
-        if total_w3 > W3 - 80:
-            # 2-up ultra-clean: Hardware Equalizer + Settings
-            gap3 = 72
-            total_w3 = e_card.width + gap3 + s_card.width
-            ex = (W3 - total_w3) // 2
-            ey = (H3 - e_card.height) // 2
-            paste_with_shadow(sp, e_card, ex, ey, blur=30, dy=18, opacity=0.55)
-            paste_with_shadow(sp, s_card, ex + e_card.width + gap3, ey, blur=30, dy=18, opacity=0.52)
-        else:
-            ex = (W3 - total_w3) // 2
-            ey = (H3 - e_card.height) // 2
-            paste_with_shadow(sp, e_card, ex, ey, blur=30, dy=18, opacity=0.55)
-            paste_with_shadow(sp, s_card, ex + e_card.width + gap3, ey, blur=30, dy=18, opacity=0.52)
-            paste_with_shadow(sp, p_card, ex + e_card.width + gap3 + s_card.width + gap3, (H3 - p_card.height) // 2, blur=26, dy=16, opacity=0.52)
-    else:
-        s_card = frame_window(settings_dark, 660, radius=15)
-        p_card = frame_window(popup_dark, 250, radius=15)
-        gap3 = 88
-        total_w3 = s_card.width + gap3 + p_card.width
-        sx = (W3 - total_w3) // 2
-        sy = (H3 - s_card.height) // 2
-        px = sx + s_card.width + gap3
-        py = (H3 - p_card.height) // 2
-        paste_with_shadow(sp, s_card, sx, sy, blur=30, dy=18, opacity=0.52)
-        paste_with_shadow(sp, p_card, px, py, blur=30, dy=18, opacity=0.55)
+    s_card = frame_window(settings_dark, 660, radius=15)
+    p_card = frame_window(popup_dark, 250, radius=15)
+    gap3 = 88
+    total_w3 = s_card.width + gap3 + p_card.width
+    sx = (W3 - total_w3) // 2
+    sy = (H3 - s_card.height) // 2
+    px = sx + s_card.width + gap3
+    py = (H3 - p_card.height) // 2
+    paste_with_shadow(sp, s_card, sx, sy, blur=30, dy=18, opacity=0.52)
+    paste_with_shadow(sp, p_card, px, py, blur=30, dy=18, opacity=0.55)
 
     sp_out = OUT_DIR / "settings-popup.png"
     sp.save(sp_out, format="PNG", optimize=True)

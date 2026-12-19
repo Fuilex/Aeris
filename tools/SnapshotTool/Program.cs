@@ -115,10 +115,13 @@ public static class Program
         CaptureWindow(win, (FrameworkElement)win.Content, "settings_dark.png", true);
         win.NavigateToSettings(false);
 
-        // 5. Hardware Custom Equalizer View (Dark, custom curve Low=72, Mid=46, High=64)
-        manager.SetCustomEqAsync(new CustomEqSettings(CustomEqMode.Custom, 72, 46, 64)).GetAwaiter().GetResult();
+        // 5. Hardware Custom Equalizer Views (Neutral 50/50/50 & Custom Curve 78/48/66)
+        manager.SetCustomEqAsync(new CustomEqSettings(CustomEqMode.Custom, 50, 50, 50)).GetAwaiter().GetResult();
         win.NavigateToEqualizer(true);
-        CaptureWindow(win, (FrameworkElement)win.Content, "equalizer_dark.png", true);
+        CaptureWindow(win, (FrameworkElement)win.Content, "equalizer_neutral_dark.png", true);
+
+        manager.SetCustomEqAsync(new CustomEqSettings(CustomEqMode.Custom, 78, 48, 66)).GetAwaiter().GetResult();
+        CaptureWindow(win, (FrameworkElement)win.Content, "equalizer_custom_dark.png", true);
         win.NavigateToEqualizer(false);
 
         // --- CONNECTION POPUP SHOT ---
