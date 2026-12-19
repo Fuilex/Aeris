@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/Aeris.App/Assets/AppIcon/Aeris.png" width="96" height="96" alt="Aeris" />
+  <img src="docs/images/aeris-logo.png" width="96" height="96" alt="Aeris" />
 </p>
 
 <h1 align="center">Aeris</h1>
