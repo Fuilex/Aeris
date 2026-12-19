@@ -99,16 +99,14 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- 2. Main balanced vertical composition -->
-                <ScrollViewer Grid.Row="1"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel Margin="24,2,24,10">
+                <!-- 2. Main balanced vertical composition (zero scrolling required) -->
+                <Grid Grid.Row="1">
+                    <StackPanel Margin="24,0,24,14">
 
                         <!-- Hero straight front-facing photorealistic AirPods showcase -->
-                        <Grid Height="162" Margin="0,0,0,4">
+                        <Grid Height="146" Margin="0,0,0,2">
                             <!-- Soft neutral studio spotlight halo behind white ceramic AirPods -->
-                            <Ellipse Width="256" Height="148"
+                            <Ellipse Width="244" Height="138"
                                      VerticalAlignment="Center"
                                      HorizontalAlignment="Center"
                                      Opacity="0.65"
@@ -123,7 +121,7 @@
                             </Ellipse>
 
                             <Image x:Name="HeroImage"
-                                   Height="152"
+                                   Height="138"
                                    Stretch="Uniform"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"
@@ -141,11 +139,11 @@
                             </Image>
                         </Grid>
 
-                        <!-- 3. Device name (24px SemiBold, crisp Apple hierarchy) -->
+                        <!-- 3. Device name (23px SemiBold, crisp Apple hierarchy) -->
                         <TextBlock x:Name="DeviceNameText"
                                    Text="AirPods Pro"
                                    FontFamily="{DynamicResource AerisDisplayFont}"
-                                   FontSize="24"
+                                   FontSize="23"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    HorizontalAlignment="Center"
@@ -158,9 +156,9 @@
                                 Background="{DynamicResource SurfaceMutedBrush}"
                                 BorderBrush="{DynamicResource GlassRimBrush}"
                                 BorderThickness="0.7"
-                                Padding="11,3.5"
+                                Padding="11,3"
                                 HorizontalAlignment="Center"
-                                Margin="0,7,0,16">
+                                Margin="0,6,0,12">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse x:Name="StatusDot"
                                          Width="6.5" Height="6.5"
@@ -191,7 +189,7 @@
                             <StackPanel x:Name="ConnectedPanel">
 
                                 <!-- 5. Battery Rings Widget -->
-                                <Grid x:Name="BatteryRingsGrid" HorizontalAlignment="Center" Margin="0,0,0,16">
+                                <Grid x:Name="BatteryRingsGrid" HorizontalAlignment="Center" Margin="0,0,0,12">
                                     <!-- Three rings: Left, Right, Case -->
                                     <StackPanel x:Name="ThreeRingPanel" Orientation="Horizontal" HorizontalAlignment="Center">
                                         <controls:BatteryRingControl x:Name="RingLeft" Margin="6,0" />
@@ -206,7 +204,7 @@
                                 </Grid>
 
                                 <!-- 6. iOS 26 Control Center Listening Mode Bar -->
-                                <controls:ListeningModeBar x:Name="ModeBar" Margin="0,0,0,14" />
+                                <controls:ListeningModeBar x:Name="ModeBar" Margin="0,0,0,11" />
 
                                 <!-- Subtle Tier 1 info notice only when L2CAP driver is absent & model supports ANC -->
                                 <Border x:Name="DriverNoticePill"
@@ -214,8 +212,8 @@
                                         Background="{DynamicResource SurfaceMutedBrush}"
                                         BorderBrush="{DynamicResource GlassRimBrush}"
                                         BorderThickness="0.7"
-                                        Padding="12,7"
-                                        Margin="0,-6,0,14"
+                                        Padding="12,6"
+                                        Margin="0,-4,0,10"
                                         Cursor="Hand"
                                         Visibility="Collapsed"
                                         MouseLeftButtonUp="OnDriverNoticeClick">
@@ -238,15 +236,15 @@
                                 </Border>
 
                                 <!-- 7. Apple Volume Slider -->
-                                <controls:AppleVolumeSlider x:Name="VolumeSlider" Margin="0,2,0,16" />
+                                <controls:AppleVolumeSlider x:Name="VolumeSlider" Margin="0,0,0,12" />
 
                                 <!-- 8. Additional Apple grouped headphone controls -->
                                 <Border x:Name="AdditionalControlsCard"
                                         Style="{StaticResource GlassCardStyle}"
-                                        Padding="16,4">
+                                        Padding="16,3">
                                     <StackPanel>
                                         <!-- Conversation Awareness (Pro 2 / Pro 3 / AirPods 4 ANC) -->
-                                        <Grid x:Name="RowConversation" Height="44">
+                                        <Grid x:Name="RowConversation" Height="41">
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock x:Name="LblConversation"
                                                            Text="Распознавание разговора"
@@ -265,7 +263,7 @@
                                         <Border x:Name="DivConversation" Height="0.7" Background="{DynamicResource DividerBrush}" />
 
                                         <!-- Personalized Volume (Pro 2 / Pro 3 / AirPods 4 ANC) -->
-                                        <Grid x:Name="RowPersonalizedVol" Height="44">
+                                        <Grid x:Name="RowPersonalizedVol" Height="41">
                                             <TextBlock x:Name="LblPersonalizedVol"
                                                        Text="Персонализированная громкость"
                                                        FontFamily="{DynamicResource AerisTextFont}"
@@ -282,7 +280,7 @@
                                         <Border x:Name="DivPersonalizedVol" Height="0.7" Background="{DynamicResource DividerBrush}" />
 
                                         <!-- Automatic Ear Detection -->
-                                        <Grid Height="44">
+                                        <Grid Height="41">
                                             <TextBlock x:Name="LblEarDetection"
                                                        Text="Автопауза при снятии"
                                                        FontFamily="{DynamicResource AerisTextFont}"
@@ -300,7 +298,7 @@
 
                                         <!-- Hardware 3-Band Custom Equalizer (iOS 27 AACP 0x63) -->
                                         <Grid x:Name="RowEqualizer"
-                                              Height="44"
+                                              Height="41"
                                               Background="Transparent"
                                               Cursor="Hand"
                                               MouseLeftButtonUp="OnEqualizerRowClick">
@@ -361,7 +359,7 @@
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
-                </ScrollViewer>
+                </Grid>
 
                 <!-- Optional compact demo toolbar (VISIBLE ONLY when launched with demo CLI flag!) -->
                 <Border x:Name="DemoToolbar"
