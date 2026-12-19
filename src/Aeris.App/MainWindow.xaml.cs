@@ -96,6 +96,13 @@ public partial class MainWindow : Window
 
     public void SetAllowRealClose() => _allowRealClose = true;
 
+    public void HideDemoChromeForPreview()
+    {
+        DemoBadge.Visibility = Visibility.Collapsed;
+        DemoToolbar.Visibility = Visibility.Collapsed;
+        Height = 724;
+    }
+
     public void ApplyCurrentThemeAndBackdrop()
     {
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);

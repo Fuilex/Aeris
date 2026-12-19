@@ -25,12 +25,36 @@
 
 <p align="center">
   <a href="https://github.com/Fuilex/Aeris/releases/latest">Download</a> &middot;
+  <a href="#interface">Interface</a> &middot;
   <a href="#features">Features</a> &middot;
   <a href="#supported-models">Supported Models</a> &middot;
   <a href="#security-and-recovery">Security</a> &middot;
   <a href="#architecture">Architecture</a> &middot;
   <a href="#building-from-source">Build</a>
 </p>
+
+<p align="center">
+  <img src="docs/images/hero-showcase.png" width="100%" alt="Aeris Liquid Glass interface showing Light mode, Dark mode AirPods Pro, and AirPods Max" />
+</p>
+
+---
+
+## Interface
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/welcome-showcase.png" width="100%" alt="First-run welcome walkthrough and interactive noise control preview" />
+      <br />
+      <sub><strong>First-Run Welcome Walkthrough</strong> &mdash; live theme/language picker and interactive listening-mode physics preview.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/settings-popup.png" width="100%" alt="In-window Settings view and instant connection pop-up card" />
+      <br />
+      <sub><strong>Settings &amp; Connection Pop-up</strong> &mdash; grouped Liquid Glass preferences, service diagnostics, and instant connect card.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 

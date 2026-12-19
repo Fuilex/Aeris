@@ -296,6 +296,8 @@ public partial class WelcomeWindow : Window
         }
     }
 
+    public void JumpToStep(int step) => GoToStep(step);
+
     private void GoToStep(int targetStep)
     {
         int clamped = Math.Clamp(targetStep, 0, TotalSteps - 1);
