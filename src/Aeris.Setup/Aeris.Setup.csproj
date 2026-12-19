@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
+    <RootNamespace>Aeris.Setup</RootNamespace>
+    <AssemblyName>Aeris-Setup</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <SatelliteResourceLanguages>en;ru</SatelliteResourceLanguages>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Aeris.App\Assets\AppIcon\Aeris.ico</ApplicationIcon>
+    <Version>2.2.0</Version>
+    <Company>Aeris</Company>
+    <Product>Aeris Setup</Product>
+    <Description>Aeris 2.2 Liquid Glass Installer for Windows 11</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="..\Aeris.App\Assets\AppIcon\Aeris.png" Link="Assets\Aeris.png" />
+    <Resource Include="..\Aeris.App\Assets\Devices\AirPodsPro2\hero.png" Link="Assets\hero.png" />
+    <Resource Include="..\Aeris.App\Assets\Textures\glass-noise.png" Link="Assets\glass-noise.png" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('..\..\.build\stage\payload.zip')">
+    <EmbeddedResource Include="..\..\.build\stage\payload.zip" LogicalName="Aeris.Setup.payload.zip" />
+  </ItemGroup>
+</Project>

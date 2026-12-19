@@ -1,0 +1,269 @@
+// Derived from WPods.Core.ServicePipes (https://github.com/FPNDev/wpods v0.4.5) under GNU GPL-3.0.
+// Adapted for Aeris 2.0.
+
+using System.Buffers.Binary;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using Aeris.Core.Models;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+
+namespace Aeris.Windows.Services;
+
+/// <summary>Client side of the AerisService named pipes: local, message mode, server PID verified against SCM.</summary>
+public static partial class AerisServicePipes
+{
+    public const string ServiceName = "AerisService";
+    public const string StateRegistryKey = @"SOFTWARE\Aeris\Service";
+
+    public const string AapPipe = "Aeris.Aap";
+    public const string ServicePipe = "Aeris.Service";
+
+    public const byte AapPacket = 0x00;
+    public const byte AapEnded = 0x01;
+    private const byte AapOpenReply = 0x02;
+    public const byte AapCallAudio = 0x03;
+
+    public const byte ServiceStateMessage = 0x20;
+    public const byte ServiceRetryMessage = 0x21;
+
+    public const int ErrorSuccess = 0;
+    public const int ErrorFileNotFound = 2;
+    public const int ErrorAccessDenied = 5;
+    public const int ErrorInvalidData = 13;
+    public const int ErrorBrokenPipe = 109;
+    public const int ErrorSemTimeout = 121;
+    public const int ErrorBusy = 170;
+    public const int ErrorPipeBusy = 231;
+    public const int ErrorNotConnected = 1167;
+    public const int ErrorRefused = 1225;
+
+    // Read/write data and attributes plus SYNCHRONIZE: matches the pipe ACL granted to interactive users.
+    private const uint PipeAccess = 0x00100183;
+    private const uint OpenExisting = 3;
+    // SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION prevents impersonation if another process squats the pipe name.
+    private const uint FileFlagOverlapped = 0x40000000 | 0x00100000 | 0x00010000;
+    private const uint BusyWaitMs = 2000;
+    private static readonly TimeSpan AapReplyTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>Opens the named pipe in message mode and verifies the server PID belongs to AerisService.</summary>
+    public static NamedPipeClientStream? Connect(string name, out int error)
+    {
+        string path = @"\\.\pipe\" + name;
+        SafePipeHandle handle = CreateFile(path, PipeAccess, 0, 0, OpenExisting, FileFlagOverlapped, 0);
+        error = handle.IsInvalid ? Marshal.GetLastPInvokeError() : ErrorSuccess;
+        if (error == ErrorPipeBusy && WaitNamedPipe(path, BusyWaitMs))
+        {
+            handle.Dispose();
+            handle = CreateFile(path, PipeAccess, 0, 0, OpenExisting, FileFlagOverlapped, 0);
+            error = handle.IsInvalid ? Marshal.GetLastPInvokeError() : ErrorSuccess;
+        }
+        if (error == ErrorSuccess && !FromService(handle))
+        {
+            error = ErrorAccessDenied;
+        }
+        if (error != ErrorSuccess)
+        {
+            handle.Dispose();
+            return null;
+        }
+
+        var pipe = new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, isConnected: true, handle);
+        try
+        {
+            pipe.ReadMode = PipeTransmissionMode.Message;
+            return pipe;
+        }
+        catch (IOException e)
+        {
+            pipe.Dispose();
+            error = e.HResult & 0xFFFF;
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Opens an AAP channel (L2CAP PSM 0x1001) to <paramref name="address"/> through AerisService.
+    /// Error codes: 0 = open, 1167 = no ACL link, 170 = already open, 1225 = refused, 121 = timeout.
+    /// </summary>
+    public static NamedPipeClientStream? OpenAap(ulong address, out int error)
+    {
+        if (Connect(AapPipe, out error) is not { } pipe)
+        {
+            return null;
+        }
+
+        try
+        {
+            Span<byte> hello = stackalloc byte[10];
+            hello[0] = (byte)'A';
+            hello[1] = (byte)'P';
+            BinaryPrimitives.WriteUInt64LittleEndian(hello[2..], address);
+            pipe.Write(hello);
+
+            byte[] reply = new byte[16];
+            using var timeout = new CancellationTokenSource(AapReplyTimeout);
+            int count = pipe.ReadAsync(reply, timeout.Token).AsTask().GetAwaiter().GetResult();
+            error = count == 0
+                ? ErrorBrokenPipe
+                : count == 5 && reply[0] == AapOpenReply
+                    ? BinaryPrimitives.ReadInt32LittleEndian(reply.AsSpan(1))
+                    : ErrorInvalidData;
+        }
+        catch (OperationCanceledException)
+        {
+            error = ErrorSemTimeout;
+        }
+        catch (IOException e)
+        {
+            error = e.HResult & 0xFFFF;
+        }
+
+        if (error == ErrorSuccess)
+        {
+            return pipe;
+        }
+
+        pipe.Dispose();
+        return null;
+    }
+
+    /// <summary>Reads one full message from a message-mode pipe; returns 0 on EOF.</summary>
+    public static async Task<int> ReadMessageAsync(PipeStream pipe, byte[] buffer, CancellationToken ct)
+    {
+        int total = 0;
+        do
+        {
+            if (total == buffer.Length)
+            {
+                throw new InvalidDataException("Pipe message exceeds buffer");
+            }
+            int n = await pipe.ReadAsync(buffer.AsMemory(total), ct).ConfigureAwait(false);
+            if (n == 0)
+            {
+                return 0;
+            }
+            total += n;
+        }
+        while (!pipe.IsMessageComplete);
+        return total;
+    }
+
+    /// <summary>Inspects SCM and registry without elevated privileges to classify offline AerisService state.</summary>
+    public static AerisServiceStatus QueryOfflineServiceStatus()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(StateRegistryKey);
+            if (key?.GetValue("WaitsForRestart") is int w && w == 1)
+            {
+                return AerisServiceStatus.RestartRequired;
+            }
+        }
+        catch
+        {
+            // Ignore registry errors.
+        }
+
+        nint scm = OpenSCManager(null, null, 0x0001 /* SC_MANAGER_CONNECT */);
+        if (scm == 0)
+        {
+            return AerisServiceStatus.NotInstalled;
+        }
+
+        try
+        {
+            nint svc = OpenService(scm, ServiceName, 0x0004 /* SERVICE_QUERY_STATUS */);
+            if (svc == 0)
+            {
+                return AerisServiceStatus.NotInstalled;
+            }
+            try
+            {
+                unsafe
+                {
+                    uint* status = stackalloc uint[9];
+                    if (QueryServiceStatusEx(svc, 0, (byte*)status, 9 * sizeof(uint), out _))
+                    {
+                        uint currentState = status[1];
+                        return currentState switch
+                        {
+                            2 or 3 => AerisServiceStatus.Starting, // START_PENDING / STOP_PENDING
+                            4 => AerisServiceStatus.Starting,      // RUNNING (pipe connecting)
+                            _ => AerisServiceStatus.Stopped
+                        };
+                    }
+                }
+                return AerisServiceStatus.Stopped;
+            }
+            finally
+            {
+                CloseServiceHandle(svc);
+            }
+        }
+        finally
+        {
+            CloseServiceHandle(scm);
+        }
+    }
+
+    private static unsafe bool FromService(SafePipeHandle pipe)
+    {
+        if (!GetNamedPipeServerProcessId(pipe, out uint server))
+        {
+            return false;
+        }
+        nint scm = OpenSCManager(null, null, 0x0001);
+        if (scm == 0)
+        {
+            return false;
+        }
+        try
+        {
+            nint service = OpenService(scm, ServiceName, 0x0004);
+            if (service == 0)
+            {
+                return false;
+            }
+            try
+            {
+                uint* status = stackalloc uint[9];
+                return QueryServiceStatusEx(service, 0, (byte*)status, 9 * sizeof(uint), out _)
+                    && status[7] == server;
+            }
+            finally
+            {
+                CloseServiceHandle(service);
+            }
+        }
+        finally
+        {
+            CloseServiceHandle(scm);
+        }
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint processId);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "OpenSCManagerW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint OpenSCManager(string? machine, string? database, uint access);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "OpenServiceW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint OpenService(nint scm, string name, uint access);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static unsafe partial bool QueryServiceStatusEx(nint service, int level, byte* buffer, uint size, out uint needed);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseServiceHandle(nint handle);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    private static partial SafePipeHandle CreateFile(string path, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "WaitNamedPipeW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool WaitNamedPipe(string name, uint timeoutMs);
+}

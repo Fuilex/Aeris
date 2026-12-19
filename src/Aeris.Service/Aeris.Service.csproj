@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- LocalSystem service: runs the Bluetooth adapter through WinUSB + usbip-win2 and multiplexes the AirPods AAP (L2CAP PSM 0x1001) channel.
+       Derived from WPods.Service (https://github.com/FPNDev/wpods, GPL-3.0). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Aeris.Service</AssemblyName>
+    <RootNamespace>Aeris.Service</RootNamespace>
+    <Version>2.0.0</Version>
+    <Product>Aeris</Product>
+    <Description>Aeris Bluetooth Service (WinUSB + usbip-win2 HCI/L2CAP Proxy)</Description>
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

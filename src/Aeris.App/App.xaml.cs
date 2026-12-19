@@ -1,0 +1,285 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using Aeris.App.DesignSystem;
+using Aeris.App.Localization;
+using Aeris.App.Views;
+using Aeris.Core.Models;
+using Aeris.Core.Services;
+using Aeris.Windows.Services;
+using Microsoft.Win32;
+
+namespace Aeris.App;
+
+public partial class App : Application
+{
+    private const int WM_POWERBROADCAST = 0x0218;
+    private const int PBT_APMRESUMEAUTOMATIC = 0x0012;
+    private static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string lpString);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    private uint _showInstanceMessage;
+
+    private AirPodsManager? _manager;
+    private TrayIconManager? _tray;
+    private GlobalHotkeyService? _hotkeys;
+    private MainWindow? _mainWindow;
+    private ConnectionPopupWindow? _popupWindow;
+    private WelcomeWindow? _welcomeWindow;
+    private HwndSource? _hwndSource;
+    private Mutex? _singleInstanceMutex;
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        bool isDemo = e.Args.Any(a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
+        bool startMinimizedArg = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
+        bool forceWelcomeArg = e.Args.Any(a =>
+            string.Equals(a, "--welcome", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(a, "--onboarding", StringComparison.OrdinalIgnoreCase));
+
+        _showInstanceMessage = RegisterWindowMessageW(isDemo ? "Aeris.ShowExistingDemo" : "Aeris.ShowExistingInstance");
+
+        // Use Local\ mutex and guard against UnauthorizedAccessException when another instance runs elevated
+        string mutexName = isDemo ? "Local\\AerisDemoInstance_v2" : "Local\\AerisSingleInstance_v2";
+        bool isNew;
+        try
+        {
+            _singleInstanceMutex = new Mutex(true, mutexName, out isNew);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            isNew = false;
+        }
+        if (!isNew)
+        {
+            // Bring the already-running Aeris window to the foreground instead of silently exiting!
+            if (_showInstanceMessage != 0)
+                PostMessageW(HWND_BROADCAST, _showInstanceMessage, IntPtr.Zero, IntPtr.Zero);
+            Shutdown();
+            return;
+        }
+
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+        _manager = new AirPodsManager(isDemoMode: isDemo);
+        Loc.Current.Language = _manager.Settings.Language;
+        ThemeService.Apply(_manager.Settings.Theme, _manager.Settings.EnableTransparency, _manager.Settings.BlurIntensity);
+
+        _tray = new TrayIconManager();
+        _hotkeys = new GlobalHotkeyService();
+
+        _popupWindow = new ConnectionPopupWindow();
+        _popupWindow.OpenMainRequested += (_, _) => _mainWindow?.ShowFromTrayAnimated();
+
+        _mainWindow = new MainWindow(
+            _manager,
+            () => _tray.GetIconRect(),
+            ShowConnectionPopupNow,
+            ShowWelcomeWindow);
+
+        // Initialize HWND before attaching tray & global hotkeys
+        var helper = new WindowInteropHelper(_mainWindow);
+        IntPtr hwnd = helper.EnsureHandle();
+        _hwndSource = HwndSource.FromHwnd(hwnd);
+        _hwndSource?.AddHook(WndProc);
+
+        _tray.MenuModelProvider = BuildTrayMenuModel;
+        _tray.LeftClicked += (_, _) => Dispatcher.Invoke(() => _mainWindow.ToggleFromTray());
+        _tray.ModeSelected += async (_, mode) => await _manager.SetListeningModeAsync(mode);
+        _tray.ConnectToggleRequested += async (_, _) => await _manager.ConnectOrOpenSettingsAsync();
+        _tray.SettingsRequested += (_, _) => Dispatcher.Invoke(() => _mainWindow.OpenSettingsDirectly());
+        _tray.ExitRequested += (_, _) => Dispatcher.Invoke(ExitCleanly);
+
+        string? initialIcon = _manager.AssetManager.GetTrayIconPath(_manager.CurrentState.ResolvedModel, _manager.CurrentState.IsConnected);
+        _tray.Initialize(hwnd, initialIcon, BuildTrayTooltip(_manager.CurrentState));
+
+        _hotkeys.AttachWindow(hwnd);
+        RegisterHotkeys();
+
+        _manager.StateChanged += (_, state) => Dispatcher.BeginInvoke(() => UpdateTrayVisuals(state));
+        _manager.DeviceConnected += (_, state) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_manager.Settings.ShowConnectionPopup && _manager.Settings.NotifyOnConnect)
+                ShowConnectionPopup(state);
+        });
+        _manager.LowBatteryAlert += (_, args) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_manager.Settings.NotifyOnLowBattery)
+                ShowConnectionPopup(args.State);
+        });
+
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+
+        await _manager.StartAsync();
+
+        // First-run animated Liquid Glass Welcome Tour (or forced via --welcome)
+        bool shouldShowWelcome = forceWelcomeArg || (!isDemo && !startMinimizedArg && !_manager.Settings.HasCompletedOnboarding);
+        if (shouldShowWelcome)
+        {
+            ShowWelcomeWindow();
+            return;
+        }
+
+        // Start minimized ONLY when explicitly launched with --minimized (e.g. from Windows Autostart).
+        // Double-clicking Aeris.exe or the Start Menu shortcut ALWAYS opens the control window!
+        bool shouldStartMinimized = !isDemo && startMinimizedArg;
+        if (!shouldStartMinimized)
+        {
+            _mainWindow.ShowFromTrayAnimated();
+        }
+    }
+
+    private void ShowWelcomeWindow()
+    {
+        if (_manager is null || _mainWindow is null) return;
+        if (_welcomeWindow is { IsVisible: true })
+        {
+            _welcomeWindow.Activate();
+            return;
+        }
+
+        _welcomeWindow = new WelcomeWindow(_manager, () =>
+        {
+            _welcomeWindow = null;
+            _mainWindow.ApplyCurrentThemeAndBackdrop();
+            _mainWindow.ShowFromTrayAnimated();
+        });
+        _welcomeWindow.Show();
+        _welcomeWindow.Activate();
+    }
+
+    private void RegisterHotkeys()
+    {
+        if (_hotkeys is null || _manager is null) return;
+        _hotkeys.UnregisterAll();
+        _hotkeys.TryRegister(_manager.Settings.Hotkeys.CycleListeningMode, () => _ = _manager.CycleListeningModeAsync());
+        _hotkeys.TryRegister(_manager.Settings.Hotkeys.ToggleMute, () => _manager.ToggleMute());
+        _hotkeys.TryRegister(_manager.Settings.Hotkeys.ToggleConnect, () => _ = _manager.ConnectOrOpenSettingsAsync());
+    }
+
+    private void ShowConnectionPopupNow() => ShowConnectionPopup(_manager!.CurrentState);
+
+    private void ShowConnectionPopup(AirPodsDeviceState state)
+    {
+        if (_popupWindow is null || _manager is null) return;
+        _popupWindow.ShowForDevice(
+            state,
+            _manager.AssetManager,
+            _manager.Settings.Theme,
+            _manager.Settings.EnableTransparency,
+            _manager.Settings.BlurIntensity);
+    }
+
+    private void UpdateTrayVisuals(AirPodsDeviceState state)
+    {
+        if (_tray is null || _manager is null) return;
+        string? iconPath = _manager.AssetManager.GetTrayIconPath(state.ResolvedModel, state.IsConnected);
+        _tray.Update(iconPath, BuildTrayTooltip(state));
+    }
+
+    private static string BuildTrayTooltip(AirPodsDeviceState state)
+    {
+        if (!state.IsConnected)
+            return $"{state.FriendlyName} — {Loc.Current.StatusDisconnected}";
+
+        var caps = DeviceCapabilitiesService.GetCapabilities(state.ResolvedModel);
+        var b = state.Battery;
+
+        if (caps.IsOverEarSingleBattery && b.SinglePercent.HasValue)
+            return $"{state.FriendlyName} • {b.SinglePercent.Value}%";
+
+        var parts = new List<string>(3);
+        string lKey = Loc.Current.IsEn ? "L" : "Л";
+        string rKey = Loc.Current.IsEn ? "R" : "П";
+        string cKey = Loc.Current.IsEn ? "C" : "К";
+        if (b.LeftPercent.HasValue) parts.Add($"{lKey}:{b.LeftPercent.Value}%");
+        if (b.RightPercent.HasValue) parts.Add($"{rKey}:{b.RightPercent.Value}%");
+        if (b.EffectiveCasePercent.HasValue) parts.Add($"{cKey}:{b.EffectiveCasePercent.Value}%");
+
+        return parts.Count > 0
+            ? $"{state.FriendlyName} • {string.Join(" ", parts)}"
+            : $"{state.FriendlyName} — {Loc.Current.StatusConnected}";
+    }
+
+    private TrayMenuModel BuildTrayMenuModel()
+    {
+        var state = _manager!.CurrentState;
+        var caps = DeviceCapabilitiesService.GetCapabilities(state.ResolvedModel);
+        var modes = caps.GetAvailableModes(_manager.Settings.AllowOffModeInBar && state.AllowOffListeningMode);
+
+        return new TrayMenuModel(
+            state.FriendlyName,
+            BuildTrayTooltip(state).Replace(state.FriendlyName, "").Trim(' ', '•', '—'),
+            state.IsConnected,
+            modes,
+            state.EffectiveListeningMode,
+            state.IsAdvancedControlAvailable,
+            _manager.Settings.Language);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (_showInstanceMessage != 0 && (uint)msg == _showInstanceMessage)
+        {
+            Dispatcher.BeginInvoke(() => _mainWindow?.ShowFromTrayAnimated());
+            handled = true;
+            return IntPtr.Zero;
+        }
+        if (_tray?.HandleWindowMessage(msg, wParam, lParam) == true)
+        {
+            handled = true;
+            return IntPtr.Zero;
+        }
+        if (_hotkeys?.HandleWindowMessage(msg, wParam) == true)
+        {
+            handled = true;
+            return IntPtr.Zero;
+        }
+        if (msg == WM_POWERBROADCAST && wParam.ToInt32() == PBT_APMRESUMEAUTOMATIC)
+        {
+            _ = _manager?.RefreshRealDevicesAsync();
+        }
+        return IntPtr.Zero;
+    }
+
+    private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.VisualStyle)
+        {
+            Dispatcher.BeginInvoke(() => _mainWindow?.ApplyCurrentThemeAndBackdrop());
+        }
+    }
+
+    private void ExitCleanly()
+    {
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _hwndSource?.RemoveHook(WndProc);
+        _hotkeys?.Dispose();
+        _tray?.Dispose();
+        _manager?.Dispose();
+        _welcomeWindow?.Close();
+        _popupWindow?.Close();
+        if (_mainWindow is not null)
+        {
+            _mainWindow.SetAllowRealClose();
+            _mainWindow.Close();
+        }
+        _singleInstanceMutex?.Dispose();
+        Shutdown();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _hotkeys?.Dispose();
+        _tray?.Dispose();
+        _manager?.Dispose();
+        base.OnExit(e);
+    }
+}

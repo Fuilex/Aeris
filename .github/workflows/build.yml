@@ -1,0 +1,26 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Restore & Build Solution
+        run: dotnet build Aeris.sln -c Release --nologo
+
+      - name: Run Unit Tests
+        run: dotnet test tests/Aeris.Core.Tests/Aeris.Core.Tests.csproj -c Release --nologo --no-build

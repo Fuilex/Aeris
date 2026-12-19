@@ -1,0 +1,340 @@
+// Aeris 2.0 — Direct Apple Accessory Protocol (AAP, L2CAP PSM 0x1001) client over \\.\pipe\Aeris.Aap.
+// Handshake and session lifecycle aligned with WPods v0.4.5 (GPL-3.0).
+
+using System.Buffers.Binary;
+using System.Globalization;
+using System.IO.Pipes;
+using Aeris.Core.Models;
+using Aeris.Core.Protocol;
+using Aeris.Core.Services;
+
+namespace Aeris.Windows.Services;
+
+/// <summary>
+/// Manages the live AAP L2CAP session to the connected AirPods through AerisService's named pipe.
+/// Implements IListeningModeTransport and provides real bidirectional control + event notifications.
+/// </summary>
+public sealed class AerisAapClient : IListeningModeTransport, IDisposable
+{
+    private static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
+
+    private readonly SemaphoreSlim _writeGate = new(1, 1);
+    private readonly object _sessionGate = new();
+
+    private NamedPipeClientStream? _pipe;
+    private CancellationTokenSource? _sessionCts;
+    private Task? _readTask;
+    private TaskCompletionSource<bool>? _firstPacketTcs;
+    private ulong _connectedAddress;
+    private bool _disposed;
+
+    public bool IsConnected => Status == DriverIntegrationStatus.Connected && _pipe is { IsConnected: true };
+    public DriverIntegrationStatus Status { get; private set; } = DriverIntegrationStatus.NotInstalled;
+    public string LastError { get; private set; } = string.Empty;
+    public bool CallAudioActive { get; private set; }
+
+    public event EventHandler<AacpParsedEvent>? PacketParsed;
+    public event EventHandler<DriverIntegrationStatus>? StatusChanged;
+    public event EventHandler<bool>? CallAudioChanged;
+
+    public void UpdateServiceAvailability(AerisServiceStatus serviceStatus)
+    {
+        if (_disposed) return;
+
+        if (serviceStatus == AerisServiceStatus.Running)
+        {
+            if (Status != DriverIntegrationStatus.Connected)
+            {
+                SetStatus(DriverIntegrationStatus.AvailableDisconnected);
+            }
+        }
+        else if (serviceStatus is AerisServiceStatus.NotInstalled)
+        {
+            DisconnectInternal();
+            SetStatus(DriverIntegrationStatus.NotInstalled);
+        }
+        else
+        {
+            DisconnectInternal();
+            SetStatus(serviceStatus is AerisServiceStatus.NativeGuard or AerisServiceStatus.Unsupported
+                ? DriverIntegrationStatus.Error
+                : DriverIntegrationStatus.AvailableDisconnected);
+        }
+    }
+
+    public async Task<bool> ConnectAsync(string bluetoothAddressHex, bool allowOffOption, CancellationToken ct = default)
+    {
+        if (_disposed || !TryParseBluetoothAddress(bluetoothAddressHex, out ulong address))
+        {
+            return false;
+        }
+
+        lock (_sessionGate)
+        {
+            if (_pipe is { IsConnected: true } && _connectedAddress == address)
+            {
+                return true;
+            }
+        }
+
+        DisconnectInternal();
+
+        NamedPipeClientStream? pipe = await Task.Run(() => AerisServicePipes.OpenAap(address, out int openErr) is { } p
+            ? (Pipe: (NamedPipeClientStream?)p, Error: 0)
+            : (Pipe: (NamedPipeClientStream?)null, Error: openErr), ct).ConfigureAwait(false) is var res && res.Pipe is not null
+            ? res.Pipe
+            : null;
+
+        if (pipe is null)
+        {
+            LastError = DescribeOpenError(res.Error);
+            if (res.Error == AerisServicePipes.ErrorFileNotFound)
+                SetStatus(DriverIntegrationStatus.NotInstalled);
+            else if (Status == DriverIntegrationStatus.Connected)
+                SetStatus(DriverIntegrationStatus.AvailableDisconnected);
+            return false;
+        }
+
+        var sessionCts = new CancellationTokenSource();
+        var firstPacketTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        lock (_sessionGate)
+        {
+            if (_disposed)
+            {
+                pipe.Dispose();
+                sessionCts.Dispose();
+                return false;
+            }
+            _pipe = pipe;
+            _sessionCts = sessionCts;
+            _connectedAddress = address;
+            _firstPacketTcs = firstPacketTcs;
+            _readTask = Task.Run(() => ReadLoopAsync(pipe, sessionCts.Token));
+        }
+
+        // Exact WPods v0.4.5 handshake sequence:
+        // 1. Send Handshake
+        // 2. Await first inbound AAP packet (up to 10 s)
+        // 3. Wait 100 ms
+        // 4. Send FeatureFlags (0x4D) + RequestNotifications (0x0F)
+        // 5. Apply saved AllowOff setting (0x34) so AirPods expose Off mode if requested
+        if (!await SendRawAsync(AacpPacketBuilder.BuildHandshake(), ct).ConfigureAwait(false))
+        {
+            LastError = "Handshake write failed";
+            DisconnectInternal();
+            return false;
+        }
+
+        try
+        {
+            using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct, sessionCts.Token);
+            waitCts.CancelAfter(HandshakeTimeout);
+            await firstPacketTcs.Task.WaitAsync(waitCts.Token).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            LastError = "Handshake timeout waiting for AirPods reply";
+            DisconnectInternal();
+            return false;
+        }
+
+        await Task.Delay(100, sessionCts.Token).ConfigureAwait(false);
+
+        await SendRawAsync(AacpPacketBuilder.BuildFeatureFlags(), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildRequestNotifications(earDetectionEnabled: true), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildSetAllowOffOption(allowOffOption), ct).ConfigureAwait(false);
+
+        LastError = string.Empty;
+        SetStatus(DriverIntegrationStatus.Connected);
+        return true;
+    }
+
+    public void Disconnect()
+    {
+        DisconnectInternal();
+        if (Status == DriverIntegrationStatus.Connected)
+        {
+            SetStatus(DriverIntegrationStatus.AvailableDisconnected);
+        }
+    }
+
+    public Task<bool> SendListeningModeAsync(ListeningMode mode, CancellationToken cancellationToken) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetListeningMode(mode), cancellationToken);
+
+    public Task<bool> SendConversationAwarenessAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetConversationAwareness(enabled), ct);
+
+    public Task<bool> SendPersonalizedVolumeAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetPersonalizedVolume(enabled), ct);
+
+    public Task<bool> SendAllowOffOptionAsync(bool allowed, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetAllowOffOption(allowed), ct);
+
+    public Task<bool> SendMicrophoneModeAsync(MicrophoneMode mode, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetMicrophoneMode(mode), ct);
+
+    public Task<bool> SendEarDetectionAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetEarDetection(enabled), ct);
+
+    public Task<bool> SendOneBudAncAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetOneBudAnc(enabled), ct);
+
+    public async Task<bool> SendRawAsync(byte[] packet, CancellationToken ct = default)
+    {
+        NamedPipeClientStream? pipe;
+        CancellationToken sessionToken;
+        lock (_sessionGate)
+        {
+            pipe = _pipe;
+            sessionToken = _sessionCts?.Token ?? CancellationToken.None;
+        }
+
+        if (pipe is null || !pipe.IsConnected || sessionToken.IsCancellationRequested)
+            return false;
+
+        await _writeGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!pipe.IsConnected || sessionToken.IsCancellationRequested)
+                return false;
+
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct, sessionToken);
+            timeoutCts.CancelAfter(WriteTimeout);
+            await pipe.WriteAsync(packet, timeoutCts.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException)
+        {
+            LastError = $"Write failed: {ex.Message}";
+            return false;
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    private async Task ReadLoopAsync(NamedPipeClientStream pipe, CancellationToken ct)
+    {
+        byte[] buffer = new byte[1 + 65536];
+        try
+        {
+            while (!ct.IsCancellationRequested && pipe.IsConnected)
+            {
+                int n = await AerisServicePipes.ReadMessageAsync(pipe, buffer, ct).ConfigureAwait(false);
+                if (n == 0) break;
+
+                byte kind = buffer[0];
+                switch (kind)
+                {
+                    case AerisServicePipes.AapPacket when n > 1:
+                        _firstPacketTcs?.TrySetResult(true);
+                        if (AacpPacketParser.TryParse(buffer.AsSpan(1, n - 1), out var parsed) && parsed is not null)
+                        {
+                            PacketParsed?.Invoke(this, parsed);
+                        }
+                        break;
+
+                    case AerisServicePipes.AapEnded:
+                        int err = n >= 5 ? BinaryPrimitives.ReadInt32LittleEndian(buffer.AsSpan(1)) : 0;
+                        LastError = err == AerisServicePipes.ErrorNotConnected
+                            ? "Bluetooth ACL link lost"
+                            : err == 0 ? "Channel closed by AirPods" : $"Channel ended ({err})";
+                        return;
+
+                    case AerisServicePipes.AapCallAudio when n >= 2:
+                        bool active = buffer[1] != 0;
+                        if (CallAudioActive != active)
+                        {
+                            CallAudioActive = active;
+                            CallAudioChanged?.Invoke(this, active);
+                        }
+                        break;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal close.
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidDataException)
+        {
+            LastError = ex.Message;
+        }
+        finally
+        {
+            _firstPacketTcs?.TrySetResult(false);
+            bool wasCurrent;
+            lock (_sessionGate)
+            {
+                wasCurrent = ReferenceEquals(_pipe, pipe);
+                if (wasCurrent)
+                {
+                    _pipe = null;
+                    _connectedAddress = 0;
+                }
+            }
+            if (wasCurrent && Status == DriverIntegrationStatus.Connected)
+            {
+                SetStatus(DriverIntegrationStatus.AvailableDisconnected);
+            }
+        }
+    }
+
+    private void DisconnectInternal()
+    {
+        NamedPipeClientStream? pipe;
+        CancellationTokenSource? cts;
+        lock (_sessionGate)
+        {
+            pipe = _pipe;
+            cts = _sessionCts;
+            _pipe = null;
+            _sessionCts = null;
+            _connectedAddress = 0;
+            _firstPacketTcs?.TrySetResult(false);
+            _firstPacketTcs = null;
+        }
+        try { cts?.Cancel(); } catch { }
+        try { pipe?.Dispose(); } catch { }
+        try { cts?.Dispose(); } catch { }
+    }
+
+    private void SetStatus(DriverIntegrationStatus next)
+    {
+        if (Status == next) return;
+        Status = next;
+        StatusChanged?.Invoke(this, next);
+    }
+
+    public static bool TryParseBluetoothAddress(string? hex, out ulong address)
+    {
+        address = 0;
+        if (string.IsNullOrWhiteSpace(hex)) return false;
+        string cleaned = hex.Replace(":", string.Empty, StringComparison.Ordinal)
+                            .Replace("-", string.Empty, StringComparison.Ordinal)
+                            .Trim();
+        return ulong.TryParse(cleaned, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out address) && address != 0;
+    }
+
+    private static string DescribeOpenError(int err) => err switch
+    {
+        AerisServicePipes.ErrorFileNotFound => "AerisService pipe not available",
+        AerisServicePipes.ErrorAccessDenied => "Service identity check failed",
+        AerisServicePipes.ErrorNotConnected => "No active Bluetooth ACL link",
+        AerisServicePipes.ErrorBusy => "AAP channel already open by another client",
+        AerisServicePipes.ErrorRefused => "AirPods refused L2CAP PSM 0x1001",
+        AerisServicePipes.ErrorSemTimeout => "AirPods did not answer L2CAP open",
+        _ => $"Open error {err}"
+    };
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        DisconnectInternal();
+        _writeGate.Dispose();
+    }
+}

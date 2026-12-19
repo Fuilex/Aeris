@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Aeris.App\Aeris.App.csproj" />
+    <ProjectReference Include="..\..\src\Aeris.Core\Aeris.Core.csproj" />
+    <ProjectReference Include="..\..\src\Aeris.Windows\Aeris.Windows.csproj" />
+  </ItemGroup>
+</Project>

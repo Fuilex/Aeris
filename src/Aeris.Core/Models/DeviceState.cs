@@ -1,0 +1,124 @@
+namespace Aeris.Core.Models;
+
+public sealed record BatteryStatus
+{
+    public int? LeftPercent { get; init; }
+    public int? RightPercent { get; init; }
+    public int? CasePercent { get; init; }
+    public int? SinglePercent { get; init; }
+
+    public bool IsLeftCharging { get; init; }
+    public bool IsRightCharging { get; init; }
+    public bool IsCaseCharging { get; init; }
+    public bool IsSingleCharging { get; init; }
+
+    public int? LastKnownCasePercent { get; init; }
+    public DateTimeOffset? LastKnownCaseUpdatedAt { get; init; }
+
+    /// <summary>1 for AACP/HFP exact percent, 10 for BLE Continuity nibble steps.</summary>
+    public int PrecisionStep { get; init; } = 10;
+
+    public BatteryDataSource Source { get; init; } = BatteryDataSource.None;
+    public DateTimeOffset UpdatedAt { get; init; } = DateTimeOffset.MinValue;
+
+    public bool HasAnyReading =>
+        LeftPercent.HasValue || RightPercent.HasValue || CasePercent.HasValue || SinglePercent.HasValue;
+
+    public bool HasLiveCaseReading => CasePercent.HasValue;
+
+    public int? EffectiveCasePercent => CasePercent ?? LastKnownCasePercent;
+
+    public int? LowestActivePercent(bool isOverEar)
+    {
+        if (isOverEar) return SinglePercent;
+        int? min = null;
+        if (LeftPercent.HasValue && !IsLeftCharging)
+            min = min.HasValue ? Math.Min(min.Value, LeftPercent.Value) : LeftPercent.Value;
+        if (RightPercent.HasValue && !IsRightCharging)
+            min = min.HasValue ? Math.Min(min.Value, RightPercent.Value) : RightPercent.Value;
+        return min;
+    }
+
+    public static BatteryStatus Empty { get; } = new();
+}
+
+public sealed record DeviceCapabilities
+{
+    public bool SupportsNoiseCancellation { get; init; }
+    public bool SupportsTransparency { get; init; }
+    public bool SupportsAdaptive { get; init; }
+    public bool SupportsOffMode { get; init; }
+    public bool RequiresAllowOffSetting { get; init; }
+    public bool SupportsConversationAwareness { get; init; }
+    public bool SupportsPersonalizedVolume { get; init; }
+    public bool SupportsEarDetection { get; init; }
+    public bool IsOverEarSingleBattery { get; init; }
+    public bool HasChargingCase { get; init; } = true;
+    public bool SupportsMicrophoneSelection { get; init; } = true;
+    public bool SupportsPressHoldConfig { get; init; }
+
+    public bool SupportsAnyListeningModeControl =>
+        SupportsNoiseCancellation || SupportsTransparency || SupportsAdaptive;
+
+    public IReadOnlyList<ListeningMode> GetAvailableModes(bool includeOffMode)
+    {
+        if (!SupportsAnyListeningModeControl)
+            return [];
+
+        var list = new List<ListeningMode>(4);
+        if (SupportsOffMode && (!RequiresAllowOffSetting || includeOffMode))
+            list.Add(ListeningMode.Off);
+        if (SupportsTransparency)
+            list.Add(ListeningMode.Transparency);
+        if (SupportsAdaptive)
+            list.Add(ListeningMode.Adaptive);
+        if (SupportsNoiseCancellation)
+            list.Add(ListeningMode.NoiseCancellation);
+        return list;
+    }
+}
+
+public sealed record AirPodsDeviceState
+{
+    public string BluetoothAddress { get; init; } = string.Empty;
+    public Guid ContainerId { get; init; }
+    public string FriendlyName { get; init; } = "AirPods";
+    public ushort? VendorId { get; init; }
+    public ushort? ProductId { get; init; }
+    public AirPodsModel ResolvedModel { get; init; } = AirPodsModel.Unknown;
+    public AirPodsColor DetectedColor { get; init; } = AirPodsColor.White;
+    public bool IsModelManuallyOverridden { get; init; }
+
+    public bool IsBluetoothEnabled { get; init; } = true;
+    public bool IsPaired { get; init; }
+    public bool IsConnected { get; init; }
+    public bool IsCaseLidOpen { get; init; }
+
+    public BatteryStatus Battery { get; init; } = BatteryStatus.Empty;
+
+    public ListeningMode? ConfirmedListeningMode { get; init; }
+    public ListeningMode? PendingListeningMode { get; init; }
+    public ListeningMode? EffectiveListeningMode => PendingListeningMode ?? ConfirmedListeningMode;
+
+    public EarDetectionState EarStateLeft { get; init; } = EarDetectionState.Unknown;
+    public EarDetectionState EarStateRight { get; init; } = EarDetectionState.Unknown;
+
+    public bool? ConversationAwarenessEnabled { get; init; }
+    public bool? PersonalizedVolumeEnabled { get; init; }
+    public bool AllowOffListeningMode { get; init; } = true;
+    public MicrophoneMode MicrophoneMode { get; init; } = MicrophoneMode.Automatic;
+    public PressHoldAction PressHoldLeft { get; init; } = PressHoldAction.NoiseControl;
+    public PressHoldAction PressHoldRight { get; init; } = PressHoldAction.NoiseControl;
+
+    public string? FirmwareVersion { get; init; }
+    public string? SerialNumber { get; init; }
+    public string? AppleModelNumber { get; init; }
+    public bool PrimaryBudIsLeft { get; init; } = true;
+
+    public DriverIntegrationStatus DriverStatus { get; init; } = DriverIntegrationStatus.NotInstalled;
+    public AerisServiceStatus ServiceStatus { get; init; } = AerisServiceStatus.NotInstalled;
+    public string ServiceDetail { get; init; } = string.Empty;
+    public bool IsAdvancedControlAvailable => DriverStatus == DriverIntegrationStatus.Connected;
+
+    public bool IsDemoData { get; init; }
+}

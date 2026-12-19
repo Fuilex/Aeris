@@ -1,0 +1,29 @@
+# .NET / Visual Studio / Rider
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Aeris build & release outputs
+.build/
+dist/
+*.msi
+*.wixpdb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log

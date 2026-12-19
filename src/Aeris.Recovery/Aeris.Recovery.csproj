@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Standalone elevated Bluetooth driver recovery utility for Aeris 2.0.
+       Shares the .NET 10 runtime folder with Aeris.Service.exe to keep Aeris-Setup.exe compact. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Platforms>x64</Platforms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Aeris.Recovery</AssemblyName>
+    <RootNamespace>Aeris.Recovery</RootNamespace>
+    <Version>2.0.0</Version>
+    <Product>Aeris Bluetooth Recovery</Product>
+    <Description>Restores the native Windows Bluetooth adapter driver if Aeris Service encounters an error.</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Aeris.App\Assets\AppIcon\Aeris.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>
