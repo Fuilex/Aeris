@@ -59,6 +59,15 @@ public partial class App : Application
             return;
         }
 
+        int docsIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--export-docs-images", StringComparison.OrdinalIgnoreCase));
+        if (docsIdx >= 0 && docsIdx + 1 < e.Args.Length)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            DocsShowcaseExporter.ExportAll(e.Args[docsIdx + 1]);
+            Shutdown(0);
+            return;
+        }
+
         bool isDemo = e.Args.Any(a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
         bool startMinimizedArg = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
         bool forceWelcomeArg = e.Args.Any(a =>

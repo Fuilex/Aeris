@@ -1429,4 +1429,96 @@ public partial class MainWindow : Window
         }
         return (benchSum / benchFrames, pxW, pxH);
     }
+
+    internal void SnapNavigationForDocs(bool showSettings, bool showStyle, bool showEqualizer)
+    {
+        _isSettingsOpen = showSettings;
+        _isStyleOpen = showStyle;
+        _isEqualizerOpen = showEqualizer;
+        _isSlideInFlight = false;
+
+        MainViewContainer.Visibility = (!showSettings && !showStyle && !showEqualizer) ? Visibility.Visible : Visibility.Collapsed;
+        MainViewContainer.Opacity = (!showSettings && !showStyle && !showEqualizer) ? 1.0 : 0.0;
+        MainSlide.X = 0;
+
+        SettingsContainer.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+        SettingsContainer.Opacity = showSettings ? 1.0 : 0.0;
+        SettingsSlide.X = 0;
+        if (showSettings) SettingsPanel.RefreshUI();
+
+        StyleContainer.Visibility = showStyle ? Visibility.Visible : Visibility.Collapsed;
+        StyleContainer.Opacity = showStyle ? 1.0 : 0.0;
+        StyleSlide.X = 0;
+        if (showStyle) StylePanel.RefreshUI();
+
+        EqualizerContainer.Visibility = showEqualizer ? Visibility.Visible : Visibility.Collapsed;
+        EqualizerContainer.Opacity = showEqualizer ? 1.0 : 0.0;
+        EqualizerSlide.X = 0;
+        if (showEqualizer) EqualizerPanel.RefreshUI(_manager.CurrentState, animate: false);
+
+        UpdateLayout();
+        RenderGpuGlassFrame(0.016);
+    }
+
+    internal void AdvanceModeVisualizerForDocs(ListeningMode mode, double elapsedSec)
+    {
+        var next = _manager.CurrentState with
+        {
+            ConfirmedListeningMode = mode,
+            PendingListeningMode = null
+        };
+        RenderDeviceState(next);
+        int steps = Math.Max(1, (int)(elapsedSec / 0.016));
+        for (int i = 0; i < steps; i++)
+            RenderGpuGlassFrame(0.016);
+    }
+
+    internal BitmapSource CaptureCompositeWindowForDocs()
+    {
+        GlassViewport.EnsureInitialized();
+        UpdateHardwareGlassBindings();
+        UpdateLayout();
+        RenderGpuGlassFrame(0.016);
+
+        var dpi = VisualTreeHelper.GetDpi(WindowSurface);
+        double wDip = WindowSurface.ActualWidth > 10 ? WindowSurface.ActualWidth : Width;
+        double hDip = WindowSurface.ActualHeight > 10 ? WindowSurface.ActualHeight : Height;
+
+        byte[]? gpuPixels = GlassViewport.IsHardwareActive
+            ? GlassViewport.Renderer.CaptureOutputBgraForDiagnosticProof(out int gpuW, out int gpuH)
+            : null;
+        int outW = gpuPixels is not null ? GlassViewport.Renderer.PixelWidth : Math.Max(64, (int)Math.Round(wDip * dpi.DpiScaleX));
+        int outH = gpuPixels is not null ? GlassViewport.Renderer.PixelHeight : Math.Max(64, (int)Math.Round(hDip * dpi.DpiScaleY));
+        double effDpiX = outW / wDip * 96.0;
+        double effDpiY = outH / hDip * 96.0;
+
+        // Render crisp WPF foreground (text, icons, HeroImage, battery rings, subviews) without D3DImage
+        var prevVis = GlassViewport.Visibility;
+        GlassViewport.Visibility = Visibility.Hidden;
+        WindowSurface.UpdateLayout();
+        var wpfLayer = new RenderTargetBitmap(outW, outH, effDpiX, effDpiY, PixelFormats.Pbgra32);
+        wpfLayer.Render(WindowSurface);
+        GlassViewport.Visibility = prevVis;
+
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            var clip = new RectangleGeometry(new Rect(0, 0, wDip, hDip), 10, 10);
+            dc.PushClip(clip);
+            if (gpuPixels is not null)
+            {
+                var gpuBmp = BitmapSource.Create(outW, outH, effDpiX, effDpiY, PixelFormats.Pbgra32, null, gpuPixels, outW * 4);
+                dc.DrawImage(gpuBmp, new Rect(0, 0, wDip, hDip));
+            }
+            dc.DrawImage(wpfLayer, new Rect(0, 0, wDip, hDip));
+            // Crisp 0.8px Apple outer hairline rim
+            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)), 0.8), new Rect(0.4, 0.4, wDip - 0.8, hDip - 0.8), 10, 10);
+            dc.Pop();
+        }
+
+        var finalBmp = new RenderTargetBitmap(outW, outH, effDpiX, effDpiY, PixelFormats.Pbgra32);
+        finalBmp.Render(dv);
+        finalBmp.Freeze();
+        return finalBmp;
+    }
 }

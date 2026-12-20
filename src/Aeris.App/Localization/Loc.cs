@@ -109,12 +109,13 @@ public sealed class Loc : INotifyPropertyChanged
 
     public string FormatBackgroundStyleName(string? styleKey) => (styleKey ?? string.Empty).Trim().ToLowerInvariant() switch
     {
+        "pure-glass" => StylePureGlass,
         "aurora-blue" => StyleAuroraBlue,
         "northern" => StyleNorthern,
         "twilight" => StyleTwilight,
         "ember" => StyleEmber,
         "obsidian" => StyleObsidian,
-        _ => StylePureGlass
+        _ => StyleObsidian
     };
     public string CustomHexLabel => T("Свой цвет (HEX)", "Custom HEX");
     public string ReduceMotionLabel => T("Уменьшение движения", "Reduce Motion");

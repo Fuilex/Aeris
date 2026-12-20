@@ -32,7 +32,7 @@ public static class ThemeService
     public static AuraPalette GetAuraPalette(string? backgroundStyle, string? accentColorHex, bool isDark)
     {
         string style = string.IsNullOrWhiteSpace(backgroundStyle)
-            ? StylePureGlass
+            ? StyleObsidian
             : backgroundStyle.Trim().ToLowerInvariant();
         Color accent = TryParseHexColor(accentColorHex, out Color parsedAccent)
             ? parsedAccent

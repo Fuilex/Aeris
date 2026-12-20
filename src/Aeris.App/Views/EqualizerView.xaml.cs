@@ -173,6 +173,33 @@ public partial class EqualizerView : UserControl
 
     public void RefreshTheme() => EqGraph.RefreshTheme();
 
+    internal void PrepareDocsPreview(bool isCustom, int low, int mid, int high, ReadOnlySpan<float> spectrum)
+    {
+        if (_manager is null) return;
+        var st = _manager.CurrentState with
+        {
+            CustomEq = new CustomEqSettings(isCustom ? CustomEqMode.Custom : CustomEqMode.Recommended, low, mid, high),
+            HasReceivedHardwareCustomEq = true
+        };
+        RefreshUI(st, animate: false);
+        if (isCustom)
+        {
+            CustomSection.Visibility = Visibility.Visible;
+            CustomSection.Opacity = 1.0;
+            CustomSectionY.Y = 0.0;
+            EqGraph.SetBands(low, mid, high, animate: false);
+            EqGraph.SnapSpectrumForPreview(spectrum);
+            TxtMediaTitle.Text = "Midnight City";
+            TxtMediaArtist.Text = "M83";
+            MediaPlayPauseIcon.Data = (Geometry)Application.Current.Resources["IconPause"];
+            MediaPlayPauseIcon.Margin = new Thickness(0);
+        }
+        else
+        {
+            EqGraph.ClearSpectrum();
+        }
+    }
+
     public void RefreshUI(AirPodsDeviceState state, bool animate = true)
     {
         if (_manager is null) return;

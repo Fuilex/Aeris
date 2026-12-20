@@ -54,7 +54,7 @@
     <td width="50%" align="center">
       <img src="docs/images/settings-popup.png" width="100%" alt="Settings and connection popup" />
       <br />
-      <sub>Settings view and bottom-right connection popup.</sub>
+      <sub>Style gallery (Obsidian default + 5 themes) and connection popups.</sub>
     </td>
   </tr>
 </table>
@@ -65,7 +65,7 @@
 - **Hardware custom equalizer**: iOS 27 3-band EQ (`0x63`, Low/Mid/High 0-100, Recommended or Custom) written directly to AirPods memory. No Equalizer APO or software DSP required, and settings carry over to iPhone/iPad/Mac.
 - **1% battery levels**: per-earbud and case battery rings (with last-known case timestamp), plus a single ring for AirPods Max.
 - **Audio toggles**: Conversation Awareness, Personalized Volume, and automatic ear detection (auto-pause on remove, auto-resume on insert).
-- **Custom themes and backgrounds**: dedicated Style page with Light/Dark/System themes, 5 background presets, animated background toggle, accent colors, and Windows 11 Acrylic transparency.
+- **Custom themes and backgrounds**: dedicated Style gallery with Light/Dark/System themes, 6 background presets (Obsidian by default, Glass, Sapphire, Ocean, Midnight, Rose), animated aura toggle, accent colors, and optional Windows 11 Acrylic transparency.
 - **Tray and notifications**: custom Acrylic tray context menu, bottom-right connection popup, and a prompt to switch AirPods to your PC when they are active on another device nearby.
 - **System integration**: per-device Core Audio volume slider, Russian and English UI, global hotkeys, and a single-file installer (`Aeris-Setup.exe`).
 

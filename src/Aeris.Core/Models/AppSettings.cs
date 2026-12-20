@@ -24,7 +24,7 @@ public sealed class AppSettings
     public bool EnableTransparency { get; set; } = false;
     public double BlurIntensity { get; set; } = 0.85;
     public bool AnimatedBackground { get; set; } = true;
-    public string BackgroundStyle { get; set; } = "pure-glass";
+    public string BackgroundStyle { get; set; } = "obsidian";
     public string BackgroundTintHex { get; set; } = string.Empty;
     public string AccentColorHex { get; set; } = "#0A84FF";
     public bool ReduceMotion { get; set; }

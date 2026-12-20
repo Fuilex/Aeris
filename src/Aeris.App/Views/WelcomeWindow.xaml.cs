@@ -287,7 +287,7 @@ public partial class WelcomeWindow : Window
         var loc = Loc.Current;
         bool isDark = ThemeService.ResolveIsDark(s.Theme);
         string activeStyle = string.IsNullOrWhiteSpace(s.BackgroundStyle)
-            ? ThemeService.StylePureGlass
+            ? ThemeService.StyleObsidian
             : s.BackgroundStyle.Trim().ToLowerInvariant();
         string curAccent = string.IsNullOrWhiteSpace(s.AccentColorHex) ? "#0A84FF" : s.AccentColorHex;
         Color accentCol = ThemeService.TryParseHexColor(curAccent, out Color ac) ? ac : Color.FromRgb(0x0A, 0x84, 0xFF);

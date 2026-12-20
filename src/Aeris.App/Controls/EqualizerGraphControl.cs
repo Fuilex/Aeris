@@ -203,6 +203,15 @@ public sealed class EqualizerGraphControl : FrameworkElement
             InvalidateVisual();
     }
 
+    internal void SnapSpectrumForPreview(ReadOnlySpan<float> bars)
+    {
+        int n = Math.Min(bars.Length, SpectrumBarCount);
+        for (int i = 0; i < n; i++)
+            _spectrumBars[i] = Math.Clamp(bars[i], 0f, 1f);
+        _hasActiveSpectrum = n > 0;
+        InvalidateVisual();
+    }
+
     private void EnsureRenderCache(bool isDark, double topY, double bottomY)
     {
         if (_cachedGlowPen is not null &&
