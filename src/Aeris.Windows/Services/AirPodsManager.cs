@@ -104,6 +104,7 @@ public sealed class AirPodsManager : IDisposable
             return;
         }
 
+        AerisClientLog.Info("mgr", $"StartAsync pid={Environment.ProcessId} elevated={Environment.IsPrivilegedProcess}");
         _audioService.Initialize();
         await _bluetoothService.InitializeAsync().ConfigureAwait(false);
         _serviceMonitor.Start();
@@ -324,7 +325,8 @@ public sealed class AirPodsManager : IDisposable
     }
 
     private bool CanAttemptAap() =>
-        _serviceMonitor.Status is AerisServiceStatus.Running or AerisServiceStatus.Starting;
+        _serviceMonitor.Status is AerisServiceStatus.Running or AerisServiceStatus.Starting
+        || AerisServicePipes.IsPipeAvailable(AerisServicePipes.AapPipe);
 
     private async Task EnsureAapConnectedAsync(
         string bluetoothAddress,
@@ -357,13 +359,17 @@ public sealed class AirPodsManager : IDisposable
                 if (_disposed) return;
                 // Re-verify the headset is still actively connected to Windows after A2DP/HFP settle
                 if (!_audioService.TryGetActiveEndpointName(containerId, friendlyName, out _))
+                {
+                    AerisClientLog.Info("mgr", $"EnsureAap aborted after settle: endpoint gone ({friendlyName})");
                     return;
+                }
             }
 
             if (_aapClient.IsConnected || !CanAttemptAap())
                 return;
 
             _lastAapAttemptUtc = DateTimeOffset.UtcNow;
+            AerisClientLog.Info("mgr", $"EnsureAap attempting addr={bluetoothAddress} svc={_serviceMonitor.Status} settle={initialSettleDelayMs}ms failCount={_aapConsecutiveFailures}");
             opened = await _aapClient.ConnectAsync(bluetoothAddress, _settings.AllowOffModeInBar).ConfigureAwait(false);
             if (opened)
             {

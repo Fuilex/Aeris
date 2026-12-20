@@ -18,12 +18,14 @@ public partial class EqualizerView : UserControl
     private readonly SpringValue _customRevealOpacity = new(0.0, 1.0, 0.24);
     private readonly SpringValue _customRevealY = new(14.0, 0.88, 0.30);
     private readonly DispatcherTimer _mediaPollTimer;
-    private readonly DispatcherTimer _spectrumTimer;
+    private readonly DispatcherTimer _spectrumIdleTimer;
     private readonly AudioSpectrumService _spectrumService = new();
     private readonly float[] _spectrumBuffer = new float[AudioSpectrumService.BarCount];
 
     private bool _isCustomVisible;
     private bool _isActive;
+    private bool _isRenderHooked;
+    private TimeSpan _lastSpectrumRenderTime = TimeSpan.MinValue;
     private byte[]? _lastThumbBytes;
     private string? _lastTrackKey;
 
@@ -51,13 +53,15 @@ public partial class EqualizerView : UserControl
         _mediaPollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _mediaPollTimer.Tick += async (_, _) => await RefreshNowPlayingAsync();
 
-        _spectrumTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Loaded, OnSpectrumTick, Dispatcher);
-        _spectrumTimer.Stop();
+        // Low-overhead idle probe (100 ms) wakes native 60-240 Hz CompositionTarget.Rendering the instant audio plays
+        _spectrumIdleTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, OnSpectrumIdleProbe, Dispatcher);
+        _spectrumIdleTimer.Stop();
 
         IsVisibleChanged += (_, _) => UpdateSpectrumCaptureState();
         Unloaded += (_, _) =>
         {
-            _spectrumTimer.Stop();
+            StopSpectrumRendering();
+            _spectrumIdleTimer.Stop();
             _spectrumService.Stop();
             EqGraph.ClearSpectrum();
         };
@@ -97,25 +101,73 @@ public partial class EqualizerView : UserControl
         {
             var st = _manager.CurrentState;
             _spectrumService.Start(st.ContainerId, st.FriendlyName);
-            if (!_spectrumTimer.IsEnabled)
-                _spectrumTimer.Start();
+            if (!_spectrumIdleTimer.IsEnabled)
+                _spectrumIdleTimer.Start();
+            // Immediately check if audio is already playing so bars wake on frame 1
+            OnSpectrumIdleProbe(this, EventArgs.Empty);
         }
         else
         {
-            _spectrumTimer.Stop();
+            StopSpectrumRendering();
+            _spectrumIdleTimer.Stop();
             _spectrumService.Stop();
             EqGraph.ClearSpectrum();
         }
     }
 
-    private void OnSpectrumTick(object? sender, EventArgs e)
+    private void StartSpectrumRendering()
+    {
+        if (_isRenderHooked) return;
+        _isRenderHooked = true;
+        _lastSpectrumRenderTime = TimeSpan.MinValue;
+        CompositionTarget.Rendering += OnSpectrumRenderFrame;
+    }
+
+    private void StopSpectrumRendering()
+    {
+        if (!_isRenderHooked) return;
+        _isRenderHooked = false;
+        _lastSpectrumRenderTime = TimeSpan.MinValue;
+        CompositionTarget.Rendering -= OnSpectrumRenderFrame;
+    }
+
+    private void OnSpectrumIdleProbe(object? sender, EventArgs e)
     {
         if (!_isActive || !IsVisible || !_isCustomVisible)
+        {
+            StopSpectrumRendering();
             return;
+        }
+
+        if (_spectrumService.TryCopySpectrum(_spectrumBuffer, out bool hasSignal) && (hasSignal || EqGraph.HasActiveSpectrum))
+        {
+            StartSpectrumRendering();
+        }
+    }
+
+    private void OnSpectrumRenderFrame(object? sender, EventArgs e)
+    {
+        if (!_isActive || !IsVisible || !_isCustomVisible)
+        {
+            StopSpectrumRendering();
+            return;
+        }
+
+        if (e is RenderingEventArgs rea)
+        {
+            if (rea.RenderingTime == _lastSpectrumRenderTime)
+                return;
+            _lastSpectrumRenderTime = rea.RenderingTime;
+        }
 
         if (_spectrumService.TryCopySpectrum(_spectrumBuffer, out bool hasSignal))
         {
             EqGraph.UpdateSpectrum(_spectrumBuffer, hasSignal);
+            if (!hasSignal && !EqGraph.HasActiveSpectrum)
+            {
+                // Fully collapsed back to flat blue dots — unhook VSync render loop for 0% idle GPU
+                StopSpectrumRendering();
+            }
         }
     }
 

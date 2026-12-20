@@ -135,6 +135,10 @@ internal sealed class AapPipeServer(HciProxy hci)
         }, gone, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
         (int error, AapChannel? ch) = await hci.OpenAsync(address, gone.Token).ConfigureAwait(false);
+        if (error != 0)
+        {
+            Log.Info("aap", $"{address:X12}: open rejected error={error}");
+        }
         var reply = new byte[5];
         reply[0] = Protocol.AapOpenResult;
         BinaryPrimitives.WriteInt32LittleEndian(reply.AsSpan(1), error);
@@ -254,6 +258,7 @@ internal sealed class StatusPipeServer(Engine engine)
         {
             _clients.Add(pipe);
             (ServiceState state, string detail) = engine.State;
+            Log.Info("pipe", $"Aeris.Service: client connected (state={state})");
             TrySend(pipe, Message(state, detail));
         }
         try

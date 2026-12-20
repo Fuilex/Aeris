@@ -46,6 +46,16 @@ public static partial class AerisServicePipes
     private const uint BusyWaitMs = 2000;
     private static readonly TimeSpan AapReplyTimeout = TimeSpan.FromSeconds(15);
 
+    public static bool IsPipeAvailable(string name)
+    {
+        string path = @"\\.\pipe\" + name;
+        if (WaitNamedPipe(path, 1))
+            return true;
+        int err = Marshal.GetLastPInvokeError();
+        // ERROR_SEM_TIMEOUT (121) means the pipe exists (just no idle wait slot within 1 ms)
+        return err == ErrorSemTimeout;
+    }
+
     /// <summary>Opens the named pipe in message mode and verifies the server PID belongs to AerisService.</summary>
     public static NamedPipeClientStream? Connect(string name, out int error)
     {
@@ -58,8 +68,9 @@ public static partial class AerisServicePipes
             handle = CreateFile(path, PipeAccess, 0, 0, OpenExisting, FileFlagOverlapped, 0);
             error = handle.IsInvalid ? Marshal.GetLastPInvokeError() : ErrorSuccess;
         }
-        if (error == ErrorSuccess && !FromService(handle))
+        if (error == ErrorSuccess && !FromService(handle, out string fromErr))
         {
+            AerisClientLog.Info("pipe", $"Connect({name}) rejected by FromService: {fromErr}");
             error = ErrorAccessDenied;
         }
         if (error != ErrorSuccess)
@@ -76,6 +87,7 @@ public static partial class AerisServicePipes
         }
         catch (Exception e)
         {
+            AerisClientLog.Info("pipe", $"Connect({name}) ReadMode failed: {e.GetType().Name} {e.Message}");
             pipe.Dispose();
             error = e.HResult & 0xFFFF;
             if (error == 0) error = ErrorAccessDenied;
@@ -208,15 +220,18 @@ public static partial class AerisServicePipes
         }
     }
 
-    private static unsafe bool FromService(SafePipeHandle pipe)
+    private static unsafe bool FromService(SafePipeHandle pipe, out string reason)
     {
+        reason = string.Empty;
         if (!GetNamedPipeServerProcessId(pipe, out uint server))
         {
+            reason = $"GetNamedPipeServerProcessId err={Marshal.GetLastPInvokeError()}";
             return false;
         }
         nint scm = OpenSCManager(null, null, 0x0001);
         if (scm == 0)
         {
+            reason = $"OpenSCManager err={Marshal.GetLastPInvokeError()}";
             return false;
         }
         try
@@ -224,13 +239,23 @@ public static partial class AerisServicePipes
             nint service = OpenService(scm, ServiceName, 0x0004);
             if (service == 0)
             {
+                reason = $"OpenService err={Marshal.GetLastPInvokeError()}";
                 return false;
             }
             try
             {
                 uint* status = stackalloc uint[9];
-                return QueryServiceStatusEx(service, 0, (byte*)status, 9 * sizeof(uint), out _)
-                    && status[7] == server;
+                if (!QueryServiceStatusEx(service, 0, (byte*)status, 9 * sizeof(uint), out _))
+                {
+                    reason = $"QueryServiceStatusEx err={Marshal.GetLastPInvokeError()}";
+                    return false;
+                }
+                if (status[7] != server)
+                {
+                    reason = $"PID mismatch pipeServer={server} scmPid={status[7]} state={status[1]}";
+                    return false;
+                }
+                return true;
             }
             finally
             {

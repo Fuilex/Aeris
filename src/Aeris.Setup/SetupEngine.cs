@@ -417,9 +417,15 @@ public static class SetupEngine
     {
         string exe = Path.Combine(installDir, "Aeris.exe");
         if (!File.Exists(exe)) return;
+
+        // 1. Official Windows de-elevation: invoke ShellExecute inside the user's non-elevated desktop explorer.exe
+        //    so Aeris starts with the exact standard-user token, environment, and working directory as a desktop click.
+        if (TryLaunchViaDesktopShell(exe, installDir))
+            return;
+
+        // 2. Fallback: delegate through explorer.exe
         try
         {
-            // explorer.exe runs as the logged-in standard user, so opening Aeris.exe through it de-elevates cleanly
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{exe}\"")
             {
                 UseShellExecute = true,
@@ -438,6 +444,107 @@ public static class SetupEngine
             }
             catch { }
         }
+    }
+
+    private static bool TryLaunchViaDesktopShell(string exePath, string workingDir)
+    {
+        try
+        {
+            // ShellWindows CLSID {9BA05972-F6A8-11CF-A442-00A0C90A8F39}
+            Type? shellWindowsType = Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"));
+            if (shellWindowsType is null) return false;
+
+            object? shellWindowsObj = Activator.CreateInstance(shellWindowsType);
+            if (shellWindowsObj is null) return false;
+
+            try
+            {
+                dynamic shellWindows = shellWindowsObj;
+                object empty = 0;
+                int hwnd = 0;
+                // SWC_DESKTOP = 8, SWFO_NEEDDISPATCH = 1
+                object? desktopObj = shellWindows.FindWindowSW(ref empty, ref empty, 8, out hwnd, 1);
+                if (desktopObj is null) return false;
+
+                var sp = desktopObj as IServiceProviderCom;
+                if (sp is null) return false;
+
+                Guid sidTopLevelBrowser = new("4C96BE40-915C-11CF-99D3-00AA004AE837");
+                Guid iidShellBrowser = new("000214E2-0000-0000-C000-000000000046");
+                if (sp.QueryService(ref sidTopLevelBrowser, ref iidShellBrowser, out object browserObj) != 0 || browserObj is not IShellBrowserCom browser)
+                    return false;
+
+                if (browser.QueryActiveShellView(out IShellViewCom shellView) != 0 || shellView is null)
+                    return false;
+
+                Guid iidDispatch = new("00020400-0000-0000-C000-000000000046");
+                // SVGIO_BACKGROUND = 0
+                if (shellView.GetItemObject(0, ref iidDispatch, out object folderViewObj) != 0 || folderViewObj is null)
+                    return false;
+
+                dynamic folderView = folderViewObj;
+                dynamic shellApp = folderView.Application;
+                shellApp.ShellExecute(exePath, string.Empty, workingDir, "open", 1);
+                return true;
+            }
+            finally
+            {
+                System.Runtime.InteropServices.Marshal.ReleaseComObject(shellWindowsObj);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    [System.Runtime.InteropServices.ComImport]
+    [System.Runtime.InteropServices.Guid("6D5140C1-7436-11CE-8034-00AA006009FA")]
+    [System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IServiceProviderCom
+    {
+        [System.Runtime.InteropServices.PreserveSig]
+        int QueryService(ref Guid guidService, ref Guid riid, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.IUnknown)] out object ppvObject);
+    }
+
+    [System.Runtime.InteropServices.ComImport]
+    [System.Runtime.InteropServices.Guid("000214E2-0000-0000-C000-000000000046")]
+    [System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellBrowserCom
+    {
+        [System.Runtime.InteropServices.PreserveSig] int GetWindow(out IntPtr phwnd);
+        [System.Runtime.InteropServices.PreserveSig] int ContextSensitiveHelp(int fEnterMode);
+        [System.Runtime.InteropServices.PreserveSig] int InsertMenusSB(IntPtr hmenuShared, IntPtr lpMenuWidths);
+        [System.Runtime.InteropServices.PreserveSig] int SetMenuSB(IntPtr hmenuShared, IntPtr holemenuRes, IntPtr hwndActiveObject);
+        [System.Runtime.InteropServices.PreserveSig] int RemoveMenusSB(IntPtr hmenuShared);
+        [System.Runtime.InteropServices.PreserveSig] int SetStatusTextSB(IntPtr pszStatusText);
+        [System.Runtime.InteropServices.PreserveSig] int EnableModelessSB(int fEnable);
+        [System.Runtime.InteropServices.PreserveSig] int TranslateAcceleratorSB(IntPtr lpmsg, ushort wID);
+        [System.Runtime.InteropServices.PreserveSig] int BrowseObject(IntPtr pidl, uint wFlags);
+        [System.Runtime.InteropServices.PreserveSig] int GetViewStateStream(uint grfMode, out IntPtr ppStrm);
+        [System.Runtime.InteropServices.PreserveSig] int GetControlWindow(uint id, out IntPtr lphwnd);
+        [System.Runtime.InteropServices.PreserveSig] int SendControlMsg(uint id, uint uMsg, IntPtr wParam, IntPtr lParam, out IntPtr pret);
+        [System.Runtime.InteropServices.PreserveSig] int QueryActiveShellView(out IShellViewCom ppshv);
+    }
+
+    [System.Runtime.InteropServices.ComImport]
+    [System.Runtime.InteropServices.Guid("000214E3-0000-0000-C000-000000000046")]
+    [System.Runtime.InteropServices.InterfaceType(System.Runtime.InteropServices.ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellViewCom
+    {
+        [System.Runtime.InteropServices.PreserveSig] int GetWindow(out IntPtr phwnd);
+        [System.Runtime.InteropServices.PreserveSig] int ContextSensitiveHelp(int fEnterMode);
+        [System.Runtime.InteropServices.PreserveSig] int TranslateAccelerator(IntPtr pmsg);
+        [System.Runtime.InteropServices.PreserveSig] int EnableModeless(int fEnable);
+        [System.Runtime.InteropServices.PreserveSig] int UIActivate(uint uState);
+        [System.Runtime.InteropServices.PreserveSig] int Refresh();
+        [System.Runtime.InteropServices.PreserveSig] int CreateViewWindow(IntPtr psvPrevious, IntPtr pfs, IntPtr psb, IntPtr prcView, out IntPtr phWnd);
+        [System.Runtime.InteropServices.PreserveSig] int DestroyViewWindow();
+        [System.Runtime.InteropServices.PreserveSig] int GetCurrentInfo(IntPtr pfs);
+        [System.Runtime.InteropServices.PreserveSig] int AddPropertySheetPages(uint dwReserved, IntPtr pfn, IntPtr lparam);
+        [System.Runtime.InteropServices.PreserveSig] int SaveViewState();
+        [System.Runtime.InteropServices.PreserveSig] int SelectItem(IntPtr pidlItem, uint uFlags);
+        [System.Runtime.InteropServices.PreserveSig] int GetItemObject(uint uItem, ref Guid riid, [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.IUnknown)] out object ppv);
     }
 
     public static void InitiateReboot()

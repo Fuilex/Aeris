@@ -89,6 +89,7 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
         if (pipe is null)
         {
             LastError = DescribeOpenError(res.Error);
+            AerisClientLog.Info("aap", $"OpenAap({bluetoothAddressHex}) failed err={res.Error} ({LastError})");
             if (res.Error == AerisServicePipes.ErrorFileNotFound)
                 SetStatus(DriverIntegrationStatus.NotInstalled);
             else if (Status == DriverIntegrationStatus.Connected)
@@ -167,6 +168,7 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
         }
 
         LastError = string.Empty;
+        AerisClientLog.Info("aap", $"Connected & handshake complete ({bluetoothAddressHex})");
         SetStatus(DriverIntegrationStatus.Connected);
         return true;
     }

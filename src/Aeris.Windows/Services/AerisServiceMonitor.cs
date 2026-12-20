@@ -98,6 +98,7 @@ public sealed class AerisServiceMonitor : IDisposable
             if (pipe is null)
             {
                 var offline = AerisServicePipes.QueryOfflineServiceStatus();
+                AerisClientLog.Info("svc", $"ServicePipe connect failed err={connectErr}, offline={offline}");
                 UpdateStatus(offline, string.Empty);
                 try
                 {
@@ -175,6 +176,7 @@ public sealed class AerisServiceMonitor : IDisposable
 
         Status = next;
         Detail = detail;
+        AerisClientLog.Info("svc", $"Status -> {next} ({detail})");
         StatusChanged?.Invoke(this, (next, detail));
     }
 

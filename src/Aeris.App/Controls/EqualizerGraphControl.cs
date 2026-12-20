@@ -88,6 +88,7 @@ public sealed class EqualizerGraphControl : FrameworkElement
     public int Mid => _logicalValues[1];
     public int High => _logicalValues[2];
     public bool IsDragging => _draggedBand >= 0;
+    public bool HasActiveSpectrum => _hasActiveSpectrum;
 
     public void SetLabels(string low, string mid, string high)
     {
@@ -148,13 +149,13 @@ public sealed class EqualizerGraphControl : FrameworkElement
 
         long now = System.Diagnostics.Stopwatch.GetTimestamp();
         double dt = _lastSpectrumTick == 0
-            ? 0.016
-            : Math.Clamp((now - _lastSpectrumTick) / (double)System.Diagnostics.Stopwatch.Frequency, 0.004, 0.05);
+            ? 0.008
+            : Math.Clamp((now - _lastSpectrumTick) / (double)System.Diagnostics.Stopwatch.Frequency, 0.002, 0.033);
         _lastSpectrumTick = now;
 
-        // Frame-rate-independent exponential smoothing: silky rise (45 ms), graceful liquid decay (145 ms)
-        float alphaRise = (float)(1.0 - Math.Exp(-dt / 0.045));
-        float alphaFall = (float)(1.0 - Math.Exp(-dt / 0.145));
+        // Native 60-240 Hz crisp response: instant beat punch (15 ms rise), lively clean decay (65 ms fall)
+        float alphaRise = (float)(1.0 - Math.Exp(-dt / 0.015));
+        float alphaFall = (float)(1.0 - Math.Exp(-dt / 0.065));
 
         bool anyVisual = false;
         bool changed = false;

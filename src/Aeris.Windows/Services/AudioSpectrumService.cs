@@ -272,41 +272,35 @@ public sealed class AudioSpectrumService : IDisposable
                             rawBars[i] *= 0.94f;
                     }
 
-                    // Smooth temporally (fluid rise, graceful decay)
+                    // Snappy temporal tracking: instant beat attack, nimble decay
                     bool anyVisible = false;
                     for (int i = 0; i < BarCount; i++)
                     {
                         float target = rawBars[i];
                         float current = smoothBars[i];
-                        float coeff = target > current ? 0.36f : (idleTicks >= 4 ? 0.16f : 0.12f);
+                        float coeff = target > current ? 0.72f : (idleTicks >= 4 ? 0.28f : 0.24f);
                         float next = current + (target - current) * coeff;
                         if (next < 0.003f) next = 0f;
                         smoothBars[i] = next;
                         if (next > 0.006f) anyVisible = true;
                     }
 
-                    // 2-pass spatial wave smoothing so adjacent capsules undulate in smooth Apple-style hills
+                    // Light 3-tap spatial kernel keeps frequency peaks crisp and lively
                     for (int i = 0; i < BarCount; i++)
                     {
-                        float left = i > 0 ? smoothBars[i - 1] : smoothBars[i] * 0.65f;
-                        float right = i < BarCount - 1 ? smoothBars[i + 1] : smoothBars[i] * 0.65f;
-                        spatialBars[i] = Math.Clamp(left * 0.22f + smoothBars[i] * 0.56f + right * 0.22f, 0f, 1f);
-                    }
-                    for (int i = 0; i < BarCount; i++)
-                    {
-                        float left = i > 0 ? spatialBars[i - 1] : spatialBars[i] * 0.80f;
-                        float right = i < BarCount - 1 ? spatialBars[i + 1] : spatialBars[i] * 0.80f;
-                        rawBars[i] = Math.Clamp(left * 0.14f + spatialBars[i] * 0.72f + right * 0.14f, 0f, 1f);
+                        float left = i > 0 ? smoothBars[i - 1] : smoothBars[i] * 0.70f;
+                        float right = i < BarCount - 1 ? smoothBars[i + 1] : smoothBars[i] * 0.70f;
+                        spatialBars[i] = Math.Clamp(left * 0.12f + smoothBars[i] * 0.76f + right * 0.12f, 0f, 1f);
                     }
 
                     lock (_stateGate)
                     {
-                        rawBars.AsSpan().CopyTo(_publishedBars);
+                        spatialBars.AsSpan().CopyTo(_publishedBars);
                         _hasSignal = anyVisible;
                     }
 
                     // Periodically check if the preferred/default playback endpoint switched (e.g. AirPods connected mid-session)
-                    if (++endpointCheckCounter >= 60)
+                    if (++endpointCheckCounter >= 120)
                     {
                         endpointCheckCounter = 0;
                         using var probe = ResolveTargetEndpointSafe(enumerator);
@@ -316,7 +310,7 @@ public sealed class AudioSpectrumService : IDisposable
                         }
                     }
 
-                    WaitBrief(ct, 16);
+                    WaitBrief(ct, 8);
                 }
             }
             catch
