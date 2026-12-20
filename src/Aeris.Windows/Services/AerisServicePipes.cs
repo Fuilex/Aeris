@@ -74,10 +74,11 @@ public static partial class AerisServicePipes
             pipe.ReadMode = PipeTransmissionMode.Message;
             return pipe;
         }
-        catch (IOException e)
+        catch (Exception e)
         {
             pipe.Dispose();
             error = e.HResult & 0xFFFF;
+            if (error == 0) error = ErrorAccessDenied;
             return null;
         }
     }

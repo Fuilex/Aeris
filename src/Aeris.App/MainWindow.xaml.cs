@@ -739,6 +739,15 @@ public partial class MainWindow : Window
     {
         if (!_manager.CurrentState.IsAdvancedControlAvailable)
         {
+            if (_manager.CurrentState.IsConnected)
+            {
+                bool reconnected = await _manager.ReconnectAapChannelAsync();
+                if (reconnected)
+                {
+                    await _manager.SetListeningModeAsync(mode);
+                    return;
+                }
+            }
             ShowInlineFeedback(GetServiceAttentionPill(_manager.CurrentState, Loc.Current) ?? Loc.Current.ControlChannelStartingHint);
             return;
         }
@@ -779,13 +788,19 @@ public partial class MainWindow : Window
     private void OnSettingsClick(object sender, RoutedEventArgs e) => NavigateToSettings(true);
     private void OnEqualizerRowClick(object sender, MouseButtonEventArgs e) => NavigateToEqualizer(true, fromSettings: false);
     private void OnCloseClick(object sender, RoutedEventArgs e) => HideToTrayAnimated();
-    private void OnDriverNoticeClick(object sender, MouseButtonEventArgs e)
+    private async void OnDriverNoticeClick(object sender, MouseButtonEventArgs e)
     {
         if (_manager.CurrentState.ServiceStatus == AerisServiceStatus.NativeGuard)
         {
             _manager.RetryServiceTakeover();
             ShowInlineFeedback(Loc.Current.DevRetrySent);
             return;
+        }
+        if (_manager.CurrentState.ServiceStatus is AerisServiceStatus.Running or AerisServiceStatus.Starting &&
+            _manager.CurrentState.IsConnected)
+        {
+            bool connected = await _manager.ReconnectAapChannelAsync();
+            if (connected) return;
         }
         NavigateToSettings(true);
     }

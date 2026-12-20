@@ -272,30 +272,36 @@ public sealed class AudioSpectrumService : IDisposable
                             rawBars[i] *= 0.94f;
                     }
 
-                    // Smooth temporally (snappy attack, organic decay)
+                    // Smooth temporally (fluid rise, graceful decay)
                     bool anyVisible = false;
                     for (int i = 0; i < BarCount; i++)
                     {
                         float target = rawBars[i];
                         float current = smoothBars[i];
-                        float coeff = target > current ? 0.52f : (idleTicks > 4 ? 0.22f : 0.16f);
+                        float coeff = target > current ? 0.36f : (idleTicks >= 4 ? 0.16f : 0.12f);
                         float next = current + (target - current) * coeff;
-                        if (next < 0.004f) next = 0f;
+                        if (next < 0.003f) next = 0f;
                         smoothBars[i] = next;
-                        if (next > 0.008f) anyVisible = true;
+                        if (next > 0.006f) anyVisible = true;
                     }
 
-                    // Gentle 3-tap spatial smoothing so neighboring bars form organic wave clusters
+                    // 2-pass spatial wave smoothing so adjacent capsules undulate in smooth Apple-style hills
                     for (int i = 0; i < BarCount; i++)
                     {
                         float left = i > 0 ? smoothBars[i - 1] : smoothBars[i] * 0.65f;
                         float right = i < BarCount - 1 ? smoothBars[i + 1] : smoothBars[i] * 0.65f;
-                        spatialBars[i] = Math.Clamp(left * 0.16f + smoothBars[i] * 0.68f + right * 0.16f, 0f, 1f);
+                        spatialBars[i] = Math.Clamp(left * 0.22f + smoothBars[i] * 0.56f + right * 0.22f, 0f, 1f);
+                    }
+                    for (int i = 0; i < BarCount; i++)
+                    {
+                        float left = i > 0 ? spatialBars[i - 1] : spatialBars[i] * 0.80f;
+                        float right = i < BarCount - 1 ? spatialBars[i + 1] : spatialBars[i] * 0.80f;
+                        rawBars[i] = Math.Clamp(left * 0.14f + spatialBars[i] * 0.72f + right * 0.14f, 0f, 1f);
                     }
 
                     lock (_stateGate)
                     {
-                        spatialBars.AsSpan().CopyTo(_publishedBars);
+                        rawBars.AsSpan().CopyTo(_publishedBars);
                         _hasSignal = anyVisible;
                     }
 

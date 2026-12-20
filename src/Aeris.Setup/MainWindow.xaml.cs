@@ -12,19 +12,25 @@ public partial class MainWindow : Window
     private static readonly BitmapCache SlideCache = new(1.0);
 
     private readonly bool _isUninstallMode;
-    private readonly SpringValue _stepProgress = new(0.0, 0.96, 0.28);
+    private readonly SpringValue _windowScale = new(0.96, 0.92, 0.24);
+    private readonly SpringValue _windowOpacity = new(0.0, 1.0, 0.18);
+    private readonly SpringValue _stepProgress = new(0.0, 0.94, 0.30);
     private readonly SpringValue _backOpacity = new(0.0, 1.0, 0.18);
-    private readonly SpringValue _progressSpring = new(0.0, 1.0, 0.42);
-    private readonly SpringValue _doneBadgeScale = new(0.86, 0.86, 0.28);
+    private readonly SpringValue _navBarOpacity = new(1.0, 1.0, 0.20);
+    private readonly SpringValue _progressSpring = new(0.0, 0.98, 0.36);
+    private readonly SpringValue _doneBadgeScale = new(0.84, 0.78, 0.30);
+    private readonly SpringValue _doneContentY = new(14.0, 0.88, 0.30);
     private readonly SpringValue[] _dotWidths = new SpringValue[4];
 
     private readonly Grid[] _steps;
     private readonly TranslateTransform[] _stepX;
+    private readonly ScaleTransform[] _stepScale;
     private readonly Border[] _dots;
 
     private bool _isEnglish;
     private bool _isDark;
     private int _currentStep;
+    private int _lastPercentShown = -1;
     private bool _isBusy;
     private InstallResult? _installResult;
 
@@ -37,6 +43,7 @@ public partial class MainWindow : Window
 
         _steps = [Step0, Step1, Step2, Step3, Step4];
         _stepX = [Step0X, Step1X, Step2X, Step3X, Step4X];
+        _stepScale = [Step0Scale, Step1Scale, Step2Scale, Step3Scale, Step4Scale];
         _dots = [Dot0, Dot1, Dot2, Dot3];
 
         TxtInstallDir.Text = SetupEngine.GetDefaultInstallDir();
@@ -49,6 +56,9 @@ public partial class MainWindow : Window
         SpringTicker.AttachPressScale(BtnFinishPrimary, 0.96);
         SpringTicker.AttachPressScale(BtnFinishSecondary, 0.96);
         SpringTicker.AttachPressScale(BtnUninstConfirm, 0.96);
+        SpringTicker.AttachPressScale(BtnUninstCancel, 0.96);
+        SpringTicker.AttachPressScale(BtnLangToggle, 0.93);
+        SpringTicker.AttachPressScale(BtnThemeToggle, 0.90);
         SpringTicker.AttachPressScale(BtnClose, 0.90);
 
         if (_isUninstallMode)
@@ -64,6 +74,20 @@ public partial class MainWindow : Window
             ApplyTheme();
             RefreshLocalization();
             UpdateCarousel(0.0);
+
+            if (!SpringTicker.ReduceMotion)
+            {
+                WindowSurface.CacheMode = SlideCache;
+                _windowScale.SnapTo(0.96);
+                _windowOpacity.SnapTo(0.0);
+                _windowScale.SetTarget(1.0);
+                _windowOpacity.SetTarget(1.0);
+            }
+            else
+            {
+                _windowScale.SnapTo(1.0);
+                _windowOpacity.SnapTo(1.0);
+            }
         };
     }
 
@@ -71,11 +95,24 @@ public partial class MainWindow : Window
 
     private void SetupSprings()
     {
+        _windowScale.Updated = (s, _) => { WindowEnterScale.ScaleX = s; WindowEnterScale.ScaleY = s; };
+        _windowScale.Settled = () => WindowSurface.CacheMode = null;
+        _windowOpacity.Updated = (o, _) => WindowSurface.Opacity = Math.Clamp(o, 0, 1);
+
         _backOpacity.Updated = (v, _) =>
         {
             double c = Math.Clamp(v, 0, 1);
             BtnBack.Opacity = c;
             BtnBack.IsHitTestVisible = c > 0.25 && !_isBusy;
+        };
+
+        _navBarOpacity.Updated = (v, _) =>
+        {
+            double c = Math.Clamp(v, 0, 1);
+            BottomNavBar.Opacity = c;
+            BottomNavBar.IsHitTestVisible = c > 0.25;
+            if (c <= 0.01 && _currentStep >= 3)
+                BottomNavBar.Visibility = Visibility.Collapsed;
         };
 
         _stepProgress.Updated = (p, _) => UpdateCarousel(p);
@@ -87,23 +124,32 @@ public partial class MainWindow : Window
                 bool active = i == _currentStep;
                 _steps[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
                 _steps[i].Opacity = active ? 1.0 : 0.0;
+                _stepScale[i].ScaleX = active ? 1.0 : 0.97;
+                _stepScale[i].ScaleY = active ? 1.0 : 0.97;
                 _steps[i].IsHitTestVisible = active;
             }
         };
 
-        // Pure GPU ScaleTransform.ScaleX progress: zero layout pass, locked 60-240Hz smoothness!
+        // Pure GPU ScaleTransform.ScaleX progress: zero layout pass, integer-guarded text updates!
         _progressSpring.Updated = (pct, _) =>
         {
             double clamped = Math.Clamp(pct, 0, 100);
             double scale = Math.Max(0.02, clamped / 100.0);
             ProgressScaleX.ScaleX = scale;
-            TxtProgPercent.Text = $"{(int)Math.Round(clamped)}%";
+
+            int rounded = (int)Math.Round(clamped);
+            if (rounded != _lastPercentShown)
+            {
+                _lastPercentShown = rounded;
+                TxtProgPercent.Text = $"{rounded}%";
+            }
 
             if (_isUninstallMode)
                 UninstScaleX.ScaleX = scale;
         };
 
         _doneBadgeScale.Updated = (s, _) => { DoneBadgeScale.ScaleX = s; DoneBadgeScale.ScaleY = s; };
+        _doneContentY.Updated = (y, _) => DoneContentY.Y = y;
 
         for (int i = 0; i < 4; i++)
         {
@@ -120,7 +166,7 @@ public partial class MainWindow : Window
         SetupBackdropAndTheme.Apply(this, _isDark);
         BackdropGlowTop.Opacity = _isDark ? 0.42 : 0.16;
         BackdropGlowBot.Opacity = _isDark ? 0.24 : 0.10;
-        BtnThemeToggle.Content = _isDark ? "☀" : "☾";
+        ThemeToggleIcon.Data = (Geometry)Application.Current.Resources[_isDark ? "IconSun" : "IconMoon"];
         UpdateDotBrushes();
     }
 
@@ -131,19 +177,25 @@ public partial class MainWindow : Window
         _currentStep = clamped;
         RefreshNavButtons();
 
-        BottomNavBar.Visibility = _currentStep >= 3 ? Visibility.Collapsed : Visibility.Visible;
+        bool showNav = _currentStep < 3;
+        if (showNav)
+            BottomNavBar.Visibility = Visibility.Visible;
         UpdateDotBrushes();
 
         if (SpringTicker.ReduceMotion)
         {
             _stepProgress.SnapTo(_currentStep);
             _backOpacity.SnapTo(_currentStep is 1 or 2 ? 1.0 : 0.0);
+            _navBarOpacity.SnapTo(showNav ? 1.0 : 0.0);
+            BottomNavBar.Visibility = showNav ? Visibility.Visible : Visibility.Collapsed;
             for (int i = 0; i < 4; i++)
                 _dotWidths[i].SnapTo(i == Math.Min(_currentStep, 3) ? 22.0 : 6.0);
             for (int i = 0; i < TotalSteps; i++)
             {
                 _steps[i].Visibility = i == _currentStep ? Visibility.Visible : Visibility.Collapsed;
                 _steps[i].Opacity = i == _currentStep ? 1.0 : 0.0;
+                _stepScale[i].ScaleX = 1.0;
+                _stepScale[i].ScaleY = 1.0;
                 _steps[i].IsHitTestVisible = i == _currentStep;
             }
             return;
@@ -157,6 +209,7 @@ public partial class MainWindow : Window
 
         _stepProgress.SetTarget(_currentStep);
         _backOpacity.SetTarget(_currentStep is 1 or 2 ? 1.0 : 0.0);
+        _navBarOpacity.SetTarget(showNav ? 1.0 : 0.0);
         for (int i = 0; i < 4; i++)
             _dotWidths[i].SetTarget(i == Math.Min(_currentStep, 3) ? 22.0 : 6.0);
     }
@@ -170,8 +223,11 @@ public partial class MainWindow : Window
                 continue;
             double delta = i - p;
             double abs = Math.Abs(delta);
-            _stepX[i].X = delta * (w * 0.88);
-            _steps[i].Opacity = Math.Clamp(1.0 - abs * 1.15, 0.0, 1.0);
+            _stepX[i].X = delta * (w * 0.86);
+            double scale = Math.Clamp(1.0 - abs * 0.035, 0.95, 1.0);
+            _stepScale[i].ScaleX = scale;
+            _stepScale[i].ScaleY = scale;
+            _steps[i].Opacity = Math.Clamp(1.0 - abs * 1.18, 0.0, 1.0);
             _steps[i].IsHitTestVisible = abs < 0.2;
         }
     }
@@ -204,7 +260,7 @@ public partial class MainWindow : Window
         Title = _isUninstallMode
             ? T("Aeris — Удаление", "Aeris — Uninstall")
             : T("Aeris 2.3 — Установка", "Aeris 2.3 — Setup");
-        BtnLangToggle.Content = _isEnglish ? "RU" : "EN";
+        TxtLangCode.Text = _isEnglish ? "RU" : "EN";
 
         TxtWelcomeTitle.Text = T("Добро пожаловать в Aeris", "Welcome to Aeris");
         TxtWelcomeSub.Text = T(
@@ -260,6 +316,7 @@ public partial class MainWindow : Window
     private async Task StartInstallationAsync()
     {
         _isBusy = true;
+        _lastPercentShown = -1;
         BtnClose.IsEnabled = false;
         GoToStep(3);
         _progressSpring.SnapTo(2);
@@ -298,12 +355,15 @@ public partial class MainWindow : Window
 
         if (!SpringTicker.ReduceMotion)
         {
-            _doneBadgeScale.SnapTo(0.84);
+            _doneBadgeScale.SnapTo(0.82);
+            _doneContentY.SnapTo(14.0);
             _doneBadgeScale.SetTarget(1.0);
+            _doneContentY.SetTarget(0.0);
         }
         else
         {
             _doneBadgeScale.SnapTo(1.0);
+            _doneContentY.SnapTo(0.0);
         }
     }
 

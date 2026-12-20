@@ -25,6 +25,7 @@ public partial class EqualizerView : UserControl
     private bool _isCustomVisible;
     private bool _isActive;
     private byte[]? _lastThumbBytes;
+    private string? _lastTrackKey;
 
     public event EventHandler? BackRequested;
 
@@ -50,7 +51,7 @@ public partial class EqualizerView : UserControl
         _mediaPollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _mediaPollTimer.Tick += async (_, _) => await RefreshNowPlayingAsync();
 
-        _spectrumTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(22), DispatcherPriority.Background, OnSpectrumTick, Dispatcher);
+        _spectrumTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Loaded, OnSpectrumTick, Dispatcher);
         _spectrumTimer.Stop();
 
         IsVisibleChanged += (_, _) => UpdateSpectrumCaptureState();
@@ -75,7 +76,11 @@ public partial class EqualizerView : UserControl
         {
             _mediaPollTimer.Start();
             if (_manager is not null)
+            {
                 RefreshUI(_manager.CurrentState, animate: false);
+                if (_manager.CurrentState.IsConnected && !_manager.CurrentState.IsAdvancedControlAvailable)
+                    _ = _manager.ReconnectAapChannelAsync();
+            }
             _ = RefreshNowPlayingAsync();
         }
         else
@@ -216,6 +221,8 @@ public partial class EqualizerView : UserControl
 
         if (!info.HasActiveSession || string.IsNullOrWhiteSpace(info.Title))
         {
+            _lastTrackKey = null;
+            _lastThumbBytes = null;
             TxtMediaTitle.Text = loc.EqualizerNoMediaTitle;
             TxtMediaArtist.Text = loc.EqualizerNoMediaSubtitle;
             AlbumArtImage.Visibility = Visibility.Collapsed;
@@ -224,13 +231,17 @@ public partial class EqualizerView : UserControl
             return;
         }
 
+        string trackKey = $"{info.Title}|{info.Artist}";
+        bool trackChanged = !string.Equals(_lastTrackKey, trackKey, StringComparison.Ordinal);
+        _lastTrackKey = trackKey;
+
         TxtMediaTitle.Text = info.Title;
         TxtMediaArtist.Text = string.IsNullOrWhiteSpace(info.Artist) ? loc.EqualizerSyncedBadge : info.Artist;
         SetPlayPauseGlyph(info.IsPlaying);
 
         if (info.ThumbnailBytes is { Length: > 0 })
         {
-            if (_lastThumbBytes is null || !_lastThumbBytes.SequenceEqual(info.ThumbnailBytes))
+            if (trackChanged || _lastThumbBytes is null || !_lastThumbBytes.SequenceEqual(info.ThumbnailBytes))
             {
                 _lastThumbBytes = info.ThumbnailBytes;
                 try
@@ -239,7 +250,6 @@ public partial class EqualizerView : UserControl
                     var bmp = new BitmapImage();
                     bmp.BeginInit();
                     bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.DecodePixelWidth = 96;
                     bmp.StreamSource = ms;
                     bmp.EndInit();
                     bmp.Freeze();
@@ -249,13 +259,18 @@ public partial class EqualizerView : UserControl
                 }
                 catch
                 {
-                    AlbumArtImage.Visibility = Visibility.Collapsed;
-                    FallbackMusicGlyph.Visibility = Visibility.Visible;
+                    if (trackChanged)
+                    {
+                        AlbumArtImage.Visibility = Visibility.Collapsed;
+                        FallbackMusicGlyph.Visibility = Visibility.Visible;
+                    }
                 }
             }
         }
-        else
+        else if (trackChanged)
         {
+            // Only clear artwork when switching to a genuinely different track that has no cover;
+            // keep cached cover if SMTC transiently omitted the thumbnail for the same song.
             _lastThumbBytes = null;
             AlbumArtImage.Visibility = Visibility.Collapsed;
             FallbackMusicGlyph.Visibility = Visibility.Visible;

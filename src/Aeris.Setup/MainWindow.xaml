@@ -18,11 +18,15 @@
             CornerRadius="8"
             Background="{DynamicResource WindowTintBrush}"
             BorderThickness="0"
-            ClipToBounds="True">
+            ClipToBounds="True"
+            RenderTransformOrigin="0.5,0.5">
+        <Border.RenderTransform>
+            <ScaleTransform x:Name="WindowEnterScale" ScaleX="1" ScaleY="1" />
+        </Border.RenderTransform>
 
         <Grid>
-            <!-- Calm static Apple-style sapphire ambient glow (zero per-frame background redraws -> locked 60-240Hz UI) -->
-            <Canvas IsHitTestVisible="False" ClipToBounds="True">
+            <!-- GPU-cached static Apple-style sapphire ambient glow (zero per-frame gradient rasterization) -->
+            <Canvas IsHitTestVisible="False" ClipToBounds="True" CacheMode="BitmapCache">
                 <Ellipse x:Name="BackdropGlowTop" Width="520" Height="380" Canvas.Left="20" Canvas.Top="-190" Opacity="0.40">
                     <Ellipse.Fill>
                         <RadialGradientBrush>
@@ -78,13 +82,30 @@
 
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,18,0">
                         <Button x:Name="BtnLangToggle"
-                                Style="{StaticResource AppleSecondaryButtonStyle}"
-                                Content="EN" FontSize="11.5" Padding="10,4.5" Margin="0,0,7,0"
-                                Click="OnLangToggleClick" />
+                                Style="{StaticResource HeaderPillButtonStyle}"
+                                Margin="0,0,7,0"
+                                Click="OnLangToggleClick">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconGlobe}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Width="12.5" Height="12.5" Stretch="Uniform"
+                                      Margin="0,0,5,0" />
+                                <TextBlock x:Name="TxtLangCode"
+                                           Text="EN"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="BtnThemeToggle"
-                                Style="{StaticResource AppleSecondaryButtonStyle}"
-                                Content="☀" FontSize="12" Padding="9,4.5" Margin="0,0,8,0"
-                                Click="OnThemeToggleClick" />
+                                Style="{StaticResource HeaderIconButtonStyle}"
+                                Margin="0,0,7,0"
+                                Click="OnThemeToggleClick">
+                            <Path x:Name="ThemeToggleIcon"
+                                  Data="{StaticResource IconSun}"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Width="13.5" Height="13.5" Stretch="Uniform" />
+                        </Button>
                         <Button x:Name="BtnClose"
                                 Style="{StaticResource HeaderIconButtonStyle}"
                                 Click="OnCloseClick">
@@ -102,7 +123,10 @@
                     <!-- STEP 0: WELCOME -->
                     <Grid x:Name="Step0" Margin="34,4,34,8" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
-                            <TranslateTransform x:Name="Step0X" X="0" />
+                            <TransformGroup>
+                                <ScaleTransform x:Name="Step0Scale" ScaleX="1" ScaleY="1" />
+                                <TranslateTransform x:Name="Step0X" X="0" />
+                            </TransformGroup>
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <Grid Height="198" Margin="0,0,0,12">
@@ -168,9 +192,12 @@
                     </Grid>
 
                     <!-- STEP 1: BLUETOOTH SAFETY & CONSENT -->
-                    <Grid x:Name="Step1" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Grid x:Name="Step1" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
-                            <TranslateTransform x:Name="Step1X" X="560" />
+                            <TransformGroup>
+                                <ScaleTransform x:Name="Step1Scale" ScaleX="0.97" ScaleY="0.97" />
+                                <TranslateTransform x:Name="Step1X" X="560" />
+                            </TransformGroup>
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="TxtBtTitle"
@@ -255,9 +282,12 @@
                     </Grid>
 
                     <!-- STEP 2: INSTALL OPTIONS -->
-                    <Grid x:Name="Step2" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Grid x:Name="Step2" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
-                            <TranslateTransform x:Name="Step2X" X="1120" />
+                            <TransformGroup>
+                                <ScaleTransform x:Name="Step2Scale" ScaleX="0.97" ScaleY="0.97" />
+                                <TranslateTransform x:Name="Step2X" X="1120" />
+                            </TransformGroup>
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="TxtOptTitle"
@@ -333,9 +363,12 @@
                     </Grid>
 
                     <!-- STEP 3: MINIMALIST APPLE macOS-STYLE INSTALL PROGRESS -->
-                    <Grid x:Name="Step3" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Grid x:Name="Step3" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
-                            <TranslateTransform x:Name="Step3X" X="1680" />
+                            <TransformGroup>
+                                <ScaleTransform x:Name="Step3Scale" ScaleX="0.97" ScaleY="0.97" />
+                                <TranslateTransform x:Name="Step3X" X="1680" />
+                            </TransformGroup>
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="360">
 
@@ -408,11 +441,17 @@
                     </Grid>
 
                     <!-- STEP 4: COMPLETE / ERROR -->
-                    <Grid x:Name="Step4" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Grid x:Name="Step4" Margin="34,4,34,8" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
-                            <TranslateTransform x:Name="Step4X" X="2240" />
+                            <TransformGroup>
+                                <ScaleTransform x:Name="Step4Scale" ScaleX="0.97" ScaleY="0.97" />
+                                <TranslateTransform x:Name="Step4X" X="2240" />
+                            </TransformGroup>
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <StackPanel.RenderTransform>
+                                <TranslateTransform x:Name="DoneContentY" Y="0" />
+                            </StackPanel.RenderTransform>
                             <Border x:Name="DoneBadge" Width="80" Height="80" CornerRadius="40"
                                     Background="#2430D158" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1.5"
                                     HorizontalAlignment="Center" Margin="0,0,0,22" RenderTransformOrigin="0.5,0.5">

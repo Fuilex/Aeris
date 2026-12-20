@@ -30,6 +30,7 @@ public sealed class EqualizerGraphControl : FrameworkElement
     private readonly int[] _logicalValues = [50, 50, 50];
     private readonly int[] _lastSentValues = [50, 50, 50];
     private readonly float[] _spectrumBars = new float[SpectrumBarCount];
+    private long _lastSpectrumTick;
     private bool _hasActiveSpectrum;
 
     private int _draggedBand = -1;
@@ -137,31 +138,56 @@ public sealed class EqualizerGraphControl : FrameworkElement
     }
 
     /// <summary>
-    /// Feeds live 48-band audio spectrum magnitudes (0..1) from WASAPI loopback.
-    /// When silent, magnitudes collapse smoothly back into the horizontal dotted baseline.
+    /// Feeds live 48-band audio spectrum magnitudes (0..1) from WASAPI loopback and smoothly
+    /// interpolates each bar using frame-rate-independent exponential damping (locked 60 fps fluid motion).
+    /// When silent, bars smoothly collapse back into the horizontal dotted baseline and stop repainting.
     /// </summary>
-    public void UpdateSpectrum(ReadOnlySpan<float> bars, bool hasSignal)
+    public void UpdateSpectrum(ReadOnlySpan<float> targetBars, bool hasSignal)
     {
-        if (bars.Length < SpectrumBarCount) return;
+        if (targetBars.Length < SpectrumBarCount) return;
 
-        bool changed = _hasActiveSpectrum != hasSignal;
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double dt = _lastSpectrumTick == 0
+            ? 0.016
+            : Math.Clamp((now - _lastSpectrumTick) / (double)System.Diagnostics.Stopwatch.Frequency, 0.004, 0.05);
+        _lastSpectrumTick = now;
+
+        // Frame-rate-independent exponential smoothing: silky rise (45 ms), graceful liquid decay (145 ms)
+        float alphaRise = (float)(1.0 - Math.Exp(-dt / 0.045));
+        float alphaFall = (float)(1.0 - Math.Exp(-dt / 0.145));
+
+        bool anyVisual = false;
+        bool changed = false;
+
         for (int i = 0; i < SpectrumBarCount; i++)
         {
-            float next = hasSignal ? Math.Clamp(bars[i], 0f, 1f) : 0f;
-            if (MathF.Abs(_spectrumBars[i] - next) > 0.002f)
-            {
-                _spectrumBars[i] = next;
+            float target = hasSignal ? Math.Clamp(targetBars[i], 0f, 1f) : 0f;
+            float cur = _spectrumBars[i];
+            float alpha = target > cur ? alphaRise : alphaFall;
+            float next = cur + (target - cur) * alpha;
+            if (next < 0.003f && target == 0f) next = 0f;
+
+            if (MathF.Abs(next - cur) > 0.0008f)
                 changed = true;
-            }
+
+            _spectrumBars[i] = next;
+            if (next > 0.004f)
+                anyVisual = true;
         }
 
-        _hasActiveSpectrum = hasSignal;
+        if (_hasActiveSpectrum != anyVisual)
+        {
+            _hasActiveSpectrum = anyVisual;
+            changed = true;
+        }
+
         if (changed)
             InvalidateVisual();
     }
 
     public void ClearSpectrum()
     {
+        _lastSpectrumTick = 0;
         bool hadAny = _hasActiveSpectrum;
         for (int i = 0; i < SpectrumBarCount; i++)
         {

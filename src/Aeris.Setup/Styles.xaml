@@ -51,6 +51,9 @@
 
     <Geometry x:Key="IconClose">M6.4,6.4 L17.6,17.6 M17.6,6.4 L6.4,17.6</Geometry>
     <Geometry x:Key="IconCheck">M5.5,12.5 L10,17 L18.5,7.5</Geometry>
+    <Geometry x:Key="IconSun">M12,7.5 A4.5,4.5 0 1,1 11.99,7.5 Z M12,2.4 V4.4 M12,19.6 V21.6 M2.4,12 H4.4 M19.6,12 H21.6 M5.2,5.2 L6.6,6.6 M17.4,17.4 L18.8,18.8 M18.8,5.2 L17.4,6.6 M6.6,17.4 L5.2,18.8</Geometry>
+    <Geometry x:Key="IconMoon">M19.8,14.6 A7.5,7.5 0 0,1 9.4,4.2 A7.8,7.8 0 1,0 19.8,14.6 Z</Geometry>
+    <Geometry x:Key="IconGlobe">M12,2.5 A9.5,9.5 0 1,1 11.99,2.5 Z M2.8,12 H21.2 M12,2.5 C14.8,5.2 16,8.4 16,12 C16,15.6 14.8,18.8 12,21.5 C9.2,18.8 8,15.6 8,12 C8,8.4 9.2,5.2 12,2.5 Z</Geometry>
     <Geometry x:Key="IconShield">M12,3 L5,6 V11.5 C5,16.1 8.0,20.2 12,21.5 C16.0,20.2 19,16.1 19,11.5 V6 Z</Geometry>
     <Geometry x:Key="IconFolder">M3,6.5 C3,5.4 3.9,4.5 5,4.5 H9.6 L11.6,6.8 H19 C20.1,6.8 21,7.7 21,8.8 V17.5 C21,18.6 20.1,19.5 19,19.5 H5 C3.9,19.5 3,18.6 3,17.5 Z</Geometry>
     <Geometry x:Key="IconBolt">M13,2 L4.5,13.2 L11.2,13.2 L10.3,22 L19.5,10.2 L12.8,10.2 Z</Geometry>
@@ -77,6 +80,44 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlPressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Pill" Property="Opacity" Value="0.38" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="HeaderPillButtonStyle" TargetType="Button">
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="10,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}" />
+        <Setter Property="BorderThickness" Value="0.8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Pill" CornerRadius="15"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>

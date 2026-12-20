@@ -37,8 +37,18 @@ public sealed class AerisServiceMonitor : IDisposable
 
     public AerisServiceStatus Status { get; private set; } = AerisServiceStatus.NotInstalled;
     public string Detail { get; private set; } = string.Empty;
+    public int LastConnectError { get; private set; }
 
     public event EventHandler<(AerisServiceStatus Status, string Detail)>? StatusChanged;
+
+    public void NotifyConfirmedRunning()
+    {
+        if (_disposed) return;
+        if (Status != AerisServiceStatus.Running)
+        {
+            UpdateStatus(AerisServiceStatus.Running, string.Empty);
+        }
+    }
 
     public void Start()
     {
@@ -72,13 +82,27 @@ public sealed class AerisServiceMonitor : IDisposable
 
         while (!ct.IsCancellationRequested)
         {
-            NamedPipeClientStream? pipe = AerisServicePipes.Connect(AerisServicePipes.ServicePipe, out _);
+            NamedPipeClientStream? pipe = null;
+            int connectErr = 0;
+            try
+            {
+                pipe = AerisServicePipes.Connect(AerisServicePipes.ServicePipe, out connectErr);
+                LastConnectError = connectErr;
+            }
+            catch
+            {
+                LastConnectError = -1;
+                pipe = null;
+            }
+
             if (pipe is null)
             {
-                UpdateStatus(AerisServicePipes.QueryOfflineServiceStatus(), string.Empty);
+                var offline = AerisServicePipes.QueryOfflineServiceStatus();
+                UpdateStatus(offline, string.Empty);
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(3), ct).ConfigureAwait(false);
+                    int retryMs = offline == AerisServiceStatus.Starting ? 1000 : 2500;
+                    await Task.Delay(retryMs, ct).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -119,9 +143,9 @@ public sealed class AerisServiceMonitor : IDisposable
             {
                 break;
             }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidDataException)
+            catch (Exception)
             {
-                // Service restarted or stopped; reconnect on next iteration.
+                // Service restarted, stopped, or transient pipe error; reconnect cleanly on next iteration.
             }
             finally
             {
@@ -130,12 +154,12 @@ public sealed class AerisServiceMonitor : IDisposable
                     if (ReferenceEquals(_pipe, pipe))
                         _pipe = null;
                 }
-                pipe.Dispose();
+                try { pipe.Dispose(); } catch { }
             }
 
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(2), ct).ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromMilliseconds(1200), ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {

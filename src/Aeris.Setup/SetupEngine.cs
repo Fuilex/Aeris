@@ -109,6 +109,7 @@ public static class SetupEngine
                 long totalZipBytes = Math.Max(1L, zip.Entries.Sum(e => e.Length));
                 int totalEntries = Math.Max(1, zip.Entries.Count);
                 int done = 0;
+                double lastReportedPct = 12.0;
 
                 foreach (var entry in zip.Entries)
                 {
@@ -138,9 +139,10 @@ public static class SetupEngine
                     await ExtractEntryWithRetryAsync(entry, targetPath);
                     totalBytesExtracted += entry.Length;
 
-                    if (done % 2 == 0 || done == totalEntries || entry.Length > 512 * 1024)
+                    double pct = 12.0 + Math.Clamp(totalBytesExtracted / (double)totalZipBytes, 0.0, 1.0) * 50.0;
+                    if (pct - lastReportedPct >= 0.8 || done == totalEntries)
                     {
-                        double pct = 12.0 + Math.Clamp(totalBytesExtracted / (double)totalZipBytes, 0.0, 1.0) * 50.0;
+                        lastReportedPct = pct;
                         reportProgress(pct, 1, T("Распаковка файлов Aeris…", "Extracting Aeris files…"));
                     }
                 }
@@ -206,6 +208,12 @@ public static class SetupEngine
                 return new InstallResult(false, false, T(
                     $"Не удалось настроить службу AerisService (код {svcCode}). Выполнен автоматический откат на штатный драйвер Bluetooth.",
                     $"Failed to configure AerisService (exit code {svcCode}). Automatic rollback to the native Bluetooth driver completed."));
+            }
+
+            if (!restartRequired)
+            {
+                reportProgress(88, 3, T("Запуск службы управления AirPods…", "Starting AirPods control service…"));
+                await WaitForServiceReadyAsync(TimeSpan.FromSeconds(5));
             }
 
             // Phase 4: Shortcuts, Autostart & Windows Uninstall registration
@@ -377,6 +385,34 @@ public static class SetupEngine
         }
     }
 
+    private static async Task WaitForServiceReadyAsync(TimeSpan maxWait)
+    {
+        var deadline = DateTime.UtcNow + maxWait;
+        while (DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", "Aeris.Service", System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.Asynchronous);
+                await pipe.ConnectAsync(350);
+                pipe.ReadMode = System.IO.Pipes.PipeTransmissionMode.Message;
+                byte[] buf = new byte[64];
+                using var readCts = new CancellationTokenSource(500);
+                int n = await pipe.ReadAsync(buf, readCts.Token);
+                if (n >= 2 && buf[0] == 0x20 && buf[1] == 1)
+                {
+                    // Service reported Running — give Windows 350 ms for the virtual BT radio to register
+                    await Task.Delay(350);
+                    return;
+                }
+            }
+            catch
+            {
+                // Pipe not ready yet
+            }
+            await Task.Delay(250);
+        }
+    }
+
     public static void LaunchAerisDeElevated(string installDir)
     {
         string exe = Path.Combine(installDir, "Aeris.exe");
@@ -384,11 +420,23 @@ public static class SetupEngine
         try
         {
             // explorer.exe runs as the logged-in standard user, so opening Aeris.exe through it de-elevates cleanly
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{exe}\"") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{exe}\"")
+            {
+                UseShellExecute = true,
+                WorkingDirectory = installDir
+            });
         }
         catch
         {
-            try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }); } catch { }
+            try
+            {
+                Process.Start(new ProcessStartInfo(exe)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = installDir
+                });
+            }
+            catch { }
         }
     }
 

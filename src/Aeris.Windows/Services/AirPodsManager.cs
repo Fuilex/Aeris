@@ -115,11 +115,11 @@ public sealed class AirPodsManager : IDisposable
         await RefreshRealDevicesAsync().ConfigureAwait(false);
         _connectionWatchTimer?.Change(TimeSpan.FromMilliseconds(2500), TimeSpan.FromMilliseconds(2500));
 
-        // Right after installer starts AerisService, the USB Bluetooth adapter re-enumerates over 1-5 s.
+        // Right after installer starts AerisService, the USB Bluetooth adapter re-enumerates over 1-7 s.
         // Re-check the WinRT Radio handle and device state so first launch from the installer works immediately.
         _ = Task.Run(async () =>
         {
-            foreach (int delayMs in new[] { 1500, 3500 })
+            foreach (int delayMs in new[] { 1000, 1500, 2000, 2500 })
             {
                 await Task.Delay(delayMs).ConfigureAwait(false);
                 if (_disposed) return;
@@ -252,7 +252,7 @@ public sealed class AirPodsManager : IDisposable
                 SaveSettings();
             }
 
-            if (_serviceMonitor.Status == AerisServiceStatus.Running && !_aapClient.IsConnected)
+            if (CanAttemptAap() && !_aapClient.IsConnected)
             {
                 shouldEnsureAap = true;
                 // Give Windows A2DP AVDTP + HFP RFCOMM 650 ms to finish handoff from a nearby iPhone
@@ -323,6 +323,9 @@ public sealed class AirPodsManager : IDisposable
         }
     }
 
+    private bool CanAttemptAap() =>
+        _serviceMonitor.Status is AerisServiceStatus.Running or AerisServiceStatus.Starting;
+
     private async Task EnsureAapConnectedAsync(
         string bluetoothAddress,
         Guid containerId,
@@ -357,7 +360,7 @@ public sealed class AirPodsManager : IDisposable
                     return;
             }
 
-            if (_aapClient.IsConnected || _serviceMonitor.Status != AerisServiceStatus.Running)
+            if (_aapClient.IsConnected || !CanAttemptAap())
                 return;
 
             _lastAapAttemptUtc = DateTimeOffset.UtcNow;
@@ -365,6 +368,7 @@ public sealed class AirPodsManager : IDisposable
             if (opened)
             {
                 _aapConsecutiveFailures = 0;
+                _serviceMonitor.NotifyConfirmedRunning();
             }
             else
             {
@@ -378,7 +382,7 @@ public sealed class AirPodsManager : IDisposable
 
         // Fast, bounded automatic retry if the first L2CAP open collided with iPhone handoff or service startup
         if (!opened && !_disposed && _aapConsecutiveFailures <= 3 &&
-            _serviceMonitor.Status == AerisServiceStatus.Running &&
+            CanAttemptAap() &&
             _audioService.TryGetActiveEndpointName(containerId, friendlyName, out _))
         {
             int retryDelayMs = _aapConsecutiveFailures * 1200;
@@ -671,7 +675,7 @@ public sealed class AirPodsManager : IDisposable
     public async Task<NoiseControlTransitionResult> SetListeningModeAsync(ListeningMode mode)
     {
         if (!_state.IsConnected) return NoiseControlTransitionResult.DriverUnavailable;
-        if (!IsDemoMode && !_aapClient.IsConnected && _serviceMonitor.Status == AerisServiceStatus.Running &&
+        if (!IsDemoMode && !_aapClient.IsConnected && CanAttemptAap() &&
             !string.IsNullOrWhiteSpace(_state.BluetoothAddress))
         {
             await EnsureAapConnectedAsync(_state.BluetoothAddress, _state.ContainerId, _state.FriendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
@@ -771,7 +775,7 @@ public sealed class AirPodsManager : IDisposable
             return true;
         }
 
-        if (!_aapClient.IsConnected && _state.IsConnected && _serviceMonitor.Status == AerisServiceStatus.Running &&
+        if (!_aapClient.IsConnected && _state.IsConnected && CanAttemptAap() &&
             !string.IsNullOrWhiteSpace(_state.BluetoothAddress))
         {
             await EnsureAapConnectedAsync(_state.BluetoothAddress, _state.ContainerId, _state.FriendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
@@ -968,9 +972,14 @@ public sealed class AirPodsManager : IDisposable
     public async Task<bool> ReconnectAapChannelAsync()
     {
         if (IsDemoMode) return _state.IsAdvancedControlAvailable;
-        if (_serviceMonitor.Status != AerisServiceStatus.Running || string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+        if (string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+        {
+            await RefreshRealDevicesAsync().ConfigureAwait(false);
+        }
+        if (!CanAttemptAap() || string.IsNullOrWhiteSpace(_state.BluetoothAddress))
             return false;
 
+        _aapConsecutiveFailures = 0;
         await EnsureAapConnectedAsync(_state.BluetoothAddress, _state.ContainerId, _state.FriendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
         return _aapClient.IsConnected;
     }
