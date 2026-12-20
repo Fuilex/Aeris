@@ -10,9 +10,6 @@
                 Background="{DynamicResource ModeTrackBrush}"
                 BorderBrush="{DynamicResource ModeTrackRimBrush}"
                 BorderThickness="1">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="16" ShadowDepth="3" Opacity="0.24" Color="#000000" />
-            </Border.Effect>
             <Grid x:Name="TrackInner">
                 <!-- Physically sliding Liquid Glass active blue capsule with specular top highlight -->
                 <Canvas x:Name="PillLayer" IsHitTestVisible="False">
@@ -24,7 +21,6 @@
                             BorderBrush="{DynamicResource ActivePillRimBrush}"
                             BorderThickness="1"
                             Opacity="0"
-                            CacheMode="BitmapCache"
                             RenderTransformOrigin="0.5,0.5">
                         <Border.RenderTransform>
                             <TransformGroup>
@@ -32,9 +28,6 @@
                                 <TranslateTransform x:Name="CapsuleTranslate" X="0" />
                             </TransformGroup>
                         </Border.RenderTransform>
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.42" Color="#0A84FF" />
-                        </Border.Effect>
                         <!-- Inner top-edge liquid glass gloss reflection -->
                         <Border CornerRadius="22"
                                 VerticalAlignment="Top"

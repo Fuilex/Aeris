@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Aeris.App.DesignSystem;
 using Aeris.App.Interop;
 using Aeris.App.Localization;
@@ -28,23 +29,25 @@ public partial class MainWindow : Window
     private readonly SpringValue _heroScale = new(1.0, 0.88, 0.28);
     private readonly SpringValue _heroOpacity = new(1.0, 1.0, 0.20);
     private readonly SpringValue _navProgress = new(0.0, 0.96, 0.28); // 0 = Main, 1 = Settings
+    private readonly SpringValue _styleNavProgress = new(0.0, 0.96, 0.28); // 0 = Settings, 1 = Style
     private readonly SpringValue _eqNavProgress = new(0.0, 0.96, 0.28); // 0 = Main, 1 = Equalizer
 
     private static readonly BitmapCache SlideCache = new(1.0);
 
     private bool _isSettingsOpen;
+    private bool _isStyleOpen;
     private bool _isEqualizerOpen;
     private bool _eqOpenedFromSettings;
+    private bool _isSlideInFlight;
     private bool _allowRealClose;
     private bool _isUpdatingUi;
     private string? _loadedHeroPath;
     private AirPodsModel _lastRenderedModel = AirPodsModel.Unknown;
     private CancellationTokenSource? _toastCts;
 
-    // Smooth GPU-composited ambient aura animation (active ONLY while window is visible)
+    // Smooth GPU-composited ambient aura animation driven at Background priority (never competes with input/scroll!)
     private readonly Stopwatch _auraClock = Stopwatch.StartNew();
-    private bool _isAuraHooked;
-    private TimeSpan _lastAuraRenderTime = TimeSpan.MinValue;
+    private readonly DispatcherTimer _auraTimer;
 
     public MainWindow(
         AirPodsManager manager,
@@ -76,13 +79,25 @@ public partial class MainWindow : Window
 
         SettingsPanel.Bind(_manager);
         SettingsPanel.BackRequested += (_, _) => NavigateToSettings(false);
-        SettingsPanel.AppearanceChanged += (_, _) => ApplyCurrentThemeAndBackdrop();
-        SettingsPanel.LanguageChanged += (_, _) => RenderDeviceState(_manager.CurrentState);
+        SettingsPanel.StyleRequested += (_, _) => NavigateToStyle(true);
+        SettingsPanel.LanguageChanged += (_, _) =>
+        {
+            StylePanel.RefreshUI();
+            RenderDeviceState(_manager.CurrentState);
+        };
         SettingsPanel.EqualizerRequested += (_, _) => NavigateToEqualizer(true, fromSettings: true);
         SettingsPanel.ReplayWelcomeRequested += (_, _) =>
         {
             NavigateToSettings(false);
             _showWelcomeAction?.Invoke();
+        };
+
+        StylePanel.Bind(_manager);
+        StylePanel.BackRequested += (_, _) => NavigateToStyle(false);
+        StylePanel.AppearanceChanged += (_, _) =>
+        {
+            ApplyCurrentThemeAndBackdrop();
+            SettingsPanel.RefreshUI();
         };
 
         EqualizerPanel.Bind(_manager);
@@ -100,8 +115,15 @@ public partial class MainWindow : Window
             var v = _manager.CurrentVolume;
             VolumeSlider.SetState(v.Level, v.IsMuted, v.IsAvailable);
         };
+        _auraTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Background, OnAuraTick, Dispatcher);
+        _auraTimer.Stop();
+
         Closing += OnWindowClosing;
-        Closed += (_, _) => SetAuraAnimationRunning(false);
+        Closed += (_, _) =>
+        {
+            SetAuraAnimationRunning(false);
+            WindowBackdropHelper.ClearBackdropCache(this);
+        };
     }
 
     public void SetAllowRealClose() => _allowRealClose = true;
@@ -127,15 +149,14 @@ public partial class MainWindow : Window
             _manager.Settings.AccentColorHex,
             _manager.Settings.BackgroundStyle);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
-        NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
-        UpdateAmbientAura(isDark);
+        UpdateAmbientAura(isDark, useAcrylic);
         ModeBar.RefreshTheme();
         VolumeSlider.RefreshTheme();
         EqualizerPanel.RefreshTheme();
         RenderDeviceState(_manager.CurrentState);
     }
 
-    private void UpdateAmbientAura(bool isDark)
+    private void UpdateAmbientAura(bool isDark, bool useAcrylic)
     {
         var palette = ThemeService.GetAuraPalette(
             _manager.Settings.BackgroundStyle,
@@ -145,9 +166,13 @@ public partial class MainWindow : Window
         if (!palette.ShowOrbs)
         {
             AmbientAuraCanvas.Visibility = Visibility.Collapsed;
+            NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
             SetAuraAnimationRunning(false);
             return;
         }
+
+        // Disable full-window tiled noise texture while luminous aura is shown so WPF skips extra alpha pass
+        NoiseOverlay.Visibility = Visibility.Collapsed;
 
         byte c1Center = isDark ? (byte)0x5C : (byte)0x30;
         byte c1Mid = isDark ? (byte)0x20 : (byte)0x12;
@@ -187,27 +212,21 @@ public partial class MainWindow : Window
 
     private void SetAuraAnimationRunning(bool run)
     {
-        if (run && !_isAuraHooked)
+        if (run && !_auraTimer.IsEnabled)
         {
-            _isAuraHooked = true;
-            _lastAuraRenderTime = TimeSpan.MinValue;
-            CompositionTarget.Rendering += OnAuraRendering;
+            _auraTimer.Start();
         }
-        else if (!run && _isAuraHooked)
+        else if (!run && _auraTimer.IsEnabled)
         {
-            _isAuraHooked = false;
-            CompositionTarget.Rendering -= OnAuraRendering;
+            _auraTimer.Stop();
         }
     }
 
-    private void OnAuraRendering(object? sender, EventArgs e)
+    private void OnAuraTick(object? sender, EventArgs e)
     {
-        if (e is RenderingEventArgs re)
-        {
-            if (re.RenderingTime == _lastAuraRenderTime)
-                return;
-            _lastAuraRenderTime = re.RenderingTime;
-        }
+        // Pause background aura while navigation slide transitions run so slides get 100% of DWM frame budget
+        if (_isSlideInFlight || !IsVisible)
+            return;
 
         double t = _auraClock.Elapsed.TotalSeconds;
         AuraOrb1Move.X = Math.Sin(t * 0.34) * 52.0 + 14.0;
@@ -273,10 +292,39 @@ public partial class MainWindow : Window
             return;
         }
 
-        // GPU-cache layers only during slide transition so DropShadowEffects never stall frame rate
+        // GPU-cache layers only during slide transition so frame rate stays locked
+        _isSlideInFlight = true;
         MainViewContainer.CacheMode = SlideCache;
         SettingsContainer.CacheMode = SlideCache;
         _navProgress.SetTarget(open ? 1.0 : 0.0);
+    }
+
+    public void NavigateToStyle(bool open)
+    {
+        _isStyleOpen = open;
+        if (open)
+        {
+            StylePanel.RefreshUI();
+            StyleContainer.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            SettingsPanel.RefreshUI();
+            SettingsContainer.Visibility = Visibility.Visible;
+        }
+
+        if (SpringScheduler.ShouldReduceMotion)
+        {
+            _styleNavProgress.SnapTo(open ? 1.0 : 0.0);
+            StyleContainer.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            SettingsContainer.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+            return;
+        }
+
+        _isSlideInFlight = true;
+        SettingsContainer.CacheMode = SlideCache;
+        StyleContainer.CacheMode = SlideCache;
+        _styleNavProgress.SetTarget(open ? 1.0 : 0.0);
     }
 
     public void NavigateToEqualizer(bool open, bool fromSettings = false)
@@ -314,6 +362,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _isSlideInFlight = true;
         MainViewContainer.CacheMode = SlideCache;
         EqualizerContainer.CacheMode = SlideCache;
         _eqNavProgress.SetTarget(open ? 1.0 : 0.0);
@@ -523,6 +572,7 @@ public partial class MainWindow : Window
         };
         _navProgress.Settled = () =>
         {
+            _isSlideInFlight = false;
             MainViewContainer.CacheMode = null;
             SettingsContainer.CacheMode = null;
             if (!_isSettingsOpen && _navProgress.Target == 0)
@@ -536,6 +586,30 @@ public partial class MainWindow : Window
             }
         };
 
+        _styleNavProgress.Updated = (p, _) =>
+        {
+            double width = ActualWidth > 100 ? ActualWidth : Width;
+            SettingsSlide.X = -p * (width * 0.25);
+            SettingsContainer.Opacity = Math.Clamp(1.0 - p * 1.15, 0, 1);
+            StyleSlide.X = (1.0 - p) * width;
+            StyleContainer.Opacity = Math.Clamp(p * 1.15, 0, 1);
+        };
+        _styleNavProgress.Settled = () =>
+        {
+            _isSlideInFlight = false;
+            SettingsContainer.CacheMode = null;
+            StyleContainer.CacheMode = null;
+            if (!_isStyleOpen && _styleNavProgress.Target == 0)
+            {
+                StyleContainer.Visibility = Visibility.Collapsed;
+                SettingsContainer.Visibility = Visibility.Visible;
+            }
+            else if (_isStyleOpen && _styleNavProgress.Target == 1)
+            {
+                SettingsContainer.Visibility = Visibility.Collapsed;
+            }
+        };
+
         _eqNavProgress.Updated = (p, _) =>
         {
             double width = ActualWidth > 100 ? ActualWidth : Width;
@@ -546,6 +620,7 @@ public partial class MainWindow : Window
         };
         _eqNavProgress.Settled = () =>
         {
+            _isSlideInFlight = false;
             MainViewContainer.CacheMode = null;
             EqualizerContainer.CacheMode = null;
             if (!_isEqualizerOpen && _eqNavProgress.Target == 0)

@@ -87,6 +87,12 @@ public sealed class Loc : INotifyPropertyChanged
     public string ThemeLight => T("Светлая", "Light");
     public string ThemeDark => T("Тёмная", "Dark");
 
+    // Style sub-page
+    public string StyleTitle => T("Стиль", "Style");
+    public string SectionStyleBg => T("ФОН И ЦВЕТ", "BACKGROUND & COLOR");
+    public string SectionStyleGlass => T("СТЕКЛО И ДВИЖЕНИЕ", "GLASS & MOTION");
+    public string SectionStyleAssets => T("МОДЕЛЬ И ИКОНКИ", "MODEL & ASSETS");
+
     // Appearance Settings
     public string TransparencyLabel => T("Прозрачность стекла", "Glass Transparency");
     public string BlurIntensityLabel => T("Плотность фона", "Background Opacity");
@@ -99,6 +105,15 @@ public sealed class Loc : INotifyPropertyChanged
     public string StylePureGlass => T("Стекло", "Glass");
     public string BackgroundColorLabel => T("Цвет фона", "Background Tint");
     public string AccentColorLabel => T("Акцентный цвет", "Accent Color");
+
+    public string FormatBackgroundStyleName(string? styleKey) => (styleKey ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "northern" => StyleNorthern,
+        "twilight" => StyleTwilight,
+        "ember" => StyleEmber,
+        "pure-glass" => StylePureGlass,
+        _ => StyleAuroraBlue
+    };
     public string CustomHexLabel => T("Свой цвет (HEX)", "Custom HEX");
     public string ReduceMotionLabel => T("Уменьшение движения", "Reduce Motion");
     public string ConnectionPopupLabel => T("Окно при подключении", "Connection Pop-up");

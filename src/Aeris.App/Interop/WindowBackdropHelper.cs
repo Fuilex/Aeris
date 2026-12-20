@@ -69,10 +69,16 @@ public static class WindowBackdropHelper
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
 
+    private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic)> BackdropCache = new();
+
     public static void ApplyWindows11Acrylic(Window window, bool isDark, bool enableAcrylic)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
+
+        if (BackdropCache.TryGetValue(hwnd, out var prev) && prev.IsDark == isDark && prev.EnableAcrylic == enableAcrylic)
+            return;
+        BackdropCache[hwnd] = (isDark, enableAcrylic);
 
         // Keep WPF HwndSource background fully transparent so real DWM Acrylic shows through
         if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
@@ -160,13 +166,17 @@ public static class WindowBackdropHelper
         SetWindowPos(hwnd, IntPtr.Zero, targetX, targetY, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
-    public static void PositionBottomRightOnPrimary(Window window, double marginDip = 16)
+    public static void ClearBackdropCache(Window window)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd == IntPtr.Zero) return;
+        if (hwnd != IntPtr.Zero) BackdropCache.Remove(hwnd);
+    }
 
+    public static (int TargetX, int TargetY, int OffscreenX) GetBottomRightSlideCoords(Window window, double marginDip = 18)
+    {
+        IntPtr hwnd = new WindowInteropHelper(window).Handle;
         var wa = SystemParameters.WorkArea;
-        double dpiScale = GetWindowDpiScale(hwnd);
+        double dpiScale = hwnd != IntPtr.Zero ? GetWindowDpiScale(hwnd) : 1.0;
         int winW = (int)Math.Round(window.Width * dpiScale);
         int winH = (int)Math.Round(window.Height * dpiScale);
         int marginPx = (int)Math.Round(marginDip * dpiScale);
@@ -176,15 +186,29 @@ public static class WindowBackdropHelper
         var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
         if (GetMonitorInfoW(hMon, ref mi))
         {
-            int x = mi.rcWork.Right - winW - marginPx;
-            int y = mi.rcWork.Bottom - winH - marginPx;
-            SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            int targetX = mi.rcWork.Right - winW - marginPx;
+            int targetY = mi.rcWork.Bottom - winH - marginPx;
+            int offscreenX = mi.rcWork.Right + marginPx;
+            return (targetX, targetY, offscreenX);
         }
-        else
-        {
-            window.Left = wa.Right - window.Width - marginDip;
-            window.Top = wa.Bottom - window.Height - marginDip;
-        }
+
+        int fallbackX = (int)Math.Round((wa.Right - window.Width - marginDip) * dpiScale);
+        int fallbackY = (int)Math.Round((wa.Bottom - window.Height - marginDip) * dpiScale);
+        int fallbackOff = (int)Math.Round((wa.Right + marginDip) * dpiScale);
+        return (fallbackX, fallbackY, fallbackOff);
+    }
+
+    public static void MoveWindowPixels(Window window, int xPx, int yPx)
+    {
+        IntPtr hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        SetWindowPos(hwnd, IntPtr.Zero, xPx, yPx, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    public static void PositionBottomRightOnPrimary(Window window, double marginDip = 16)
+    {
+        var (x, y, _) = GetBottomRightSlideCoords(window, marginDip);
+        MoveWindowPixels(window, x, y);
     }
 
     public static double GetWindowDpiScale(IntPtr hwnd)

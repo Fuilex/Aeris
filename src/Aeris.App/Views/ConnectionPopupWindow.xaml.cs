@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -17,14 +18,19 @@ namespace Aeris.App.Views;
 public partial class ConnectionPopupWindow : Window
 {
     private readonly DispatcherTimer _dismissTimer;
+    private readonly SpringValue _slideXSpring;
+
     private bool _isOtherDeviceMode;
     private bool _isConnectingToPc;
+    private bool _isDismissing;
+    private int _targetY;
+    private int _offscreenX;
 
     public event EventHandler? OpenMainRequested;
     public event EventHandler? ConnectToPcRequested;
     public event EventHandler? OtherDeviceDismissed;
 
-    public bool IsShowingOtherDevicePrompt => IsVisible && _isOtherDeviceMode;
+    public bool IsShowingOtherDevicePrompt => IsVisible && !_isDismissing && _isOtherDeviceMode;
 
     public ConnectionPopupWindow()
     {
@@ -34,6 +40,21 @@ public partial class ConnectionPopupWindow : Window
         SpringInteraction.AttachPressScale(BtnLater, 0.96);
         SpringInteraction.AttachPressScale(BtnClosePopup, 0.90);
 
+        // Native Win32 DWM compositor slide-in/out from the right edge:
+        // zero Acrylic opacity flicker, zero WPF layout work, locked 60-240Hz!
+        _slideXSpring = new SpringValue(0, dampingRatio: 0.86, response: 0.34)
+        {
+            Updated = (x, _) => WindowBackdropHelper.MoveWindowPixels(this, (int)Math.Round(x), _targetY),
+            Settled = () =>
+            {
+                if (_isDismissing)
+                {
+                    _isDismissing = false;
+                    Hide();
+                }
+            }
+        };
+
         _dismissTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5.2) };
         _dismissTimer.Tick += (_, _) =>
         {
@@ -41,10 +62,7 @@ public partial class ConnectionPopupWindow : Window
             Dismiss();
         };
 
-        SourceInitialized += (_, _) =>
-        {
-            WindowBackdropHelper.PositionBottomRightOnPrimary(this, 18);
-        };
+        Closed += (_, _) => WindowBackdropHelper.ClearBackdropCache(this);
     }
 
     public void ShowForDevice(
@@ -59,6 +77,7 @@ public partial class ConnectionPopupWindow : Window
 
         _isOtherDeviceMode = false;
         _isConnectingToPc = false;
+        _isDismissing = false;
         _dismissTimer.Stop();
         _dismissTimer.Interval = TimeSpan.FromSeconds(5.2);
 
@@ -75,7 +94,7 @@ public partial class ConnectionPopupWindow : Window
 
         LoadHeroImage(state, assets);
         BuildBatteryPills(state);
-        PresentPopup(theme, enableTransparency);
+        PresentSlideIn(theme, enableTransparency);
 
         _dismissTimer.Start();
     }
@@ -92,6 +111,7 @@ public partial class ConnectionPopupWindow : Window
         var loc = Loc.Current;
         _isOtherDeviceMode = true;
         _isConnectingToPc = false;
+        _isDismissing = false;
         _dismissTimer.Stop();
         _dismissTimer.Interval = TimeSpan.FromSeconds(10.0);
 
@@ -113,7 +133,7 @@ public partial class ConnectionPopupWindow : Window
         OtherDevicePanel.Visibility = Visibility.Visible;
 
         LoadHeroImage(state, assets);
-        PresentPopup(theme, enableTransparency);
+        PresentSlideIn(theme, enableTransparency);
 
         _dismissTimer.Start();
     }
@@ -131,19 +151,65 @@ public partial class ConnectionPopupWindow : Window
     {
         _dismissTimer.Stop();
         _isConnectingToPc = false;
-        if (IsVisible)
+        if (!IsVisible || _isDismissing)
+            return;
+
+        if (SpringScheduler.ShouldReduceMotion)
+        {
+            _isDismissing = false;
             Hide();
+            return;
+        }
+
+        _isDismissing = true;
+        _slideXSpring.Configure(0.98, 0.22);
+        _slideXSpring.SetTarget(_offscreenX);
     }
 
-    private void PresentPopup(AppThemePreference theme, bool enableTransparency)
+    private void PresentSlideIn(AppThemePreference theme, bool enableTransparency)
     {
-        if (!IsVisible)
-            Show();
+        bool wasVisible = IsVisible;
+        new WindowInteropHelper(this).EnsureHandle();
+
+        var (targetX, targetY, offscreenX) = WindowBackdropHelper.GetBottomRightSlideCoords(this, 18);
+        _targetY = targetY;
+        _offscreenX = offscreenX;
 
         bool isDark = ThemeService.ResolveIsDark(theme);
         bool useAcrylic = enableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
-        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
-        WindowBackdropHelper.PositionBottomRightOnPrimary(this, 18);
+
+        if (!wasVisible)
+        {
+            // Place cleanly just off the right monitor edge before showing so it never flashes in place
+            int startX = SpringScheduler.ShouldReduceMotion ? targetX : offscreenX;
+            WindowBackdropHelper.MoveWindowPixels(this, startX, targetY);
+            Show();
+            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
+
+            if (SpringScheduler.ShouldReduceMotion)
+            {
+                _slideXSpring.SnapTo(targetX);
+            }
+            else
+            {
+                _slideXSpring.Configure(0.86, 0.34);
+                _slideXSpring.SnapTo(offscreenX);
+                _slideXSpring.SetTarget(targetX);
+            }
+        }
+        else
+        {
+            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
+            if (SpringScheduler.ShouldReduceMotion)
+            {
+                _slideXSpring.SnapTo(targetX);
+            }
+            else
+            {
+                _slideXSpring.Configure(0.88, 0.28);
+                _slideXSpring.SetTarget(targetX);
+            }
+        }
     }
 
     private void LoadHeroImage(AirPodsDeviceState state, DeviceAssetManager assets)
@@ -223,7 +289,7 @@ public partial class ConnectionPopupWindow : Window
 
     private void OnMouseLeave(object sender, MouseEventArgs e)
     {
-        if (IsVisible && !_isConnectingToPc)
+        if (IsVisible && !_isConnectingToPc && !_isDismissing)
             _dismissTimer.Start();
     }
 

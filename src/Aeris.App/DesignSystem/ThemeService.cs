@@ -80,6 +80,60 @@ public static class ThemeService
         };
     }
 
+    public static void UpdateWindowOpacityOnly(
+        AppThemePreference preference,
+        bool enableTransparency,
+        double blurIntensity,
+        string? backgroundTintHex,
+        string? accentColorHex,
+        string? backgroundStyle)
+    {
+        bool isDark = ResolveIsDark(preference);
+        bool systemTrans = SystemAppearanceReader.IsSystemTransparencyEnabled();
+        bool useAcrylic = enableTransparency && systemTrans;
+        var res = Application.Current.Resources;
+        var palette = GetAuraPalette(backgroundStyle, accentColorHex, isDark);
+        bool hasExplicitStyle = !string.IsNullOrWhiteSpace(backgroundStyle);
+        bool hasCustomBg = !hasExplicitStyle && TryParseHexColor(backgroundTintHex, out Color customBg);
+        if (!hasCustomBg) customBg = palette.BaseMid;
+
+        if (isDark)
+        {
+            byte darkTop = useAcrylic ? (byte)Math.Clamp(72 + blurIntensity * 124, 72, 218) : (byte)255;
+            byte darkMid = useAcrylic ? (byte)Math.Clamp(86 + blurIntensity * 124, 86, 228) : (byte)255;
+            byte darkBot = useAcrylic ? (byte)Math.Clamp(98 + blurIntensity * 124, 98, 238) : (byte)255;
+            Color bgTop = hasCustomBg ? ShiftBrightness(customBg, +0.04) : palette.BaseTop;
+            Color bgMid = hasCustomBg ? customBg : palette.BaseMid;
+            Color bgBot = hasCustomBg ? ShiftBrightness(customBg, -0.06) : palette.BaseBot;
+            var tint = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromArgb(darkTop, bgTop.R, bgTop.G, bgTop.B), 0.0),
+                    new(Color.FromArgb(darkMid, bgMid.R, bgMid.G, bgMid.B), 0.48),
+                    new(Color.FromArgb(darkBot, bgBot.R, bgBot.G, bgBot.B), 1.0)
+                },
+                new Point(0, 0), new Point(0, 1));
+            tint.Freeze();
+            res["WindowTintBrush"] = tint;
+        }
+        else
+        {
+            byte lightTop = useAcrylic ? (byte)Math.Clamp(132 + blurIntensity * 94, 132, 234) : (byte)255;
+            byte lightBot = useAcrylic ? (byte)Math.Clamp(154 + blurIntensity * 86, 154, 244) : (byte)255;
+            Color lTop = palette.ShowOrbs ? BlendLightTint(palette.Orb1, 0.92) : Color.FromRgb(0xF6, 0xF6, 0xFA);
+            Color lBot = palette.ShowOrbs ? BlendLightTint(palette.Orb2, 0.90) : Color.FromRgb(0xEE, 0xEF, 0xF4);
+            var tint = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromArgb(lightTop, lTop.R, lTop.G, lTop.B), 0.0),
+                    new(Color.FromArgb(lightBot, lBot.R, lBot.G, lBot.B), 1.0)
+                },
+                new Point(0, 0), new Point(0, 1));
+            tint.Freeze();
+            res["WindowTintBrush"] = tint;
+        }
+    }
+
     public static void Apply(
         AppThemePreference preference,
         bool enableTransparency,

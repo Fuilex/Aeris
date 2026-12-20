@@ -20,11 +20,7 @@
                     HorizontalAlignment="Left"
                     CornerRadius="20"
                     Background="{DynamicResource VolumeFillBrush}"
-                    Width="120">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.14" Color="#FFFFFF" />
-                </Border.Effect>
-            </Border>
+                    Width="120" />
 
             <!-- Clickable speaker mute button inside left edge -->
             <Border x:Name="MuteHitArea"

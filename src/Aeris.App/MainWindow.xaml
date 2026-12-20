@@ -23,11 +23,12 @@
             ClipToBounds="True">
 
         <Grid>
-            <!-- Ambient GPU-composited luminous studio Aura layer (zero BlurEffect, locked vsync) -->
+            <!-- Ambient GPU-composited luminous studio Aura layer (BitmapCache textures, throttled 30fps, zero BlurEffect) -->
             <Canvas x:Name="AmbientAuraCanvas" IsHitTestVisible="False" ClipToBounds="True">
                 <Ellipse x:Name="AuraOrb1"
                          Width="400" Height="400"
                          Canvas.Left="-95" Canvas.Top="-120"
+                         CacheMode="BitmapCache"
                          IsHitTestVisible="False">
                     <Ellipse.RenderTransform>
                         <TranslateTransform x:Name="AuraOrb1Move" X="0" Y="0" />
@@ -36,6 +37,7 @@
                 <Ellipse x:Name="AuraOrb2"
                          Width="360" Height="360"
                          Canvas.Left="155" Canvas.Top="410"
+                         CacheMode="BitmapCache"
                          IsHitTestVisible="False">
                     <Ellipse.RenderTransform>
                         <TranslateTransform x:Name="AuraOrb2Move" X="0" Y="0" />
@@ -133,6 +135,21 @@
                                 </Ellipse.Fill>
                             </Ellipse>
 
+                            <!-- Lightweight grounded shadow ellipse (zero GPU pixel shader cost!) -->
+                            <Ellipse Width="128" Height="22"
+                                     VerticalAlignment="Bottom"
+                                     HorizontalAlignment="Center"
+                                     Margin="0,0,0,2"
+                                     IsHitTestVisible="False">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#44000000" Offset="0.0" />
+                                        <GradientStop Color="#18000000" Offset="0.55" />
+                                        <GradientStop Color="#00000000" Offset="1.0" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+
                             <Image x:Name="HeroImage"
                                    Height="138"
                                    Stretch="Uniform"
@@ -140,9 +157,6 @@
                                    VerticalAlignment="Center"
                                    RenderOptions.BitmapScalingMode="HighQuality"
                                    RenderTransformOrigin="0.5,0.5">
-                                <Image.Effect>
-                                    <DropShadowEffect BlurRadius="26" ShadowDepth="10" Direction="270" Opacity="0.34" Color="#000000" />
-                                </Image.Effect>
                                 <Image.RenderTransform>
                                     <TransformGroup>
                                         <ScaleTransform x:Name="HeroScale" ScaleX="1" ScaleY="1" />
@@ -177,11 +191,7 @@
                                          Width="6.5" Height="6.5"
                                          Fill="{DynamicResource BatteryGreenBrush}"
                                          VerticalAlignment="Center"
-                                         Margin="0,0,6,0">
-                                    <Ellipse.Effect>
-                                        <DropShadowEffect BlurRadius="6" ShadowDepth="0" Opacity="0.65" Color="#30D158" />
-                                    </Ellipse.Effect>
-                                </Ellipse>
+                                         Margin="0,0,6,0" />
                                 <TextBlock x:Name="StatusText"
                                            Text="Подключено"
                                            FontFamily="{DynamicResource AerisTextFont}"
@@ -404,6 +414,14 @@
                     <TranslateTransform x:Name="SettingsSlide" X="438" />
                 </Grid.RenderTransform>
                 <views:SettingsView x:Name="SettingsPanel" />
+            </Grid>
+
+            <!-- IN-WINDOW DEDICATED STYLE VIEW (Settings -> Style push/pop horizontal spring slide) -->
+            <Grid x:Name="StyleContainer" Visibility="Collapsed" Opacity="0">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="StyleSlide" X="438" />
+                </Grid.RenderTransform>
+                <views:StyleView x:Name="StylePanel" />
             </Grid>
 
             <!-- IN-WINDOW HARDWARE EQUALIZER VIEW (iOS 27 Equalizer push/pop horizontal spring slide) -->

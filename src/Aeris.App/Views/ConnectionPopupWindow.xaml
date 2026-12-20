@@ -3,6 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Width="396" Height="152"
+        WindowStartupLocation="Manual"
+        Left="-10000" Top="-10000"
         WindowStyle="None"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
