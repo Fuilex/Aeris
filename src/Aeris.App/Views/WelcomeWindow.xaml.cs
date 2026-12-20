@@ -242,12 +242,78 @@ public partial class WelcomeWindow : Window
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
         NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
 
-        OrbPrimary.Opacity = isDark ? 0.34 : 0.22;
-        OrbSecondary.Opacity = isDark ? 0.24 : 0.16;
+        var palette = ThemeService.GetAuraPalette(
+            _manager.Settings.BackgroundStyle,
+            _manager.Settings.AccentColorHex,
+            isDark);
+
+        if (palette.ShowOrbs)
+        {
+            AmbientCanvas.Visibility = Visibility.Visible;
+            OrbPrimary.Fill = CreateWelcomeOrbBrush(palette.Orb1, isDark ? (byte)0x88 : (byte)0x38);
+            OrbSecondary.Fill = CreateWelcomeOrbBrush(palette.Orb2, isDark ? (byte)0x70 : (byte)0x2C);
+            OrbPrimary.Opacity = isDark ? 0.56 : 0.34;
+            OrbSecondary.Opacity = isDark ? 0.44 : 0.26;
+        }
+        else
+        {
+            AmbientCanvas.Visibility = Visibility.Collapsed;
+        }
 
         PreviewModeBar.RefreshTheme();
         UpdateDotBrushes();
         UpdateQuickSelectorHighlights();
+        RebuildWelcomeStylePicker();
+    }
+
+    private static RadialGradientBrush CreateWelcomeOrbBrush(Color color, byte centerAlpha)
+    {
+        var brush = new RadialGradientBrush(new GradientStopCollection
+        {
+            new(Color.FromArgb(centerAlpha, color.R, color.G, color.B), 0.0),
+            new(Color.FromArgb((byte)(centerAlpha / 3), color.R, color.G, color.B), 0.52),
+            new(Color.FromArgb(0x00, color.R, color.G, color.B), 1.0)
+        });
+        brush.Freeze();
+        return brush;
+    }
+
+    private void RebuildWelcomeStylePicker()
+    {
+        if (WelcomeBgStyleGrid is null) return;
+        WelcomeBgStyleGrid.Children.Clear();
+
+        var s = _manager.Settings;
+        var loc = Loc.Current;
+        bool isDark = ThemeService.ResolveIsDark(s.Theme);
+        string activeStyle = string.IsNullOrWhiteSpace(s.BackgroundStyle)
+            ? ThemeService.StylePureGlass
+            : s.BackgroundStyle.Trim().ToLowerInvariant();
+        string curAccent = string.IsNullOrWhiteSpace(s.AccentColorHex) ? "#0A84FF" : s.AccentColorHex;
+        Color accentCol = ThemeService.TryParseHexColor(curAccent, out Color ac) ? ac : Color.FromRgb(0x0A, 0x84, 0xFF);
+
+        foreach (var preset in StyleView.BackgroundStylePresets)
+        {
+            bool selected = string.Equals(activeStyle, preset.Key, StringComparison.OrdinalIgnoreCase);
+            var palette = ThemeService.GetAuraPalette(preset.Key, curAccent, isDark);
+            var card = StyleView.CreateGalleryCard(
+                preset.Key,
+                palette,
+                accentCol,
+                isDark,
+                preset.Label(loc),
+                selected,
+                () =>
+                {
+                    _manager.Settings.BackgroundStyle = preset.Key;
+                    _manager.Settings.BackgroundTintHex = string.Empty;
+                    _manager.SaveSettings();
+                    ApplyThemeAndBackdrop();
+                },
+                cardHeight: 46);
+            card.Margin = new Thickness(3, 0, 3, 0);
+            WelcomeBgStyleGrid.Children.Add(card);
+        }
     }
 
     private void AnimateEnter()
@@ -467,6 +533,7 @@ public partial class WelcomeWindow : Window
         PreviewModeBar.RefreshLocalization();
         RefreshNavControls();
         UpdateQuickSelectorHighlights();
+        RebuildWelcomeStylePicker();
     }
 
     private void SyncQuickPreferenceToggles()

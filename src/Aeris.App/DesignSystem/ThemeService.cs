@@ -15,11 +15,12 @@ public sealed record AuraPalette(
 
 public static class ThemeService
 {
+    public const string StylePureGlass = "pure-glass";
     public const string StyleAuroraBlue = "aurora-blue";
     public const string StyleNorthern = "northern";
     public const string StyleTwilight = "twilight";
     public const string StyleEmber = "ember";
-    public const string StylePureGlass = "pure-glass";
+    public const string StyleObsidian = "obsidian";
 
     public static bool ResolveIsDark(AppThemePreference preference) => preference switch
     {
@@ -30,53 +31,68 @@ public static class ThemeService
 
     public static AuraPalette GetAuraPalette(string? backgroundStyle, string? accentColorHex, bool isDark)
     {
-        string style = (backgroundStyle ?? StyleAuroraBlue).Trim().ToLowerInvariant();
+        string style = string.IsNullOrWhiteSpace(backgroundStyle)
+            ? StylePureGlass
+            : backgroundStyle.Trim().ToLowerInvariant();
         Color accent = TryParseHexColor(accentColorHex, out Color parsedAccent)
             ? parsedAccent
             : (isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
 
         return style switch
         {
+            // Pure Sapphire Blue (deep cobalt + electric blue, zero green/teal)
+            StyleAuroraBlue => new AuraPalette(
+                Color.FromRgb(0x06, 0x0E, 0x20),
+                Color.FromRgb(0x09, 0x15, 0x2E),
+                Color.FromRgb(0x05, 0x0A, 0x17),
+                Color.FromRgb(0x0A, 0x84, 0xFF),
+                Color.FromRgb(0x25, 0x63, 0xEB),
+                ShowOrbs: true),
+
+            // Ocean: crisp icy sky-azure & deep ocean blue (no muddy green)
             StyleNorthern => new AuraPalette(
-                Color.FromRgb(0x0B, 0x16, 0x1B),
-                Color.FromRgb(0x0E, 0x1C, 0x22),
-                Color.FromRgb(0x08, 0x10, 0x14),
-                Color.FromRgb(0x30, 0xD1, 0x58),
-                BlendColors(Color.FromRgb(0x0A, 0x84, 0xFF), accent, 0.35),
+                Color.FromRgb(0x06, 0x14, 0x1E),
+                Color.FromRgb(0x08, 0x1B, 0x28),
+                Color.FromRgb(0x04, 0x0E, 0x16),
+                Color.FromRgb(0x38, 0xBD, 0xF8),
+                Color.FromRgb(0x02, 0x84, 0xC7),
                 ShowOrbs: true),
 
+            // Midnight: Apple Pro deep space indigo & soft amethyst
             StyleTwilight => new AuraPalette(
-                Color.FromRgb(0x13, 0x10, 0x22),
-                Color.FromRgb(0x17, 0x13, 0x2A),
-                Color.FromRgb(0x0D, 0x0B, 0x17),
-                Color.FromRgb(0x5E, 0x5C, 0xE6),
-                BlendColors(Color.FromRgb(0xBF, 0x5A, 0xF2), accent, 0.30),
+                Color.FromRgb(0x0F, 0x0C, 0x1E),
+                Color.FromRgb(0x14, 0x10, 0x29),
+                Color.FromRgb(0x0A, 0x08, 0x15),
+                Color.FromRgb(0x63, 0x66, 0xF1),
+                Color.FromRgb(0xA8, 0x55, 0xF7),
                 ShowOrbs: true),
 
+            // Rose: refined studio titanium rose & berry-magenta (no muddy orange-brown)
             StyleEmber => new AuraPalette(
-                Color.FromRgb(0x1B, 0x11, 0x14),
-                Color.FromRgb(0x20, 0x14, 0x17),
-                Color.FromRgb(0x13, 0x0C, 0x0E),
-                Color.FromRgb(0xFF, 0x9F, 0x0A),
-                BlendColors(Color.FromRgb(0xFF, 0x37, 0x5F), accent, 0.25),
+                Color.FromRgb(0x19, 0x0C, 0x14),
+                Color.FromRgb(0x21, 0x10, 0x1A),
+                Color.FromRgb(0x11, 0x08, 0x0E),
+                Color.FromRgb(0xFB, 0x71, 0x85),
+                Color.FromRgb(0xDB, 0x27, 0x77),
                 ShowOrbs: true),
 
-            StylePureGlass => new AuraPalette(
-                Color.FromRgb(0x13, 0x14, 0x1A),
-                Color.FromRgb(0x16, 0x17, 0x1D),
-                Color.FromRgb(0x11, 0x12, 0x17),
-                accent,
-                accent,
+            // Obsidian: pure OLED jet black with ultra-clean silver minimalism
+            StyleObsidian => new AuraPalette(
+                Color.FromRgb(0x08, 0x09, 0x0C),
+                Color.FromRgb(0x0A, 0x0B, 0x0F),
+                Color.FromRgb(0x05, 0x06, 0x08),
+                Color.FromRgb(0x64, 0x74, 0x8B),
+                Color.FromRgb(0x33, 0x41, 0x55),
                 ShowOrbs: false),
 
-            // Default: Pure Sapphire Blue (deep midnight sapphire + electric blue & royal blue, zero green/teal)
+            // Default: Glass (clean neutral Apple graphite in Dark, crisp alabaster in Light)
             _ => new AuraPalette(
-                Color.FromRgb(0x08, 0x10, 0x22),
-                Color.FromRgb(0x0B, 0x16, 0x2E),
-                Color.FromRgb(0x06, 0x0B, 0x18),
-                Color.FromRgb(0x0A, 0x84, 0xFF),
-                Color.FromRgb(0x1D, 0x4E, 0xD8),
-                ShowOrbs: true)
+                Color.FromRgb(0x16, 0x17, 0x1C),
+                Color.FromRgb(0x19, 0x1A, 0x20),
+                Color.FromRgb(0x13, 0x14, 0x19),
+                accent,
+                accent,
+                ShowOrbs: false)
         };
     }
 

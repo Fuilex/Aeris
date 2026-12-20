@@ -15,13 +15,14 @@ namespace Aeris.App.Views;
 
 public partial class StyleView : UserControl
 {
-    private static readonly (string Key, Func<Loc, string> Label)[] BackgroundStylePresets =
+    public static readonly (string Key, Func<Loc, string> Label)[] BackgroundStylePresets =
     [
+        (ThemeService.StylePureGlass, l => l.StylePureGlass),
         (ThemeService.StyleAuroraBlue, l => l.StyleAuroraBlue),
         (ThemeService.StyleNorthern, l => l.StyleNorthern),
         (ThemeService.StyleTwilight, l => l.StyleTwilight),
         (ThemeService.StyleEmber, l => l.StyleEmber),
-        (ThemeService.StylePureGlass, l => l.StylePureGlass)
+        (ThemeService.StyleObsidian, l => l.StyleObsidian)
     ];
 
     private static readonly (string Hex, string TooltipRu, string TooltipEn)[] AccentPresets =
@@ -32,7 +33,7 @@ public partial class StyleView : UserControl
         ("#FF375F", "Розовый", "Pink"),
         ("#FF9F0A", "Оранжевый", "Orange"),
         ("#30D158", "Зелёный", "Green"),
-        ("#32ADE6", "Бирюзовый", "Teal")
+        ("#38BDF8", "Небесный", "Sky")
     ];
 
     private readonly DispatcherTimer _blurSaveDebounce;
@@ -45,7 +46,7 @@ public partial class StyleView : UserControl
     public StyleView()
     {
         InitializeComponent();
-        SpringInteraction.AttachPressScale(BackButton, 0.96);
+        SpringInteraction.AttachPressScale(BackButton, 0.90);
 
         _blurSaveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };
         _blurSaveDebounce.Tick += (_, _) =>
@@ -71,21 +72,17 @@ public partial class StyleView : UserControl
             var loc = Loc.Current;
             loc.Language = s.Language;
 
-            BackLabel.Text = loc.Back;
             TitleLabel.Text = loc.StyleTitle;
-            HdrStyleBg.Text = loc.SectionStyleBg;
+            LblBgStyle.Text = loc.BackgroundStyleLabel.ToUpperInvariant();
+            LblAccentColor.Text = loc.AccentColorLabel.ToUpperInvariant();
             HdrStyleGlass.Text = loc.SectionStyleGlass;
             HdrStyleAssets.Text = loc.SectionStyleAssets;
 
-            LblTheme.Text = loc.ThemeLabel;
             BtnThemeSys.Content = loc.ThemeSystem;
             BtnThemeDark.Content = loc.ThemeDark;
             BtnThemeLight.Content = loc.ThemeLight;
 
             LblAnimatedBg.Text = loc.AnimatedBackgroundLabel;
-            LblBgStyle.Text = loc.BackgroundStyleLabel;
-            LblAccentColor.Text = loc.AccentColorLabel;
-
             LblTransparency.Text = loc.TransparencyLabel;
             LblBlur.Text = loc.BlurIntensityLabel;
             LblReduceMotion.Text = loc.ReduceMotionLabel;
@@ -97,6 +94,7 @@ public partial class StyleView : UserControl
 
             ToggleAnimatedBg.IsChecked = s.AnimatedBackground;
             ToggleTransparency.IsChecked = s.EnableTransparency;
+            BlurRowWrap.Visibility = s.EnableTransparency ? Visibility.Visible : Visibility.Collapsed;
             SliderBlur.Value = s.BlurIntensity;
             ToggleReduceMotion.IsChecked = s.ReduceMotion;
 
@@ -113,32 +111,30 @@ public partial class StyleView : UserControl
     private void UpdateThemeButtons(AppThemePreference active)
     {
         var accent = (Brush)Application.Current.Resources["AccentBrush"];
-        var primary = (Brush)Application.Current.Resources["PrimaryTextBrush"];
         var secondary = (Brush)Application.Current.Resources["SecondaryTextBrush"];
 
         void StyleBtn(Button b, bool isActive)
         {
             b.Background = isActive ? accent : Brushes.Transparent;
             b.Foreground = isActive ? Brushes.White : secondary;
-            b.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal;
+            b.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium;
         }
 
         StyleBtn(BtnThemeSys, active == AppThemePreference.System);
         StyleBtn(BtnThemeDark, active == AppThemePreference.Dark);
         StyleBtn(BtnThemeLight, active == AppThemePreference.Light);
-        _ = primary;
     }
 
     private void BuildAppearanceSelectors(AppSettings s, Loc loc)
     {
         bool isDark = ThemeService.ResolveIsDark(s.Theme);
         string activeStyle = string.IsNullOrWhiteSpace(s.BackgroundStyle)
-            ? ThemeService.StyleAuroraBlue
+            ? ThemeService.StylePureGlass
             : s.BackgroundStyle.Trim().ToLowerInvariant();
         string curAccent = string.IsNullOrWhiteSpace(s.AccentColorHex) ? "#0A84FF" : s.AccentColorHex;
         Color accentCol = ThemeService.TryParseHexColor(curAccent, out Color ac) ? ac : Color.FromRgb(0x0A, 0x84, 0xFF);
 
-        // 1. Curated Studio Aura Preview Tiles (every inner Rectangle uses RadiusX/Y=10 so corners NEVER poke out!)
+        // 1. Lush 3x2 Apple-style Wallpaper Gallery Cards
         BgStyleGrid.Children.Clear();
         foreach (var preset in BackgroundStylePresets)
         {
@@ -146,7 +142,7 @@ public partial class StyleView : UserControl
             var palette = ThemeService.GetAuraPalette(preset.Key, curAccent, isDark);
             string title = preset.Label(loc);
 
-            var tile = CreateStylePreviewTile(palette, accentCol, title, selected, () =>
+            var tile = CreateGalleryCard(preset.Key, palette, accentCol, isDark, title, selected, () =>
             {
                 if (_manager is null) return;
                 _manager.Settings.BackgroundStyle = preset.Key;
@@ -159,14 +155,13 @@ public partial class StyleView : UserControl
             BgStyleGrid.Children.Add(tile);
         }
 
-        // 2. macOS System Settings-style Minimal Accent Dots
+        // 2. Evenly spaced vibrant Apple Accent Color Orbs
         AccentSwatchesPanel.Children.Clear();
-        for (int i = 0; i < AccentPresets.Length; i++)
+        foreach (var p in AccentPresets)
         {
-            var p = AccentPresets[i];
             bool selected = string.Equals(curAccent, p.Hex, StringComparison.OrdinalIgnoreCase);
             var color = (Color)ColorConverter.ConvertFromString(p.Hex);
-            var dot = CreateAccentDot(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, isLast: i == AccentPresets.Length - 1, () =>
+            var dot = CreateAccentDot(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, () =>
             {
                 if (_manager is null) return;
                 _manager.Settings.AccentColorHex = p.Hex;
@@ -179,17 +174,29 @@ public partial class StyleView : UserControl
         }
     }
 
-    private static StackPanel CreateStylePreviewTile(AuraPalette palette, Color accentCol, string label, bool selected, Action onClick)
+    public static StackPanel CreateGalleryCard(
+        string styleKey,
+        AuraPalette palette,
+        Color accentCol,
+        bool isDark,
+        string label,
+        bool selected,
+        Action onClick,
+        double cardHeight = 66)
     {
-        const double innerRadius = 9.5;
+        const double innerRadius = 13.0;
         var previewGrid = new Grid();
 
-        // Rounded base studio gradient (using Rectangle with RadiusX/RadiusY guarantees crisp WPF rounded clipping!)
-        var baseGrad = new LinearGradientBrush(
-            palette.BaseTop,
-            palette.BaseBot,
-            new Point(0, 0),
-            new Point(1, 1));
+        // Base studio gradient (adapts cleanly to Light vs Dark for Glass!)
+        Color baseTop = palette.BaseTop;
+        Color baseBot = palette.BaseBot;
+        if (!isDark && styleKey == ThemeService.StylePureGlass)
+        {
+            baseTop = Color.FromRgb(0xF6, 0xF7, 0xFB);
+            baseBot = Color.FromRgb(0xE2, 0xE6, 0xF0);
+        }
+
+        var baseGrad = new LinearGradientBrush(baseTop, baseBot, new Point(0, 0), new Point(1, 1));
         baseGrad.Freeze();
         previewGrid.Children.Add(new Rectangle
         {
@@ -203,15 +210,15 @@ public partial class StyleView : UserControl
         {
             var orb1Brush = new RadialGradientBrush(new GradientStopCollection
             {
-                new(Color.FromArgb(0xDC, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 0.0),
-                new(Color.FromArgb(0x48, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 0.55),
+                new(Color.FromArgb(0xEC, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 0.0),
+                new(Color.FromArgb(0x58, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 0.52),
                 new(Color.FromArgb(0x00, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 1.0)
             })
             {
                 Center = new Point(0.22, 0.22),
                 GradientOrigin = new Point(0.22, 0.22),
-                RadiusX = 0.80,
-                RadiusY = 0.85
+                RadiusX = 0.82,
+                RadiusY = 0.88
             };
             orb1Brush.Freeze();
             previewGrid.Children.Add(new Rectangle
@@ -224,15 +231,15 @@ public partial class StyleView : UserControl
 
             var orb2Brush = new RadialGradientBrush(new GradientStopCollection
             {
-                new(Color.FromArgb(0xBC, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 0.0),
-                new(Color.FromArgb(0x36, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 0.55),
+                new(Color.FromArgb(0xCC, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 0.0),
+                new(Color.FromArgb(0x40, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 0.55),
                 new(Color.FromArgb(0x00, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 1.0)
             })
             {
-                Center = new Point(0.84, 0.86),
-                GradientOrigin = new Point(0.84, 0.86),
-                RadiusX = 0.72,
-                RadiusY = 0.76
+                Center = new Point(0.84, 0.84),
+                GradientOrigin = new Point(0.84, 0.84),
+                RadiusX = 0.74,
+                RadiusY = 0.78
             };
             orb2Brush.Freeze();
             previewGrid.Children.Add(new Rectangle
@@ -245,8 +252,10 @@ public partial class StyleView : UserControl
         }
         else
         {
+            // Minimalist brushed glass/obsidian specular reflection
+            byte sheenTop = styleKey == ThemeService.StyleObsidian ? (byte)0x18 : (byte)0x32;
             var glassSheen = new LinearGradientBrush(
-                Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF),
+                Color.FromArgb(sheenTop, 0xFF, 0xFF, 0xFF),
                 Color.FromArgb(0x04, 0xFF, 0xFF, 0xFF),
                 new Point(0, 0),
                 new Point(1, 1));
@@ -260,12 +269,36 @@ public partial class StyleView : UserControl
             });
         }
 
-        // Subtle glass top reflection
+        // Subtle miniature frosted glass UI bar inside the wallpaper card (macOS Settings preview cue!)
+        bool lightCard = !isDark && styleKey == ThemeService.StylePureGlass;
+        var miniPill = new Border
+        {
+            Height = 14,
+            CornerRadius = new CornerRadius(7),
+            Margin = new Thickness(12, 0, 12, 10),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Background = new SolidColorBrush(lightCard ? Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = new SolidColorBrush(lightCard ? Color.FromArgb(0x55, 0x00, 0x00, 0x00) : Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(0.6),
+            IsHitTestVisible = false,
+            Child = new Border
+            {
+                Width = 22,
+                Height = 8,
+                CornerRadius = new CornerRadius(4),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(3, 0, 0, 0),
+                Background = new SolidColorBrush(Color.FromArgb(0xD8, accentCol.R, accentCol.G, accentCol.B))
+            }
+        };
+        previewGrid.Children.Add(miniPill);
+
+        // Top glass reflection
         var topSheen = new LinearGradientBrush(
-            Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF),
+            Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF),
             Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
             new Point(0, 0),
-            new Point(0, 0.55));
+            new Point(0, 0.50));
         topSheen.Freeze();
         previewGrid.Children.Add(new Rectangle
         {
@@ -279,24 +312,24 @@ public partial class StyleView : UserControl
         {
             var checkBadge = new Border
             {
-                Width = 15,
-                Height = 15,
-                CornerRadius = new CornerRadius(7.5),
+                Width = 18,
+                Height = 18,
+                CornerRadius = new CornerRadius(9),
                 Background = new SolidColorBrush(accentCol),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 4, 4, 0),
+                Margin = new Thickness(0, 6, 6, 0),
                 Child = new System.Windows.Shapes.Path
                 {
                     Data = Geometry.Parse("M 3,7.5 L 6,10.5 L 11.5,4.5"),
                     Stroke = Brushes.White,
-                    StrokeThickness = 1.7,
+                    StrokeThickness = 1.85,
                     StrokeStartLineCap = PenLineCap.Round,
                     StrokeEndLineCap = PenLineCap.Round,
                     StrokeLineJoin = PenLineJoin.Round,
                     Stretch = Stretch.Uniform,
-                    Width = 8.5,
-                    Height = 8.5,
+                    Width = 9.5,
+                    Height = 9.5,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center
                 }
@@ -306,46 +339,48 @@ public partial class StyleView : UserControl
 
         var cardBorder = new Border
         {
-            Height = 46,
-            CornerRadius = new CornerRadius(11),
-            BorderThickness = new Thickness(selected ? 1.8 : 0.8),
+            Height = cardHeight,
+            CornerRadius = new CornerRadius(15),
+            BorderThickness = new Thickness(selected ? 2.0 : 0.9),
             BorderBrush = selected
-                ? new SolidColorBrush(Color.FromArgb(0xEE, accentCol.R, accentCol.G, accentCol.B))
-                : new SolidColorBrush(Color.FromArgb(0x34, 0xFF, 0xFF, 0xFF)),
+                ? new SolidColorBrush(Color.FromArgb(0xF5, accentCol.R, accentCol.G, accentCol.B))
+                : new SolidColorBrush(lightCard ? Color.FromArgb(0x24, 0x00, 0x00, 0x00) : Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
             Child = previewGrid
         };
 
         var caption = new TextBlock
         {
             Text = label,
-            FontSize = 10.5,
-            FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal,
+            FontFamily = (FontFamily)Application.Current.Resources["AerisTextFont"],
+            FontSize = 11.5,
+            FontWeight = selected ? FontWeights.SemiBold : FontWeights.Medium,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 5, 0, 0),
+            Margin = new Thickness(0, 6, 0, 2),
             Foreground = (Brush)Application.Current.Resources[selected ? "PrimaryTextBrush" : "SecondaryTextBrush"],
             TextTrimming = TextTrimming.CharacterEllipsis
         };
 
         var wrapper = new StackPanel
         {
-            Margin = new Thickness(3, 0, 3, 0),
+            Margin = new Thickness(5, 0, 5, 10),
             Cursor = Cursors.Hand,
             Background = Brushes.Transparent
         };
         wrapper.Children.Add(cardBorder);
         wrapper.Children.Add(caption);
         wrapper.MouseLeftButtonUp += (_, _) => onClick();
-        SpringInteraction.AttachPressScale(wrapper, 0.94);
+        SpringInteraction.AttachPressScale(wrapper, 0.95);
         return wrapper;
     }
 
-    private static Grid CreateAccentDot(Color fill, bool selected, string tooltip, bool isLast, Action onClick)
+    private static Grid CreateAccentDot(Color fill, bool selected, string tooltip, Action onClick)
     {
         var container = new Grid
         {
-            Width = 20,
-            Height = 20,
-            Margin = new Thickness(0, 0, isLast ? 0 : 8, 0),
+            Width = 26,
+            Height = 26,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             Cursor = Cursors.Hand,
             ToolTip = tooltip,
             Background = Brushes.Transparent
@@ -363,21 +398,33 @@ public partial class StyleView : UserControl
         var fillGrad = new LinearGradientBrush(hi, lo, new Point(0, 0), new Point(0, 1));
         fillGrad.Freeze();
 
+        if (selected)
+        {
+            container.Children.Add(new Ellipse
+            {
+                Width = 26,
+                Height = 26,
+                Stroke = new SolidColorBrush(Color.FromArgb(0xD8, fill.R, fill.G, fill.B)),
+                StrokeThickness = 1.6,
+                IsHitTestVisible = false
+            });
+        }
+
         container.Children.Add(new Ellipse
         {
-            Width = 20,
-            Height = 20,
+            Width = selected ? 20 : 22,
+            Height = selected ? 20 : 22,
             Fill = fillGrad,
-            Stroke = new SolidColorBrush(Color.FromArgb(selected ? (byte)0x55 : (byte)0x28, 0xFF, 0xFF, 0xFF)),
-            StrokeThickness = 0.8
+            Stroke = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
+            StrokeThickness = 0.7
         });
 
         if (selected)
         {
             container.Children.Add(new Ellipse
             {
-                Width = 7,
-                Height = 7,
+                Width = 6.5,
+                Height = 6.5,
                 Fill = Brushes.White,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -445,7 +492,9 @@ public partial class StyleView : UserControl
     private void OnTransparencyToggled(object sender, RoutedEventArgs e)
     {
         if (_isLoading || _manager is null) return;
-        _manager.Settings.EnableTransparency = ToggleTransparency.IsChecked == true;
+        bool enabled = ToggleTransparency.IsChecked == true;
+        _manager.Settings.EnableTransparency = enabled;
+        BlurRowWrap.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         _manager.SaveSettings();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -456,7 +505,6 @@ public partial class StyleView : UserControl
         var s = _manager.Settings;
         s.BlurIntensity = e.NewValue;
 
-        // Lightweight opacity-only brush update (zero DWM P/Invoke, zero disk I/O during drag!)
         ThemeService.UpdateWindowOpacityOnly(
             s.Theme, s.EnableTransparency, s.BlurIntensity,
             s.BackgroundTintHex, s.AccentColorHex, s.BackgroundStyle);

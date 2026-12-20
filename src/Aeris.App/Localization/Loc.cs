@@ -98,21 +98,23 @@ public sealed class Loc : INotifyPropertyChanged
     public string BlurIntensityLabel => T("Плотность фона", "Background Opacity");
     public string AnimatedBackgroundLabel => T("Живой фон", "Animated Aura");
     public string BackgroundStyleLabel => T("Стиль фона", "Background Style");
-    public string StyleAuroraBlue => T("Сапфир", "Sapphire");
-    public string StyleNorthern => T("Сияние", "Northern");
-    public string StyleTwilight => T("Сумерки", "Twilight");
-    public string StyleEmber => T("Закат", "Ember");
     public string StylePureGlass => T("Стекло", "Glass");
+    public string StyleAuroraBlue => T("Сапфир", "Sapphire");
+    public string StyleNorthern => T("Океан", "Ocean");
+    public string StyleTwilight => T("Полночь", "Midnight");
+    public string StyleEmber => T("Роза", "Rose");
+    public string StyleObsidian => T("Обсидиан", "Obsidian");
     public string BackgroundColorLabel => T("Цвет фона", "Background Tint");
     public string AccentColorLabel => T("Акцентный цвет", "Accent Color");
 
     public string FormatBackgroundStyleName(string? styleKey) => (styleKey ?? string.Empty).Trim().ToLowerInvariant() switch
     {
+        "aurora-blue" => StyleAuroraBlue,
         "northern" => StyleNorthern,
         "twilight" => StyleTwilight,
         "ember" => StyleEmber,
-        "pure-glass" => StylePureGlass,
-        _ => StyleAuroraBlue
+        "obsidian" => StyleObsidian,
+        _ => StylePureGlass
     };
     public string CustomHexLabel => T("Свой цвет (HEX)", "Custom HEX");
     public string ReduceMotionLabel => T("Уменьшение движения", "Reduce Motion");

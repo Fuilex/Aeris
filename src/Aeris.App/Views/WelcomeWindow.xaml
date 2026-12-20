@@ -127,10 +127,10 @@
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <!-- Floating Studio AirPods Hero -->
-                            <Grid Height="198" Margin="0,0,0,8">
-                                <Ellipse Width="280" Height="170"
+                            <Grid Height="156" Margin="0,0,0,6">
+                                <Ellipse Width="240" Height="146"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"
-                                         Opacity="0.72" IsHitTestVisible="False">
+                                         Opacity="0.68" IsHitTestVisible="False">
                                     <Ellipse.Fill>
                                         <RadialGradientBrush>
                                             <GradientStop Color="#44FFFFFF" Offset="0.0" />
@@ -141,15 +141,12 @@
                                 </Ellipse>
 
                                 <Image x:Name="WelcomeHeroImage"
-                                       Height="186"
+                                       Height="146"
                                        Stretch="Uniform"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center"
                                        RenderOptions.BitmapScalingMode="HighQuality"
                                        RenderTransformOrigin="0.5,0.5">
-                                    <Image.Effect>
-                                        <DropShadowEffect BlurRadius="30" ShadowDepth="12" Direction="270" Opacity="0.36" Color="#000000" />
-                                    </Image.Effect>
                                     <Image.RenderTransform>
                                         <TransformGroup>
                                             <ScaleTransform x:Name="HeroBreathScale" ScaleX="1" ScaleY="1" />
@@ -166,11 +163,11 @@
                                     BorderThickness="0.8"
                                     Padding="12,4"
                                     HorizontalAlignment="Center"
-                                    Margin="0,4,0,12">
+                                    Margin="0,2,0,8">
                                 <TextBlock x:Name="TxtStep1Badge"
                                            Text="НОВОЕ ПОКОЛЕНИЕ ДЛЯ WINDOWS 11"
                                            FontFamily="{DynamicResource AerisDisplayFont}"
-                                           FontSize="10.5"
+                                           FontSize="10"
                                            FontWeight="SemiBold"
                                            Foreground="{DynamicResource AccentBrush}" />
                             </Border>
@@ -178,7 +175,7 @@
                             <TextBlock x:Name="TxtStep1Title"
                                        Text="Добро пожаловать в Aeris"
                                        FontFamily="{DynamicResource AerisDisplayFont}"
-                                       FontSize="28"
+                                       FontSize="25"
                                        FontWeight="SemiBold"
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        TextAlignment="Center"
@@ -187,39 +184,46 @@
                             <TextBlock x:Name="TxtStep1Body"
                                        Text="Нативное управление Apple AirPods на Windows 11 в эстетике Liquid Glass — плавно, точно и без компромиссов."
                                        FontFamily="{DynamicResource AerisTextFont}"
-                                       FontSize="14"
-                                       LineHeight="21"
+                                       FontSize="13"
+                                       LineHeight="19"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextAlignment="Center"
                                        TextWrapping="Wrap"
                                        MaxWidth="440"
-                                       Margin="0,10,0,22" />
+                                       Margin="0,6,0,14" />
 
                             <!-- Live Quick Appearance & Language Bar -->
                             <Border Style="{StaticResource GlassCardStyle}"
-                                    Padding="14,10"
-                                    HorizontalAlignment="Center">
+                                    Padding="12,8"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,0,0,10">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button x:Name="BtnLangRu" Style="{StaticResource AppleSecondaryButtonStyle}"
-                                            Content="RU" FontSize="12" Padding="12,5.5" Margin="0,0,6,0"
+                                            Content="RU" FontSize="12" Padding="11,5" Margin="0,0,6,0"
                                             Click="OnQuickLangRu" />
                                     <Button x:Name="BtnLangEn" Style="{StaticResource AppleSecondaryButtonStyle}"
-                                            Content="EN" FontSize="12" Padding="12,5.5" Margin="0,0,14,0"
+                                            Content="EN" FontSize="12" Padding="11,5" Margin="0,0,12,0"
                                             Click="OnQuickLangEn" />
 
-                                    <Border Width="1" Height="20" Background="{DynamicResource DividerBrush}" Margin="0,0,14,0" />
+                                    <Border Width="1" Height="18" Background="{DynamicResource DividerBrush}" Margin="0,0,12,0" />
 
                                     <Button x:Name="BtnThemeSys" Style="{StaticResource AppleSecondaryButtonStyle}"
-                                            Content="Система" FontSize="12" Padding="11,5.5" Margin="0,0,6,0"
+                                            Content="Система" FontSize="12" Padding="10,5" Margin="0,0,6,0"
                                             Click="OnQuickThemeSystem" />
                                     <Button x:Name="BtnThemeDark" Style="{StaticResource AppleSecondaryButtonStyle}"
-                                            Content="Тёмная" FontSize="12" Padding="11,5.5" Margin="0,0,6,0"
+                                            Content="Тёмная" FontSize="12" Padding="10,5" Margin="0,0,6,0"
                                             Click="OnQuickThemeDark" />
                                     <Button x:Name="BtnThemeLight" Style="{StaticResource AppleSecondaryButtonStyle}"
-                                            Content="Светлая" FontSize="12" Padding="11,5.5"
+                                            Content="Светлая" FontSize="12" Padding="10,5"
                                             Click="OnQuickThemeLight" />
                                 </StackPanel>
                             </Border>
+
+                            <!-- Live Background Style Picker on First Run -->
+                            <UniformGrid x:Name="WelcomeBgStyleGrid"
+                                         Columns="6"
+                                         Width="464"
+                                         HorizontalAlignment="Center" />
                         </StackPanel>
                     </Grid>
 

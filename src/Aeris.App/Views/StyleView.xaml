@@ -7,36 +7,29 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Clean iOS navigation bar -->
-        <Grid Grid.Row="0" Margin="18,12,18,10">
+        <!-- Clean iOS 27 Header: Circular Liquid Glass Back Button + Centered Title -->
+        <Grid Grid.Row="0" Height="52" Margin="18,8,18,4">
             <Button x:Name="BackButton"
-                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                    Style="{StaticResource HeaderIconButtonStyle}"
+                    Width="36" Height="36"
                     HorizontalAlignment="Left"
-                    Padding="10,6"
+                    VerticalAlignment="Center"
                     Click="OnBackClick">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Path Data="{StaticResource IconBack}"
-                          Stroke="{DynamicResource AccentBrush}"
-                          StrokeThickness="2.2"
-                          StrokeStartLineCap="Round"
-                          StrokeEndLineCap="Round"
-                          StrokeLineJoin="Round"
-                          Width="12" Height="12"
-                          Stretch="Uniform"
-                          Margin="0,0,5,0" />
-                    <TextBlock x:Name="BackLabel"
-                               Text="Назад"
-                               Foreground="{DynamicResource AccentBrush}"
-                               FontFamily="{DynamicResource AerisTextFont}"
-                               FontSize="13.5"
-                               FontWeight="Medium" />
-                </StackPanel>
+                <Path Data="{StaticResource IconBack}"
+                      Stroke="{DynamicResource PrimaryTextBrush}"
+                      StrokeThickness="2.2"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round"
+                      Width="13" Height="13"
+                      Stretch="Uniform"
+                      Margin="0,0,1.5,0" />
             </Button>
 
             <TextBlock x:Name="TitleLabel"
                        Text="Стиль"
                        FontFamily="{DynamicResource AerisDisplayFont}"
-                       FontSize="16"
+                       FontSize="17"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource PrimaryTextBrush}"
                        HorizontalAlignment="Center"
@@ -49,113 +42,112 @@
                       Padding="20,4,20,24">
             <StackPanel>
 
-                <!-- 1. BACKGROUND & COLOR -->
-                <TextBlock x:Name="HdrStyleBg" Text="ФОН И ЦВЕТ" FontSize="11.5" FontWeight="SemiBold"
-                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,8,0,6" />
-                <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
-                    <StackPanel>
-                        <!-- Theme Segmented Control -->
-                        <Grid Height="48">
-                            <TextBlock x:Name="LblTheme" Text="Тема" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <Border CornerRadius="11"
-                                    Background="{DynamicResource SurfaceMutedBrush}"
-                                    BorderBrush="{DynamicResource GlassRimBrush}"
-                                    BorderThickness="0.7"
-                                    Padding="3"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="BtnThemeSys" Content="Системная" FontSize="11.5" Padding="9,4.5"
-                                            BorderThickness="0" Cursor="Hand" Click="OnThemeSystemClick">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border CornerRadius="8.5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
-                                    <Button x:Name="BtnThemeDark" Content="Тёмная" FontSize="11.5" Padding="9,4.5" Margin="2,0,0,0"
-                                            BorderThickness="0" Cursor="Hand" Click="OnThemeDarkClick">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border CornerRadius="8.5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
-                                    <Button x:Name="BtnThemeLight" Content="Светлая" FontSize="11.5" Padding="9,4.5" Margin="2,0,0,0"
-                                            BorderThickness="0" Cursor="Hand" Click="OnThemeLightClick">
-                                        <Button.Template>
-                                            <ControlTemplate TargetType="Button">
-                                                <Border CornerRadius="8.5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                            </ControlTemplate>
-                                        </Button.Template>
-                                    </Button>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+                <!-- 1. FULL-WIDTH APPLE APPEARANCE SEGMENTED PILL -->
+                <Border CornerRadius="14"
+                        Background="{DynamicResource SurfaceBrush}"
+                        BorderBrush="{DynamicResource GlassRimBrush}"
+                        BorderThickness="0.85"
+                        Padding="4"
+                        Margin="0,4,0,18">
+                    <UniformGrid Columns="3">
+                        <Button x:Name="BtnThemeSys" Content="Системная" FontSize="12.5" Height="34"
+                                BorderThickness="0" Cursor="Hand" Click="OnThemeSystemClick">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border CornerRadius="10.5" Background="{TemplateBinding Background}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <Button x:Name="BtnThemeDark" Content="Тёмная" FontSize="12.5" Height="34" Margin="3,0"
+                                BorderThickness="0" Cursor="Hand" Click="OnThemeDarkClick">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border CornerRadius="10.5" Background="{TemplateBinding Background}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <Button x:Name="BtnThemeLight" Content="Светлая" FontSize="12.5" Height="34"
+                                BorderThickness="0" Cursor="Hand" Click="OnThemeLightClick">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border CornerRadius="10.5" Background="{TemplateBinding Background}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </UniformGrid>
+                </Border>
 
-                        <!-- Animated Background Toggle -->
-                        <Grid Height="44">
+                <!-- 2. APPLE WALLPAPER-STYLE 3x2 THEME GALLERY -->
+                <TextBlock x:Name="LblBgStyle"
+                           Text="ОФОРМЛЕНИЕ ФОНА"
+                           FontFamily="{DynamicResource AerisDisplayFont}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Margin="6,0,0,10" />
+
+                <UniformGrid x:Name="BgStyleGrid" Columns="3" Margin="-5,0,-5,18" />
+
+                <!-- 3. ACCENT COLOR PILL BAR -->
+                <TextBlock x:Name="LblAccentColor"
+                           Text="АКЦЕНТНЫЙ ЦВЕТ"
+                           FontFamily="{DynamicResource AerisDisplayFont}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Margin="6,0,0,8" />
+
+                <Border Style="{StaticResource GlassCardStyle}" Padding="14,12" Margin="0,0,0,18">
+                    <UniformGrid x:Name="AccentSwatchesPanel" Columns="7" HorizontalAlignment="Stretch" />
+                </Border>
+
+                <!-- 4. EFFECTS & MOTION -->
+                <TextBlock x:Name="HdrStyleGlass"
+                           Text="ЭФФЕКТЫ И ДВИЖЕНИЕ"
+                           FontFamily="{DynamicResource AerisDisplayFont}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Margin="6,0,0,8" />
+
+                <Border Style="{StaticResource GlassCardStyle}" Padding="16,4" Margin="0,0,0,18">
+                    <StackPanel>
+                        <Grid Height="46">
                             <TextBlock x:Name="LblAnimatedBg" Text="Живой фон" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                             <ToggleButton x:Name="ToggleAnimatedBg" Style="{StaticResource AppleToggleSwitchStyle}"
                                           HorizontalAlignment="Right" VerticalAlignment="Center"
                                           Click="OnAnimatedBgToggled" />
                         </Grid>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
 
-                        <!-- Curated Studio Aura Preview Tiles (properly rounded corners!) -->
-                        <StackPanel Margin="0,10,0,10">
-                            <TextBlock x:Name="LblBgStyle" Text="Стиль фона" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
-                                       Margin="0,0,0,9" />
-                            <UniformGrid x:Name="BgStyleGrid" Columns="5" />
-                        </StackPanel>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
-
-                        <!-- macOS-style Minimal Accent Color Dots -->
                         <Grid Height="46">
-                            <TextBlock x:Name="LblAccentColor" Text="Акцентный цвет" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <StackPanel x:Name="AccentSwatchesPanel"
-                                        Orientation="Horizontal"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!-- 2. GLASS & MOTION -->
-                <TextBlock x:Name="HdrStyleGlass" Text="СТЕКЛО И ДВИЖЕНИЕ" FontSize="11.5" FontWeight="SemiBold"
-                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
-                <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
-                    <StackPanel>
-                        <Grid Height="44">
                             <TextBlock x:Name="LblTransparency" Text="Прозрачность стекла" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                             <ToggleButton x:Name="ToggleTransparency" Style="{StaticResource AppleToggleSwitchStyle}"
                                           HorizontalAlignment="Right" VerticalAlignment="Center"
                                           Click="OnTransparencyToggled" />
                         </Grid>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <Grid Height="48">
-                            <TextBlock x:Name="LblBlur" Text="Плотность фона" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <Slider x:Name="SliderBlur" Width="136" Minimum="0.25" Maximum="1.0"
-                                    TickFrequency="0.05" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                    ValueChanged="OnBlurChanged" />
-                        </Grid>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+                        <StackPanel x:Name="BlurRowWrap">
+                            <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
+                            <Grid Height="48">
+                                <TextBlock x:Name="LblBlur" Text="Плотность фона" VerticalAlignment="Center"
+                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Slider x:Name="SliderBlur" Width="136" Minimum="0.25" Maximum="1.0"
+                                        TickFrequency="0.05" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                        ValueChanged="OnBlurChanged" />
+                            </Grid>
+                        </StackPanel>
 
-                        <Grid Height="44">
+                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
+                        <Grid Height="46">
                             <TextBlock x:Name="LblReduceMotion" Text="Уменьшение движения" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                             <ToggleButton x:Name="ToggleReduceMotion" Style="{StaticResource AppleToggleSwitchStyle}"
@@ -165,30 +157,36 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 3. MODEL & CUSTOM ASSETS -->
-                <TextBlock x:Name="HdrStyleAssets" Text="МОДЕЛЬ И ИКОНКИ" FontSize="11.5" FontWeight="SemiBold"
-                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
-                <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
+                <!-- 5. DEVICE ARTWORK & CUSTOM ASSETS -->
+                <TextBlock x:Name="HdrStyleAssets"
+                           Text="МОДЕЛЬ И ИКОНКИ"
+                           FontFamily="{DynamicResource AerisDisplayFont}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           Margin="6,0,0,8" />
+
+                <Border Style="{StaticResource GlassCardStyle}" Padding="16,4">
                     <StackPanel>
-                        <Grid Height="44">
+                        <Grid Height="46">
                             <TextBlock x:Name="LblModelOverride" Text="Изображение модели" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ComboBox x:Name="ComboModelOverride" Width="168" Height="28"
+                            <ComboBox x:Name="ComboModelOverride" Width="166" Height="28"
                                       HorizontalAlignment="Right" VerticalAlignment="Center"
                                       SelectionChanged="OnModelOverrideChanged" />
                         </Grid>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
 
-                        <Grid Height="44">
+                        <Grid Height="46">
                             <TextBlock x:Name="LblColorOverride" Text="Цвет модели" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ComboBox x:Name="ComboColorOverride" Width="168" Height="28"
+                            <ComboBox x:Name="ComboColorOverride" Width="166" Height="28"
                                       HorizontalAlignment="Right" VerticalAlignment="Center"
                                       SelectionChanged="OnColorOverrideChanged" />
                         </Grid>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
 
-                        <Grid Margin="0,9,0,9">
+                        <Grid Margin="0,10,0,10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="10" />

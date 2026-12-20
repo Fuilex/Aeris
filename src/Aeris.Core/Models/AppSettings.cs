@@ -21,10 +21,10 @@ public sealed class AppSettings
     public bool StartMinimized { get; set; } = false;
     public bool HasCompletedOnboarding { get; set; } = false;
 
-    public bool EnableTransparency { get; set; } = true;
+    public bool EnableTransparency { get; set; } = false;
     public double BlurIntensity { get; set; } = 0.85;
     public bool AnimatedBackground { get; set; } = true;
-    public string BackgroundStyle { get; set; } = "aurora-blue";
+    public string BackgroundStyle { get; set; } = "pure-glass";
     public string BackgroundTintHex { get; set; } = string.Empty;
     public string AccentColorHex { get; set; } = "#0A84FF";
     public bool ReduceMotion { get; set; }
