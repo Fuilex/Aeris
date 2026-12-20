@@ -759,8 +759,21 @@ public partial class MainWindow : Window
         NavigateToSettings(true);
     }
 
-    private async void OnConnectClick(object sender, RoutedEventArgs e) =>
-        await _manager.ConnectOrOpenSettingsAsync();
+    private async void OnConnectClick(object sender, RoutedEventArgs e)
+    {
+        if (!BtnConnectPrimary.IsEnabled) return;
+        BtnConnectPrimary.IsEnabled = false;
+        BtnConnectPrimary.Content = Loc.Current.ConnectingToPc;
+        try
+        {
+            await _manager.ConnectOrOpenSettingsAsync();
+        }
+        finally
+        {
+            BtnConnectPrimary.IsEnabled = true;
+            BtnConnectPrimary.Content = Loc.Current.Connect;
+        }
+    }
 
     private void OnOpenBtSettingsClick(object sender, RoutedEventArgs e) =>
         BluetoothDeviceService.OpenWindowsBluetoothSettings();

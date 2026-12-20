@@ -45,6 +45,23 @@ public static class CoreAudioInterop
     }
 
     public const uint DEVICE_STATE_ACTIVE = 0x00000001;
+    public const uint DEVICE_STATE_UNPLUGGED = 0x00000008;
+    public const uint DEVICE_STATE_ACTIVE_OR_UNPLUGGED = DEVICE_STATE_ACTIVE | DEVICE_STATE_UNPLUGGED;
+
+    public static readonly Guid IID_IDeviceTopology = new("2A07407E-6497-4A18-9787-32F79BD0D98F");
+    public static readonly Guid IID_IKsControl = new("28F54685-06FD-11D2-B27A-00A0C9223196");
+    public static readonly Guid KSPROPSETID_BtAudio = new("7FA06C40-B8F6-4C7E-8556-E8C33A12E54D");
+    public const uint KSPROPERTY_ONESHOT_RECONNECT = 0;
+    public const uint KSPROPERTY_ONESHOT_DISCONNECT = 1;
+    public const uint KSPROPERTY_TYPE_GET = 0x00000001;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KSIDENTIFIER
+    {
+        public Guid Set;
+        public uint Id;
+        public uint Flags;
+    }
 
     [StructLayout(LayoutKind.Explicit, Size = 24)]
     public struct PROPVARIANT
@@ -152,6 +169,45 @@ public static class CoreAudioInterop
         [MarshalAs(UnmanagedType.Bool)] public bool bMuted;
         public float fMasterVolume;
         public uint nChannels;
+    }
+
+    [ComImport]
+    [Guid("2A07407E-6497-4A18-9787-32F79BD0D98F")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IDeviceTopology
+    {
+        [PreserveSig] int GetConnectorCount(out uint pCount);
+        [PreserveSig] int GetConnector(uint nIndex, out IConnector ppConnector);
+        [PreserveSig] int GetSubunitCount(out uint pCount);
+        [PreserveSig] int GetSubunit(uint nIndex, out IntPtr ppSubunit);
+        [PreserveSig] int GetPartById(uint nId, out IntPtr ppPart);
+        [PreserveSig] int GetDeviceId([MarshalAs(UnmanagedType.LPWStr)] out string ppwstrDeviceId);
+        [PreserveSig] int GetSignalPath(IntPtr pIPartFrom, IntPtr pIPartTo, [MarshalAs(UnmanagedType.Bool)] bool bRejectMixedPaths, out IntPtr ppParts);
+    }
+
+    [ComImport]
+    [Guid("9C2C4058-23F5-41DE-877A-DF3AF236A09E")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IConnector
+    {
+        [PreserveSig] int GetType(out int pType);
+        [PreserveSig] int GetDataFlow(out int pFlow);
+        [PreserveSig] int ConnectTo(IConnector pConnectTo);
+        [PreserveSig] int Disconnect();
+        [PreserveSig] int IsConnected([MarshalAs(UnmanagedType.Bool)] out bool pbConnected);
+        [PreserveSig] int GetConnectedTo(out IConnector ppConTo);
+        [PreserveSig] int GetConnectorIdConnectedTo([MarshalAs(UnmanagedType.LPWStr)] out string ppwstrConnectorId);
+        [PreserveSig] int GetDeviceIdConnectedTo([MarshalAs(UnmanagedType.LPWStr)] out string ppwstrDeviceId);
+    }
+
+    [ComImport]
+    [Guid("28F54685-06FD-11D2-B27A-00A0C9223196")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IKsControl
+    {
+        [PreserveSig] int KsProperty(ref KSIDENTIFIER Property, uint PropertyLength, IntPtr PropertyData, uint DataLength, out uint BytesReturned);
+        [PreserveSig] int KsMethod(ref KSIDENTIFIER Method, uint MethodLength, IntPtr MethodData, uint DataLength, out uint BytesReturned);
+        [PreserveSig] int KsEvent(ref KSIDENTIFIER Event, uint EventLength, IntPtr EventData, uint DataLength, out uint BytesReturned);
     }
 
     [DllImport("ole32.dll")]

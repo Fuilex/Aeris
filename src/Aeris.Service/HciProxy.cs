@@ -27,7 +27,7 @@ internal sealed partial class HciProxy
     private static readonly Lock RepeatsLock = new();
     private static readonly Dictionary<string, int> Repeats = [];
     private static long _repeatsSince = Environment.TickCount64;
-    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(5);
     private const ushort RfcommPsm = 0x0003;
     // The whole Hands-Free decline normally takes well under a second; past this it is cut short.
     private static readonly TimeSpan DeclineTimeout = TimeSpan.FromSeconds(5);

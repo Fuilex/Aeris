@@ -131,22 +131,40 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
         {
             using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct, sessionCts.Token);
             waitCts.CancelAfter(HandshakeTimeout);
-            await firstPacketTcs.Task.WaitAsync(waitCts.Token).ConfigureAwait(false);
+            bool gotReply = await firstPacketTcs.Task.WaitAsync(waitCts.Token).ConfigureAwait(false);
+            if (!gotReply)
+            {
+                LastError = "AAP channel closed during handshake";
+                DisconnectInternal();
+                return false;
+            }
+
+            await Task.Delay(100, waitCts.Token).ConfigureAwait(false);
+
+            if (!await SendRawAsync(AacpPacketBuilder.BuildFeatureFlags(), waitCts.Token).ConfigureAwait(false) ||
+                !await SendRawAsync(AacpPacketBuilder.BuildRequestNotifications(earDetectionEnabled: true), waitCts.Token).ConfigureAwait(false))
+            {
+                LastError = "Failed to send feature flags";
+                DisconnectInternal();
+                return false;
+            }
+
+            await Task.Delay(40, waitCts.Token).ConfigureAwait(false);
+            await SendRawAsync(AacpPacketBuilder.BuildEqFeatureEnable(), waitCts.Token).ConfigureAwait(false);
+            await SendRawAsync(AacpPacketBuilder.BuildSetAllowOffOption(allowOffOption), waitCts.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
-            LastError = "Handshake timeout waiting for AirPods reply";
+            LastError = "Handshake interrupted or timed out";
             DisconnectInternal();
             return false;
         }
 
-        await Task.Delay(100, sessionCts.Token).ConfigureAwait(false);
-
-        await SendRawAsync(AacpPacketBuilder.BuildFeatureFlags(), ct).ConfigureAwait(false);
-        await SendRawAsync(AacpPacketBuilder.BuildRequestNotifications(earDetectionEnabled: true), ct).ConfigureAwait(false);
-        await Task.Delay(40, sessionCts.Token).ConfigureAwait(false);
-        await SendRawAsync(AacpPacketBuilder.BuildEqFeatureEnable(), ct).ConfigureAwait(false);
-        await SendRawAsync(AacpPacketBuilder.BuildSetAllowOffOption(allowOffOption), ct).ConfigureAwait(false);
+        lock (_sessionGate)
+        {
+            if (_disposed || !ReferenceEquals(_pipe, pipe) || !pipe.IsConnected)
+                return false;
+        }
 
         LastError = string.Empty;
         SetStatus(DriverIntegrationStatus.Connected);
@@ -281,9 +299,11 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
                     _connectedAddress = 0;
                 }
             }
-            if (wasCurrent && Status == DriverIntegrationStatus.Connected)
+            if (wasCurrent)
             {
-                SetStatus(DriverIntegrationStatus.AvailableDisconnected);
+                try { pipe.Dispose(); } catch { }
+                if (Status == DriverIntegrationStatus.Connected)
+                    SetStatus(DriverIntegrationStatus.AvailableDisconnected);
             }
         }
     }

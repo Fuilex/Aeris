@@ -1,11 +1,7 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using Aeris.Core.Models;
 using Aeris.Windows.Interop;
 using Windows.Devices.Bluetooth;
-using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
-using Windows.Media.Audio;
 
 namespace Aeris.Windows.Services;
 
@@ -76,75 +72,18 @@ public sealed class BluetoothDeviceService : IDisposable
         }
     }
 
-    public async Task<bool> RequestReconnectAsync(string bluetoothAddressHex)
+    public Task<bool> RequestReconnectAsync(Guid containerId, string? deviceName, AudioEndpointService audioService)
     {
-        if (!TryParseMac(bluetoothAddressHex, out ulong addr))
-            return false;
-
-        string macClean = bluetoothAddressHex.Replace(":", "").Replace("-", "").Trim().ToUpperInvariant();
-
-        // 1. Official Windows 10/11 AudioPlaybackConnection API (connects A2DP audio sink cleanly)
-        try
-        {
-            var audioDevices = await DeviceInformation.FindAllAsync(AudioPlaybackConnection.GetDeviceSelector());
-            var match = audioDevices.FirstOrDefault(d =>
-                d.Id.Replace(":", "").Replace("-", "").Contains(macClean, StringComparison.OrdinalIgnoreCase));
-
-            if (match is not null)
-            {
-                using var conn = AudioPlaybackConnection.TryCreateFromId(match.Id);
-                if (conn is not null)
-                {
-                    conn.Start();
-                    var res = await conn.OpenAsync();
-                    if (res.Status == AudioPlaybackConnectionOpenResultStatus.Success)
-                        return true;
-                }
-            }
-        }
-        catch
-        {
-            // Fall through to BluetoothDevice RFCOMM page fallback
-        }
-
-        // 2. Fallback: request uncached RFCOMM services to trigger Classic Bluetooth page
-        try
-        {
-            using var device = await BluetoothDevice.FromBluetoothAddressAsync(addr);
-            if (device is not null)
-            {
-                if (device.ConnectionStatus == BluetoothConnectionStatus.Connected)
-                    return true;
-
-                _ = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
-                if (device.ConnectionStatus == BluetoothConnectionStatus.Connected)
-                    return true;
-            }
-        }
-        catch
-        {
-            // Fall through to Bluetooth Settings fallback if OS declines programmatic paging
-        }
-
-        return false;
+        // Use Windows btha2dp.sys KSPROPERTY_ONESHOT_RECONNECT — the exact native mechanism Windows 11
+        // Quick Settings uses to open full A2DP + AVRCP + HFP and pull AirPods from a nearby iPhone.
+        // Never use AudioPlaybackConnection (that is A2DP Sink for playing phone audio through the PC)
+        // and never use GetRfcommServicesAsync(Uncached) (opens a bare SDP ACL that AirPods drop after 3 s with 0x13).
+        return Task.Run(() => audioService.TriggerBluetoothReconnect(containerId, deviceName));
     }
 
-    public async Task<bool> RequestDisconnectAsync(string bluetoothAddressHex)
+    public Task<bool> RequestDisconnectAsync(Guid containerId, string? deviceName, AudioEndpointService audioService)
     {
-        if (!TryParseMac(bluetoothAddressHex, out ulong addr))
-            return false;
-
-        try
-        {
-            // Toggle A2DP sink & HFP services off/disabled transiently isn't ideal; use BluetoothSetServiceState isn't reversible without re-enabling.
-            // Cleanest non-destructive Windows action if driver absent: return false so UI can offer Bluetooth Settings.
-            await Task.CompletedTask;
-            return false;
-        }
-        catch
-        {
-            return false;
-        }
+        return Task.Run(() => audioService.TriggerBluetoothDisconnect(containerId, deviceName));
     }
 
     public static void OpenWindowsBluetoothSettings()
