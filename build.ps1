@@ -36,6 +36,34 @@ if ($sig.Status -ne 'Valid') {
 }
 Write-Host "Verified usbip-win2 0.9.8.1 (SHA-256 OK, Signed by $($sig.SignerCertificate.Subject))"
 
+Write-Host '=== 1.5. Compiling HLSL SM5.0 Liquid Glass shaders ===' -ForegroundColor Cyan
+$fxc = Get-ChildItem -Path "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter 'fxc.exe' -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -like '*\x64\fxc.exe' } |
+    Sort-Object FullName -Descending |
+    Select-Object -First 1 -ExpandProperty FullName
+$shaderDir = Join-Path $root 'src\Aeris.App\Shaders'
+$csoDir = Join-Path $shaderDir 'Compiled'
+New-Item -ItemType Directory -Force -Path $csoDir | Out-Null
+if ($fxc) {
+    $shaderJobs = @(
+        @{ File = 'SceneBackground.hlsl'; Entry = 'VSMain'; Profile = 'vs_5_0'; Out = 'SceneBackground.vs.cso' },
+        @{ File = 'SceneBackground.hlsl'; Entry = 'PSMain'; Profile = 'ps_5_0'; Out = 'SceneBackground.ps.cso' },
+        @{ File = 'BlurPass.hlsl';        Entry = 'VSMain'; Profile = 'vs_5_0'; Out = 'BlurPass.vs.cso' },
+        @{ File = 'BlurPass.hlsl';        Entry = 'PSMain'; Profile = 'ps_5_0'; Out = 'BlurPass.ps.cso' },
+        @{ File = 'LiquidGlass.hlsl';     Entry = 'VSMain'; Profile = 'vs_5_0'; Out = 'LiquidGlass.vs.cso' },
+        @{ File = 'LiquidGlass.hlsl';     Entry = 'PSMain'; Profile = 'ps_5_0'; Out = 'LiquidGlass.ps.cso' }
+    )
+    foreach ($job in $shaderJobs) {
+        $srcFile = Join-Path $shaderDir $job.File
+        $outFile = Join-Path $csoDir $job.Out
+        & $fxc /nologo /O3 /T $job.Profile /E $job.Entry /I $shaderDir /Fo $outFile $srcFile | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "HLSL shader compilation failed: $($job.File) ($($job.Entry))" }
+    }
+    Write-Host "Compiled 6 HLSL SM5.0 shaders via $fxc"
+} else {
+    Write-Host 'fxc.exe not found; using precompiled Shaders\Compiled\*.cso bytecode.' -ForegroundColor Yellow
+}
+
 if (-not $SkipTests) {
     Write-Host '=== 2. Running unit tests ===' -ForegroundColor Cyan
     dotnet test tests\Aeris.Core.Tests\Aeris.Core.Tests.csproj -c Release --nologo

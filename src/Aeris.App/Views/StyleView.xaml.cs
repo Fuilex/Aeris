@@ -42,6 +42,7 @@ public partial class StyleView : UserControl
 
     public event EventHandler? BackRequested;
     public event EventHandler? AppearanceChanged;
+    public event EventHandler? OpacityChanged;
 
     public StyleView()
     {
@@ -508,6 +509,7 @@ public partial class StyleView : UserControl
         ThemeService.UpdateWindowOpacityOnly(
             s.Theme, s.EnableTransparency, s.BlurIntensity,
             s.BackgroundTintHex, s.AccentColorHex, s.BackgroundStyle);
+        OpacityChanged?.Invoke(this, EventArgs.Empty);
 
         _blurSaveDebounce.Stop();
         _blurSaveDebounce.Start();

@@ -11,15 +11,59 @@ public partial class AppleVolumeSlider : UserControl
     private bool _isMuted;
     private bool _isDragging;
     private bool _isAvailable = true;
+    private bool _hardwareGlassActive;
 
     public event EventHandler<float>? VolumeChangedByUser;
     public event EventHandler? MuteToggleRequested;
+    public event EventHandler? VisualStateChanged;
+
+    public bool IsDragging => _isDragging;
 
     public AppleVolumeSlider()
     {
         InitializeComponent();
         SizeChanged += (_, _) => UpdateVisuals();
         Loaded += (_, _) => UpdateVisuals();
+    }
+
+    public void SetHardwareGlassActive(bool active)
+    {
+        if (_hardwareGlassActive == active) return;
+        _hardwareGlassActive = active;
+        if (active)
+        {
+            TrackBorder.Background = Brushes.Transparent;
+            TrackBorder.BorderBrush = Brushes.Transparent;
+            FillBar.Opacity = 0.0;
+        }
+        else
+        {
+            TrackBorder.SetResourceReference(Border.BackgroundProperty, "VolumeTrackBrush");
+            TrackBorder.SetResourceReference(Border.BorderBrushProperty, "GlassRimBrush");
+            FillBar.Opacity = 1.0;
+        }
+        VisualStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public bool TryGetGlassState(Visual viewportRoot, out Rect trackRect, out double fillWidthDip, out bool isDragging, out float opacity)
+    {
+        trackRect = Rect.Empty;
+        fillWidthDip = 0;
+        isDragging = _isDragging;
+        opacity = _isAvailable ? 1.0f : 0.45f;
+        if (!IsVisible || TrackBorder.ActualWidth < 10) return false;
+        try
+        {
+            Point origin = TrackBorder.TransformToAncestor(viewportRoot).Transform(new Point(0, 0));
+            trackRect = new Rect(origin.X, origin.Y, TrackBorder.ActualWidth, TrackBorder.ActualHeight);
+            double effective = _isMuted ? 0.0 : _level;
+            fillWidthDip = effective <= 0.005 ? 0 : Math.Max(38.0, trackRect.Width * effective);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public void SetState(float level01, bool isMuted, bool isAvailable)
@@ -81,6 +125,7 @@ public partial class AppleVolumeSlider : UserControl
         PercentLabel.Foreground = effective > 0.86
             ? (Brush)Application.Current.Resources["VolumeIconBrush"]
             : (Brush)Application.Current.Resources["SecondaryTextBrush"];
+        VisualStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnMuteMouseDown(object sender, MouseButtonEventArgs e)
@@ -110,10 +155,15 @@ public partial class AppleVolumeSlider : UserControl
         if (!_isDragging) return;
         _isDragging = false;
         TrackBorder.ReleaseMouseCapture();
+        VisualStateChanged?.Invoke(this, EventArgs.Empty);
         e.Handled = true;
     }
 
-    private void OnLostCapture(object sender, MouseEventArgs e) => _isDragging = false;
+    private void OnLostCapture(object sender, MouseEventArgs e)
+    {
+        _isDragging = false;
+        VisualStateChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private void OnMouseWheel(object sender, MouseWheelEventArgs e)
     {

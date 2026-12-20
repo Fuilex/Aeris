@@ -28,8 +28,9 @@
                                 <TranslateTransform x:Name="CapsuleTranslate" X="0" />
                             </TransformGroup>
                         </Border.RenderTransform>
-                        <!-- Inner top-edge liquid glass gloss reflection -->
-                        <Border CornerRadius="22"
+                        <!-- Inner top-edge liquid glass gloss reflection (Fallback mode only) -->
+                        <Border x:Name="FallbackGloss"
+                                CornerRadius="22"
                                 VerticalAlignment="Top"
                                 Height="18"
                                 Margin="2,1,2,0"

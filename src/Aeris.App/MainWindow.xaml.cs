@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Numerics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -8,10 +9,12 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Aeris.App.Controls;
 using Aeris.App.DesignSystem;
 using Aeris.App.Interop;
 using Aeris.App.Localization;
 using Aeris.App.Motion;
+using Aeris.App.Rendering;
 using Aeris.Core.Models;
 using Aeris.Core.Services;
 using Aeris.Windows.Services;
@@ -45,9 +48,22 @@ public partial class MainWindow : Window
     private AirPodsModel _lastRenderedModel = AirPodsModel.Unknown;
     private CancellationTokenSource? _toastCts;
 
-    // Smooth GPU-composited ambient aura animation driven at Background priority (never competes with input/scroll!)
+    // Smooth GPU-composited ambient aura animation (Fallback mode timer; Hardware GPU mode uses native VSync)
     private readonly Stopwatch _auraClock = Stopwatch.StartNew();
     private readonly DispatcherTimer _auraTimer;
+
+    // Unified Direct3D 11 Liquid Glass + ListeningModeVisualizer state (zero per-frame allocations)
+    private readonly ListeningModeVisualizer _modeVisualizer = new();
+    private readonly LiquidGlassToggleAdapter _toggleConvAdapter;
+    private readonly LiquidGlassToggleAdapter _togglePersAdapter;
+    private readonly LiquidGlassToggleAdapter _toggleEarAdapter;
+    private readonly GlassElementDescriptor[] _gpuElements = new GlassElementDescriptor[16];
+    private readonly SpringValue _settingsBtnPress = new(0.0, 0.86, 0.16);
+    private readonly SpringValue _closeBtnPress = new(0.0, 0.86, 0.16);
+    private bool _gpuLoopHooked;
+    private bool _gpuFrameDirty = true;
+    private TimeSpan _lastGpuRenderTime = TimeSpan.MinValue;
+    private bool _hardwareGlassBindingsApplied;
 
     public MainWindow(
         AirPodsManager manager,
@@ -72,6 +88,12 @@ public partial class MainWindow : Window
         SpringInteraction.AttachPressScale(CloseButton, 0.90);
         SpringInteraction.AttachPressScale(BtnConnectPrimary, 0.97);
         SpringInteraction.AttachPressScale(BtnOpenBtSettings, 0.97);
+
+        _toggleConvAdapter = new LiquidGlassToggleAdapter(ToggleConversation);
+        _togglePersAdapter = new LiquidGlassToggleAdapter(TogglePersonalizedVol);
+        _toggleEarAdapter = new LiquidGlassToggleAdapter(ToggleEarDetection);
+
+        WireLiquidGlassEvents();
 
         ModeBar.ModeClicked += OnModeClicked;
         VolumeSlider.VolumeChangedByUser += (_, vol) => _manager.SetVolume(vol);
@@ -99,6 +121,7 @@ public partial class MainWindow : Window
             ApplyCurrentThemeAndBackdrop();
             SettingsPanel.RefreshUI();
         };
+        StylePanel.OpacityChanged += (_, _) => RequestGpuFrame();
 
         EqualizerPanel.Bind(_manager);
         EqualizerPanel.BackRequested += (_, _) => NavigateToEqualizer(false);
@@ -110,18 +133,26 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => ApplyCurrentThemeAndBackdrop();
         Loaded += (_, _) =>
         {
+            GlassViewport.EnsureInitialized();
             ApplyCurrentThemeAndBackdrop();
             RenderDeviceState(_manager.CurrentState);
             var v = _manager.CurrentVolume;
             VolumeSlider.SetState(v.Level, v.IsMuted, v.IsAvailable);
+            _toggleConvAdapter.SnapToCurrentState();
+            _togglePersAdapter.SnapToCurrentState();
+            _toggleEarAdapter.SnapToCurrentState();
+            RequestGpuFrame();
         };
+        SizeChanged += (_, _) => RequestGpuFrame();
         _auraTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Background, OnAuraTick, Dispatcher);
         _auraTimer.Stop();
 
         Closing += OnWindowClosing;
         Closed += (_, _) =>
         {
+            StopGpuRenderLoop();
             SetAuraAnimationRunning(false);
+            GlassViewport.Dispose();
             WindowBackdropHelper.ClearBackdropCache(this);
         };
     }
@@ -149,15 +180,26 @@ public partial class MainWindow : Window
             _manager.Settings.AccentColorHex,
             _manager.Settings.BackgroundStyle);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
+        UpdateHardwareGlassBindings();
         UpdateAmbientAura(isDark, useAcrylic);
         ModeBar.RefreshTheme();
         VolumeSlider.RefreshTheme();
         EqualizerPanel.RefreshTheme();
         RenderDeviceState(_manager.CurrentState);
+        RequestGpuFrame();
     }
 
     private void UpdateAmbientAura(bool isDark, bool useAcrylic)
     {
+        if (GlassViewport.IsHardwareActive)
+        {
+            AmbientAuraCanvas.Visibility = Visibility.Collapsed;
+            NoiseOverlay.Visibility = Visibility.Collapsed;
+            SetAuraAnimationRunning(false);
+            RequestGpuFrame();
+            return;
+        }
+
         var palette = ThemeService.GetAuraPalette(
             _manager.Settings.BackgroundStyle,
             _manager.Settings.AccentColorHex,
@@ -281,10 +323,12 @@ public partial class MainWindow : Window
         WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
         WindowBackdropHelper.DismissTrayOverflowAndActivate(this);
         Activate();
+        RequestGpuFrame();
     }
 
     public void HideToTrayAnimated()
     {
+        StopGpuRenderLoop();
         SetAuraAnimationRunning(false);
         if (!IsVisible) return;
         Hide();
@@ -434,6 +478,9 @@ public partial class MainWindow : Window
             string? heroPath = _manager.AssetManager.GetHeroImagePath(state.ResolvedModel, state.DetectedColor);
             UpdateHeroImage(heroPath, state.ResolvedModel, state.IsConnected);
 
+            // Sync cinematic ListeningModeVisualizer strictly with real AirPods hardware confirmations
+            _modeVisualizer.SyncDeviceState(state, SpringScheduler.ShouldReduceMotion, out bool wasRejectedRollback);
+
             // Status line
             if (!state.IsBluetoothEnabled)
             {
@@ -463,7 +510,10 @@ public partial class MainWindow : Window
                 if (modes.Count > 0)
                 {
                     ModeBar.Visibility = Visibility.Visible;
-                    ModeBar.Configure(modes, state.EffectiveListeningMode, state.IsAdvancedControlAvailable, showLabelsUpdateOnly: true);
+                    if (wasRejectedRollback)
+                        ModeBar.RollbackToMode(state.ConfirmedListeningMode);
+                    else
+                        ModeBar.Configure(modes, state.EffectiveListeningMode, state.IsAdvancedControlAvailable, showLabelsUpdateOnly: true);
 
                     string? pillText = GetServiceAttentionPill(state, loc);
                     DriverNoticePill.Visibility = pillText is not null ? Visibility.Visible : Visibility.Collapsed;
@@ -530,6 +580,7 @@ public partial class MainWindow : Window
         finally
         {
             _isUpdatingUi = false;
+            RequestGpuFrame();
         }
     }
 
@@ -615,6 +666,7 @@ public partial class MainWindow : Window
             MainViewContainer.Opacity = Math.Clamp(1.0 - p * 1.15, 0, 1);
             SettingsSlide.X = (1.0 - p) * width;
             SettingsContainer.Opacity = Math.Clamp(p * 1.15, 0, 1);
+            RequestGpuFrame();
         };
         _navProgress.Settled = () =>
         {
@@ -630,6 +682,7 @@ public partial class MainWindow : Window
             {
                 MainViewContainer.Visibility = Visibility.Collapsed;
             }
+            RequestGpuFrame();
         };
 
         _styleNavProgress.Updated = (p, _) =>
@@ -663,6 +716,7 @@ public partial class MainWindow : Window
             MainViewContainer.Opacity = Math.Clamp(1.0 - p * 1.15, 0, 1);
             EqualizerSlide.X = (1.0 - p) * width;
             EqualizerContainer.Opacity = Math.Clamp(p * 1.15, 0, 1);
+            RequestGpuFrame();
         };
         _eqNavProgress.Settled = () =>
         {
@@ -683,6 +737,7 @@ public partial class MainWindow : Window
             {
                 MainViewContainer.Visibility = Visibility.Collapsed;
             }
+            RequestGpuFrame();
         };
     }
 
@@ -865,5 +920,502 @@ public partial class MainWindow : Window
             e.Cancel = true;
             HideToTrayAnimated();
         }
+    }
+
+    // =========================================================================
+    // UNIFIED DIRECT3D 11 LIQUID GLASS & LISTENING MODE VISUALIZER PIPELINE
+    // =========================================================================
+
+    private void WireLiquidGlassEvents()
+    {
+        ModeBar.VisualStateChanged += (_, _) => RequestGpuFrame();
+        VolumeSlider.VisualStateChanged += (_, _) => RequestGpuFrame();
+        _modeVisualizer.VisualStateChanged += (_, _) => RequestGpuFrame();
+        _toggleConvAdapter.VisualStateChanged += (_, _) => RequestGpuFrame();
+        _togglePersAdapter.VisualStateChanged += (_, _) => RequestGpuFrame();
+        _toggleEarAdapter.VisualStateChanged += (_, _) => RequestGpuFrame();
+
+        _settingsBtnPress.Updated = (_, _) => RequestGpuFrame();
+        _closeBtnPress.Updated = (_, _) => RequestGpuFrame();
+
+        SettingsButton.PreviewMouseLeftButtonDown += (_, _) => _settingsBtnPress.SetTarget(1.0);
+        SettingsButton.PreviewMouseLeftButtonUp += (_, _) => _settingsBtnPress.SetTarget(0.0);
+        SettingsButton.MouseLeave += (_, _) => _settingsBtnPress.SetTarget(0.0);
+
+        CloseButton.PreviewMouseLeftButtonDown += (_, _) => _closeBtnPress.SetTarget(1.0);
+        CloseButton.PreviewMouseLeftButtonUp += (_, _) => _closeBtnPress.SetTarget(0.0);
+        CloseButton.MouseLeave += (_, _) => _closeBtnPress.SetTarget(0.0);
+    }
+
+    private void UpdateHardwareGlassBindings()
+    {
+        bool active = GlassViewport.IsHardwareActive;
+        if (_hardwareGlassBindingsApplied && active == (WindowSurface.Background == Brushes.Transparent))
+            return;
+        _hardwareGlassBindingsApplied = true;
+
+        ModeBar.SetHardwareGlassActive(active);
+        VolumeSlider.SetHardwareGlassActive(active);
+        _toggleConvAdapter.SetHardwareGlassActive(active);
+        _togglePersAdapter.SetHardwareGlassActive(active);
+        _toggleEarAdapter.SetHardwareGlassActive(active);
+
+        if (active)
+        {
+            WindowSurface.Background = Brushes.Transparent;
+            AmbientAuraCanvas.Visibility = Visibility.Collapsed;
+            TopSheenRect.Visibility = Visibility.Collapsed;
+            NoiseOverlay.Visibility = Visibility.Collapsed;
+
+            AdditionalControlsCard.Background = Brushes.Transparent;
+            AdditionalControlsCard.BorderBrush = Brushes.Transparent;
+            SettingsButton.Background = Brushes.Transparent;
+            SettingsButton.BorderBrush = Brushes.Transparent;
+            CloseButton.Background = Brushes.Transparent;
+            CloseButton.BorderBrush = Brushes.Transparent;
+        }
+        else
+        {
+            WindowSurface.SetResourceReference(Border.BackgroundProperty, "WindowTintBrush");
+            TopSheenRect.Visibility = Visibility.Visible;
+
+            AdditionalControlsCard.SetResourceReference(Border.BackgroundProperty, "SurfaceBrush");
+            AdditionalControlsCard.SetResourceReference(Border.BorderBrushProperty, "GlassRimBrush");
+            SettingsButton.SetResourceReference(Control.BackgroundProperty, "SurfaceMutedBrush");
+            SettingsButton.SetResourceReference(Control.BorderBrushProperty, "GlassRimBrush");
+            CloseButton.SetResourceReference(Control.BackgroundProperty, "SurfaceMutedBrush");
+            CloseButton.SetResourceReference(Control.BorderBrushProperty, "GlassRimBrush");
+        }
+    }
+
+    private void OnWindowMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!GlassViewport.IsHardwareActive) return;
+        GlassViewport.Lighting.OnPointerMove(e.GetPosition(WindowRootGrid));
+        RequestGpuFrame();
+    }
+
+    private void OnWindowMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (!GlassViewport.IsHardwareActive) return;
+        GlassViewport.Lighting.OnPointerLeave();
+        RequestGpuFrame();
+    }
+
+    private void RequestGpuFrame()
+    {
+        _gpuFrameDirty = true;
+        if (!IsVisible || !GlassViewport.IsHardwareActive)
+            return;
+
+        if (!_gpuLoopHooked)
+        {
+            _gpuLoopHooked = true;
+            _lastGpuRenderTime = TimeSpan.MinValue;
+            CompositionTarget.Rendering += OnGpuRendering;
+        }
+    }
+
+    private void StopGpuRenderLoop()
+    {
+        if (_gpuLoopHooked)
+        {
+            _gpuLoopHooked = false;
+            _lastGpuRenderTime = TimeSpan.MinValue;
+            CompositionTarget.Rendering -= OnGpuRendering;
+        }
+    }
+
+    private void OnGpuRendering(object? sender, EventArgs e)
+    {
+        if (!IsVisible || !GlassViewport.IsHardwareActive)
+        {
+            StopGpuRenderLoop();
+            return;
+        }
+
+        double dt = 0.016;
+        if (e is RenderingEventArgs rea)
+        {
+            if (rea.RenderingTime == _lastGpuRenderTime) return;
+            if (_lastGpuRenderTime != TimeSpan.MinValue)
+                dt = Math.Clamp((rea.RenderingTime - _lastGpuRenderTime).TotalSeconds, 0.001, 0.05);
+            _lastGpuRenderTime = rea.RenderingTime;
+        }
+
+        _gpuFrameDirty = false;
+        RenderGpuGlassFrame(dt);
+
+        bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        var palette = ThemeService.GetAuraPalette(_manager.Settings.BackgroundStyle, _manager.Settings.AccentColorHex, isDark);
+        bool auraActive = palette.ShowOrbs && _manager.Settings.AnimatedBackground && !SpringScheduler.ShouldReduceMotion;
+
+        bool keepRunning =
+            _gpuFrameDirty ||
+            auraActive ||
+            _modeVisualizer.IsAnimating ||
+            ModeBar.IsAnimating ||
+            VolumeSlider.IsDragging ||
+            GlassViewport.Lighting.IsAnimating ||
+            _toggleConvAdapter.IsAnimating ||
+            _togglePersAdapter.IsAnimating ||
+            _toggleEarAdapter.IsAnimating ||
+            !_settingsBtnPress.IsSettled ||
+            !_closeBtnPress.IsSettled ||
+            _isSlideInFlight;
+
+        if (!keepRunning)
+        {
+            StopGpuRenderLoop();
+        }
+    }
+
+    private void RenderGpuGlassFrame(double dt)
+    {
+        double wDip = WindowRootGrid.ActualWidth;
+        double hDip = WindowRootGrid.ActualHeight;
+        if (wDip < 40 || hDip < 40) return;
+
+        bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
+        double blurIntensity = _manager.Settings.BlurIntensity;
+
+        var palette = ThemeService.GetAuraPalette(_manager.Settings.BackgroundStyle, _manager.Settings.AccentColorHex, isDark);
+        Color accent = ThemeService.TryParseHexColor(_manager.Settings.AccentColorHex, out Color parsedAccent)
+            ? parsedAccent
+            : (isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
+
+        GlassViewport.Lighting.Step(dt);
+        _modeVisualizer.Step(dt);
+
+        // Compute base gradient matching ThemeService exactly (with Level A Windows 11 Acrylic alpha when enabled)
+        Vector4 baseTop, baseMid, baseBot;
+        if (isDark)
+        {
+            float aTop = useAcrylic ? (float)Math.Clamp((72 + blurIntensity * 124) / 255.0, 0.28, 0.86) : 1.0f;
+            float aMid = useAcrylic ? (float)Math.Clamp((86 + blurIntensity * 124) / 255.0, 0.34, 0.90) : 1.0f;
+            float aBot = useAcrylic ? (float)Math.Clamp((98 + blurIntensity * 124) / 255.0, 0.38, 0.94) : 1.0f;
+            baseTop = new Vector4(palette.BaseTop.R / 255f, palette.BaseTop.G / 255f, palette.BaseTop.B / 255f, aTop);
+            baseMid = new Vector4(palette.BaseMid.R / 255f, palette.BaseMid.G / 255f, palette.BaseMid.B / 255f, aMid);
+            baseBot = new Vector4(palette.BaseBot.R / 255f, palette.BaseBot.G / 255f, palette.BaseBot.B / 255f, aBot);
+        }
+        else
+        {
+            float aTop = useAcrylic ? (float)Math.Clamp((132 + blurIntensity * 94) / 255.0, 0.52, 0.92) : 1.0f;
+            float aBot = useAcrylic ? (float)Math.Clamp((154 + blurIntensity * 86) / 255.0, 0.60, 0.96) : 1.0f;
+            Color lTop = palette.ShowOrbs ? BlendLightPreview(palette.Orb1, 0.92f) : Color.FromRgb(0xF6, 0xF6, 0xFA);
+            Color lBot = palette.ShowOrbs ? BlendLightPreview(palette.Orb2, 0.90f) : Color.FromRgb(0xEE, 0xEF, 0xF4);
+            baseTop = new Vector4(lTop.R / 255f, lTop.G / 255f, lTop.B / 255f, aTop);
+            baseMid = Vector4.Lerp(baseTop, new Vector4(lBot.R / 255f, lBot.G / 255f, lBot.B / 255f, aBot), 0.48f);
+            baseBot = new Vector4(lBot.R / 255f, lBot.G / 255f, lBot.B / 255f, aBot);
+        }
+
+        // Animated GPU Aura Orbs (rendered inside SceneRT so every glass lens refracts them!)
+        double t = (_manager.Settings.AnimatedBackground && !SpringScheduler.ShouldReduceMotion)
+            ? _auraClock.Elapsed.TotalSeconds
+            : 0.0;
+
+        float orb1Intensity = isDark ? 0.48f : 0.22f;
+        float orb2Intensity = isDark ? 0.42f : 0.19f;
+        float orb3Intensity = isDark ? 0.30f : 0.14f;
+
+        Vector3 orb1Col = new(palette.Orb1.R / 255f, palette.Orb1.G / 255f, palette.Orb1.B / 255f);
+        Vector3 orb2Col = new(palette.Orb2.R / 255f, palette.Orb2.G / 255f, palette.Orb2.B / 255f);
+        Vector3 orb3Col = Vector3.Clamp((orb1Col + orb2Col) * 0.5f + new Vector3(0.09f), Vector3.Zero, Vector3.One);
+
+        var scene = new SceneRenderParameters
+        {
+            WidthDip = (float)wDip,
+            HeightDip = (float)hDip,
+            TimeSec = (float)t,
+            IsDebugScene = false,
+            IsDarkTheme = isDark,
+            BaseTop = baseTop,
+            BaseMid = baseMid,
+            BaseBot = baseBot,
+            ShowAuraOrbs = palette.ShowOrbs,
+            Orb1Geom = new Vector4(
+                110f + (float)(Math.Sin(t * 0.52) * 96.0 + 26.0),
+                90f + (float)(Math.Cos(t * 0.39) * 76.0 + 18.0),
+                235f * (float)(1.0 + Math.Sin(t * 0.46) * 0.12),
+                orb1Intensity),
+            Orb1Color = orb1Col,
+            Orb2Geom = new Vector4(
+                320f + (float)(Math.Cos(t * 0.45) * 92.0 - 22.0),
+                580f + (float)(Math.Sin(t * 0.56) * 86.0 - 16.0),
+                215f * (float)(1.0 + Math.Cos(t * 0.41) * 0.11),
+                orb2Intensity),
+            Orb2Color = orb2Col,
+            Orb3Geom = new Vector4(
+                220f + (float)(Math.Sin(t * 0.36 + 1.1) * 112.0),
+                340f + (float)(Math.Sin(t * 0.72) * 74.0),
+                175f * (float)(1.0 + Math.Sin(t * 0.58 + 0.7) * 0.14),
+                orb3Intensity),
+            Orb3Color = orb3Col,
+            Patch0 = new SceneBackingPatch { CornerRadius = -1f },
+            Patch1 = new SceneBackingPatch { CornerRadius = -1f },
+            Patch2 = new SceneBackingPatch { CornerRadius = -1f },
+            Patch3 = new SceneBackingPatch { CornerRadius = -1f }
+        };
+
+        // Populate ListeningModeVisualizer waves & linear-RGB coupled glass lighting
+        bool mainVisible = MainViewContainer.Visibility == Visibility.Visible && MainViewContainer.Opacity > 0.02;
+        if (mainVisible)
+        {
+            _modeVisualizer.PopulateScene(ref scene, HeroImage, WindowRootGrid, isDark, GlassViewport.Lighting);
+        }
+
+        int count = 0;
+        if (mainVisible)
+        {
+            float hostOpacity = (float)Math.Clamp(MainViewContainer.Opacity, 0.0, 1.0);
+            float slideX = (float)MainSlide.X;
+            Vector3 neutralGlassTint = isDark ? new Vector3(0.14f, 0.15f, 0.19f) : new Vector3(0.95f, 0.96f, 0.99f);
+            Vector3 quietCardTint = isDark ? new Vector3(0.16f, 0.17f, 0.21f) : new Vector3(0.98f, 0.98f, 1.00f);
+            Vector3 accentVec = new(accent.R / 255f, accent.G / 255f, accent.B / 255f);
+
+            // 1. Quiet grouped controls card (calm matte glass preserving visual hierarchy)
+            if (ConnectedPanel.Visibility == Visibility.Visible &&
+                TryGetElementRect(AdditionalControlsCard, slideX, out Rect cardRect))
+            {
+                _gpuElements[count++] = new GlassElementDescriptor
+                {
+                    X = (float)cardRect.X,
+                    Y = (float)cardRect.Y,
+                    Width = (float)cardRect.Width,
+                    Height = (float)cardRect.Height,
+                    CornerRadius = 20f,
+                    Opacity = hostOpacity,
+                    TintRgb = quietCardTint,
+                    Material = isDark
+                        ? GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.16f : 0.42f }
+                        : GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.56f : 0.78f }
+                };
+            }
+
+            // 2 & 3. ListeningModeBar: shared glass track + elastic moving optical lens capsule!
+            if (ConnectedPanel.Visibility == Visibility.Visible &&
+                ModeBar.Visibility == Visibility.Visible &&
+                ModeBar.TryGetGlassState(WindowRootGrid, out var modeGlass))
+            {
+                _gpuElements[count++] = new GlassElementDescriptor
+                {
+                    X = (float)modeGlass.TrackRect.X + slideX,
+                    Y = (float)modeGlass.TrackRect.Y,
+                    Width = (float)modeGlass.TrackRect.Width,
+                    Height = (float)modeGlass.TrackRect.Height,
+                    CornerRadius = (float)(modeGlass.TrackRect.Height * 0.5),
+                    Opacity = hostOpacity * modeGlass.TrackOpacity,
+                    TintRgb = isDark ? new Vector3(0.08f, 0.09f, 0.12f) : new Vector3(0.90f, 0.92f, 0.96f),
+                    Material = GlassMaterialParameters.ModeTrack with
+                    {
+                        TintOpacity = isDark ? (useAcrylic ? 0.28f : 0.44f) : 0.34f
+                    }
+                };
+
+                if (modeGlass.HasCapsule)
+                {
+                    _gpuElements[count++] = new GlassElementDescriptor
+                    {
+                        X = (float)modeGlass.CapsuleRect.X + slideX,
+                        Y = (float)modeGlass.CapsuleRect.Y,
+                        Width = (float)modeGlass.CapsuleRect.Width,
+                        Height = (float)modeGlass.CapsuleRect.Height,
+                        CornerRadius = (float)(modeGlass.CapsuleRect.Height * 0.5),
+                        StretchX = modeGlass.StretchX,
+                        SquashY = modeGlass.SquashY,
+                        Opacity = hostOpacity * modeGlass.Opacity * modeGlass.TrackOpacity,
+                        PressDepth = modeGlass.PressDepth,
+                        TintRgb = accentVec,
+                        Material = GlassMaterialParameters.ModeCapsule
+                    };
+                }
+            }
+
+            // 4 & 5. AppleVolumeSlider: glass housing + sculpted bright fill with drag reaction
+            if (ConnectedPanel.Visibility == Visibility.Visible &&
+                VolumeSlider.TryGetGlassState(WindowRootGrid, out Rect volRect, out double fillW, out bool volDrag, out float volAlpha))
+            {
+                _gpuElements[count++] = new GlassElementDescriptor
+                {
+                    X = (float)volRect.X + slideX,
+                    Y = (float)volRect.Y,
+                    Width = (float)volRect.Width,
+                    Height = (float)volRect.Height,
+                    CornerRadius = (float)(volRect.Height * 0.5),
+                    Opacity = hostOpacity * volAlpha,
+                    PressDepth = volDrag ? 0.30f : 0f,
+                    TintRgb = neutralGlassTint,
+                    Material = GlassMaterialParameters.VolumeTrack
+                };
+
+                if (fillW >= 24.0)
+                {
+                    _gpuElements[count++] = new GlassElementDescriptor
+                    {
+                        X = (float)volRect.X + slideX,
+                        Y = (float)volRect.Y,
+                        Width = (float)Math.Min(fillW, volRect.Width),
+                        Height = (float)volRect.Height,
+                        CornerRadius = (float)(volRect.Height * 0.5),
+                        StretchX = volDrag ? 1.015f : 1.0f,
+                        SquashY = volDrag ? 0.985f : 1.0f,
+                        Opacity = hostOpacity * volAlpha,
+                        PressDepth = volDrag ? 0.65f : 0f,
+                        TintRgb = isDark ? new Vector3(0.95f, 0.96f, 0.99f) : new Vector3(0.99f, 0.99f, 1.00f),
+                        Material = GlassMaterialParameters.VolumeFill with
+                        {
+                            TintOpacity = volDrag ? 0.78f : 0.86f
+                        }
+                    };
+                }
+            }
+
+            // 6 & 7. Circular optical glass lenses for Settings & Close header buttons
+            if (TryGetElementRect(SettingsButton, slideX, out Rect setRect))
+            {
+                float p = (float)Math.Clamp(_settingsBtnPress.Value, 0.0, 1.0);
+                _gpuElements[count++] = new GlassElementDescriptor
+                {
+                    X = (float)setRect.X,
+                    Y = (float)setRect.Y,
+                    Width = (float)setRect.Width,
+                    Height = (float)setRect.Height,
+                    CornerRadius = (float)(setRect.Height * 0.5),
+                    Opacity = hostOpacity,
+                    PressDepth = p,
+                    TintRgb = neutralGlassTint,
+                    Material = GlassMaterialParameters.CircularButton
+                };
+            }
+
+            if (TryGetElementRect(CloseButton, slideX, out Rect closeRect))
+            {
+                float p = (float)Math.Clamp(_closeBtnPress.Value, 0.0, 1.0);
+                _gpuElements[count++] = new GlassElementDescriptor
+                {
+                    X = (float)closeRect.X,
+                    Y = (float)closeRect.Y,
+                    Width = (float)closeRect.Width,
+                    Height = (float)closeRect.Height,
+                    CornerRadius = (float)(closeRect.Height * 0.5),
+                    Opacity = hostOpacity,
+                    PressDepth = p,
+                    TintRgb = neutralGlassTint,
+                    Material = GlassMaterialParameters.CircularButton
+                };
+            }
+
+            // 8-13. Refractive Toggle Switches: colored backing patches in SceneRT + track + optical glass thumbs!
+            if (ConnectedPanel.Visibility == Visibility.Visible)
+            {
+                if (_toggleConvAdapter.TryBuildGpuPrimitives(WindowRootGrid, isDark, hostOpacity, slideX, out var p0, out var t0, out var g0))
+                {
+                    scene.Patch0 = p0;
+                    _gpuElements[count++] = t0;
+                    _gpuElements[count++] = g0;
+                }
+                if (_togglePersAdapter.TryBuildGpuPrimitives(WindowRootGrid, isDark, hostOpacity, slideX, out var p1, out var t1, out var g1))
+                {
+                    scene.Patch1 = p1;
+                    _gpuElements[count++] = t1;
+                    _gpuElements[count++] = g1;
+                }
+                if (_toggleEarAdapter.TryBuildGpuPrimitives(WindowRootGrid, isDark, hostOpacity, slideX, out var p2, out var t2, out var g2))
+                {
+                    scene.Patch2 = p2;
+                    _gpuElements[count++] = t2;
+                    _gpuElements[count++] = g2;
+                }
+            }
+        }
+
+        GlassViewport.RenderFrame(in scene, _gpuElements.AsSpan(0, count));
+    }
+
+    private bool TryGetElementRect(FrameworkElement element, float slideOffsetX, out Rect rect)
+    {
+        rect = Rect.Empty;
+        if (!element.IsVisible || element.ActualWidth < 4 || element.ActualHeight < 4)
+            return false;
+        try
+        {
+            Point p = element.TransformToAncestor(WindowRootGrid).Transform(new Point(0, 0));
+            rect = new Rect(p.X + slideOffsetX, p.Y, element.ActualWidth, element.ActualHeight);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static Color BlendLightPreview(Color orb, float whiteWeight)
+    {
+        float w = Math.Clamp(whiteWeight, 0f, 1f);
+        return Color.FromRgb(
+            (byte)(orb.R * (1f - w) + 246f * w),
+            (byte)(orb.G * (1f - w) + 247f * w),
+            (byte)(orb.B * (1f - w) + 251f * w));
+    }
+
+    /// <summary>
+    /// Diagnostic-only helper invoked exclusively by --glass-debug --capture-proof to benchmark
+    /// MainWindow's live GPU Liquid Glass + ListeningModeVisualizer pipeline across all 4 AirPods modes.
+    /// </summary>
+    internal (double AvgSubmitMs, int Width, int Height) CaptureMainWindowLiquidGlassProof(string outputDir)
+    {
+        GlassViewport.EnsureInitialized();
+        UpdateHardwareGlassBindings();
+        UpdateLayout();
+
+        var modes = new (ListeningMode Mode, double SampleT, string FileName)[]
+        {
+            (ListeningMode.NoiseCancellation, 0.34, "main_01_noise_cancellation.png"),
+            (ListeningMode.Transparency,      0.38, "main_02_transparency.png"),
+            (ListeningMode.Adaptive,          0.55, "main_03_adaptive_audio.png"),
+            (ListeningMode.Off,               0.30, "main_04_off.png")
+        };
+
+        int pxW = 0, pxH = 0;
+        double sumMs = 0;
+        int samples = 0;
+
+        foreach (var (mode, sampleT, fileName) in modes)
+        {
+            var next = _manager.CurrentState with
+            {
+                ConfirmedListeningMode = mode,
+                PendingListeningMode = null
+            };
+            RenderDeviceState(next);
+            // Advance visualizer to peak wave visibility for capture
+            int steps = Math.Max(1, (int)(sampleT / 0.016));
+            for (int i = 0; i < steps; i++)
+                RenderGpuGlassFrame(0.016);
+
+            sumMs += GlassViewport.Renderer.LastFrameMs;
+            samples++;
+
+            byte[]? pixels = GlassViewport.Renderer.CaptureOutputBgraForDiagnosticProof(out pxW, out pxH);
+            if (pixels is not null && pxW > 0 && pxH > 0)
+            {
+                var bmp = BitmapSource.Create(pxW, pxH, 96, 96, PixelFormats.Pbgra32, null, pixels, pxW * 4);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(bmp));
+                using var fs = File.Create(Path.Combine(outputDir, fileName));
+                enc.Save(fs);
+            }
+        }
+
+        // Steady-state 30-frame benchmark with all MainWindow glass elements active
+        double benchSum = 0;
+        const int benchFrames = 30;
+        for (int i = 0; i < benchFrames; i++)
+        {
+            RenderGpuGlassFrame(0.016);
+            benchSum += GlassViewport.Renderer.LastFrameMs;
+        }
+        return (benchSum / benchFrames, pxW, pxH);
     }
 }

@@ -21,10 +21,15 @@
             CornerRadius="8"
             Background="{DynamicResource WindowTintBrush}"
             BorderThickness="0"
-            ClipToBounds="True">
+            ClipToBounds="True"
+            MouseMove="OnWindowMouseMove"
+            MouseLeave="OnWindowMouseLeave">
 
-        <Grid>
-            <!-- Ambient GPU-composited luminous Aura layer (BitmapCache textures, Background timer, zero BlurEffect) -->
+        <Grid x:Name="WindowRootGrid">
+            <!-- Unified Direct3D 11 + HLSL SM5.0 Liquid Glass & ListeningModeVisualizer GPU Layer -->
+            <controls:LiquidGlassViewport x:Name="GlassViewport" IsHitTestVisible="False" />
+
+            <!-- Fallback Ambient Aura layer (active ONLY when running in WPF Fallback mode) -->
             <Canvas x:Name="AmbientAuraCanvas" IsHitTestVisible="False" ClipToBounds="True">
                 <Ellipse x:Name="AuraOrb1"
                          Width="460" Height="460"
@@ -67,8 +72,9 @@
                 </Ellipse>
             </Canvas>
 
-            <!-- Overhead Liquid Glass directional refraction sheen -->
-            <Rectangle IsHitTestVisible="False"
+            <!-- Overhead Liquid Glass directional refraction sheen (Fallback mode only) -->
+            <Rectangle x:Name="TopSheenRect"
+                       IsHitTestVisible="False"
                        VerticalAlignment="Top"
                        Height="210"
                        Fill="{DynamicResource TopGlassSheenBrush}" />

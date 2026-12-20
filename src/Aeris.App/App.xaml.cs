@@ -39,6 +39,26 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        bool isGlassDebug = e.Args.Any(a => string.Equals(a, "--glass-debug", StringComparison.OrdinalIgnoreCase));
+        if (isGlassDebug)
+        {
+            int capIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--capture-proof", StringComparison.OrdinalIgnoreCase));
+            if (capIdx >= 0 && capIdx + 1 < e.Args.Length)
+            {
+                string outDir = e.Args[capIdx + 1];
+                string report = GlassDebugWindow.RunAutomatedVerificationSuite(outDir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "verification_report.txt"), report);
+                Shutdown(0);
+                return;
+            }
+
+            ShutdownMode = ShutdownMode.OnLastWindowClose;
+            var debugWin = new GlassDebugWindow();
+            debugWin.Show();
+            debugWin.Activate();
+            return;
+        }
+
         bool isDemo = e.Args.Any(a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
         bool startMinimizedArg = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
         bool forceWelcomeArg = e.Args.Any(a =>

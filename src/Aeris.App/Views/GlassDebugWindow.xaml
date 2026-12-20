@@ -1,0 +1,101 @@
+<Window x:Class="Aeris.App.Views.GlassDebugWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Aeris.App.Controls"
+        Title="Aeris Liquid Glass — Optical Refraction Diagnostics (--glass-debug)"
+        Width="980" Height="640"
+        MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="#101218">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Interactive GPU Refraction Test Stage -->
+        <Grid x:Name="StageHost"
+              Grid.Column="0"
+              ClipToBounds="True"
+              MouseMove="OnStageMouseMove"
+              MouseLeave="OnStageMouseLeave"
+              MouseLeftButtonDown="OnStageMouseDown"
+              MouseLeftButtonUp="OnStageMouseUp"
+              MouseWheel="OnStageMouseWheel">
+            <controls:LiquidGlassViewport x:Name="GlassViewport" />
+
+            <!-- Crisp HUD overlay top-left -->
+            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14"
+                    CornerRadius="12" Background="#B011131A" BorderBrush="#38FFFFFF" BorderThickness="0.8"
+                    Padding="12,8" IsHitTestVisible="False">
+                <StackPanel>
+                    <TextBlock x:Name="TxtBackend" Text="Backend: Initializing…" FontSize="11.5" FontWeight="SemiBold" Foreground="#F5F5F7" />
+                    <TextBlock x:Name="TxtTelemetry" Text="Frame: -- ms • -- FPS • DPI: --" FontSize="11" Foreground="#A0A8B8" Margin="0,2,0,0" />
+                    <TextBlock Text="Drag glass capsule • Wheel resizes • Move cursor for dynamic specular" FontSize="10.5" Foreground="#60A5FA" Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Diagnostics Control Panel -->
+        <Border Grid.Column="1" Background="#161821" BorderBrush="#28FFFFFF" BorderThickness="1,0,0,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="18,16">
+                <StackPanel>
+                    <TextBlock Text="LIQUID GLASS LAB" FontSize="11" FontWeight="SemiBold" Foreground="#60A5FA" Margin="0,0,0,4" />
+                    <TextBlock Text="Optical Refraction Verification" FontSize="16" FontWeight="SemiBold" Foreground="#F5F5F7" Margin="0,0,0,14" />
+
+                    <!-- Core Verification Toggles -->
+                    <CheckBox x:Name="ChkRefraction" Content="Optical Refraction (Snell's Law)" IsChecked="True"
+                              Foreground="#F5F5F7" FontSize="12.5" Margin="0,0,0,8" Checked="OnToggleChanged" Unchecked="OnToggleChanged" />
+                    <CheckBox x:Name="ChkBlur" Content="Surface Blur (Roughness Pass)" IsChecked="True"
+                              Foreground="#F5F5F7" FontSize="12.5" Margin="0,0,0,8" Checked="OnToggleChanged" Unchecked="OnToggleChanged" />
+                    <CheckBox x:Name="ChkDarkTheme" Content="Dark Theme Backdrop" IsChecked="True"
+                              Foreground="#F5F5F7" FontSize="12.5" Margin="0,0,0,8" Checked="OnThemeChanged" Unchecked="OnThemeChanged" />
+                    <CheckBox x:Name="ChkAnimateGrid" Content="Animate Contrast Grid" IsChecked="True"
+                              Foreground="#F5F5F7" FontSize="12.5" Margin="0,0,0,14" />
+
+                    <!-- Quick Test Buttons -->
+                    <TextBlock Text="QUICK VERIFICATION TESTS" FontSize="10.5" FontWeight="SemiBold" Foreground="#8E96A8" Margin="0,0,0,6" />
+                    <UniformGrid Columns="2" Margin="0,0,0,14">
+                        <Button Content="Test 1: Blur OFF" Margin="0,0,4,0" Padding="8,6" FontSize="11.5"
+                                Background="#263B82F6" Foreground="#FFFFFF" BorderBrush="#5560A5FA" Cursor="Hand"
+                                Click="OnQuickBlurOffClick" />
+                        <Button Content="Test 2: Refract OFF" Margin="4,0,0,0" Padding="8,6" FontSize="11.5"
+                                Background="#22FFFFFF" Foreground="#F5F5F7" BorderBrush="#38FFFFFF" Cursor="Hand"
+                                Click="OnQuickRefractOffClick" />
+                    </UniformGrid>
+
+                    <!-- Debug Shader Visualization Mode -->
+                    <TextBlock Text="VISUALIZATION MODE" FontSize="10.5" FontWeight="SemiBold" Foreground="#8E96A8" Margin="0,0,0,6" />
+                    <ComboBox x:Name="ComboViewMode" SelectedIndex="0" Margin="0,0,0,14" SelectionChanged="OnViewModeChanged">
+                        <ComboBoxItem Content="Final Liquid Glass" />
+                        <ComboBoxItem Content="Surface Normals (RGB)" />
+                        <ComboBoxItem Content="UV Displacement Field" />
+                    </ComboBox>
+
+                    <!-- Optical Parameter Sliders -->
+                    <TextBlock x:Name="LblIor" Text="IOR: 1.46" FontSize="12" Foreground="#D8DCE6" Margin="0,0,0,2" />
+                    <Slider x:Name="SliderIor" Minimum="1.05" Maximum="1.75" Value="1.46" TickFrequency="0.01" Margin="0,0,0,10" ValueChanged="OnParamChanged" />
+
+                    <TextBlock x:Name="LblEdgeWidth" Text="Edge Thickness: 13.0 DIP" FontSize="12" Foreground="#D8DCE6" Margin="0,0,0,2" />
+                    <Slider x:Name="SliderEdgeWidth" Minimum="3" Maximum="24" Value="13" TickFrequency="0.5" Margin="0,0,0,10" ValueChanged="OnParamChanged" />
+
+                    <TextBlock x:Name="LblMaxOffset" Text="Max Refraction Offset: 9.0 DIP" FontSize="12" Foreground="#D8DCE6" Margin="0,0,0,2" />
+                    <Slider x:Name="SliderMaxOffset" Minimum="1" Maximum="16" Value="9" TickFrequency="0.5" Margin="0,0,0,10" ValueChanged="OnParamChanged" />
+
+                    <TextBlock x:Name="LblReflection" Text="Reflection Strength: 1.00" FontSize="12" Foreground="#D8DCE6" Margin="0,0,0,2" />
+                    <Slider x:Name="SliderReflection" Minimum="0" Maximum="1.8" Value="1.0" TickFrequency="0.05" Margin="0,0,0,10" ValueChanged="OnParamChanged" />
+
+                    <TextBlock x:Name="LblRoughness" Text="Surface Roughness: 0.14" FontSize="12" Foreground="#D8DCE6" Margin="0,0,0,2" />
+                    <Slider x:Name="SliderRoughness" Minimum="0" Maximum="0.7" Value="0.14" TickFrequency="0.02" Margin="0,0,0,10" ValueChanged="OnParamChanged" />
+
+                    <TextBlock x:Name="LblCapsuleW" Text="Capsule Width: 220 DIP" FontSize="12" Foreground="#D8DCE6" Margin="0,0,0,2" />
+                    <Slider x:Name="SliderCapsuleW" Minimum="96" Maximum="380" Value="220" TickFrequency="4" Margin="0,0,0,14" ValueChanged="OnParamChanged" />
+
+                    <Button Content="Reset Defaults" Padding="10,7" FontSize="12"
+                            Background="#22FFFFFF" Foreground="#F5F5F7" BorderBrush="#38FFFFFF" Cursor="Hand"
+                            Click="OnResetClick" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Window>
