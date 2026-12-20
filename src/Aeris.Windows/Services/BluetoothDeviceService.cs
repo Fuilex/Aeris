@@ -17,19 +17,43 @@ public sealed class BluetoothDeviceService : IDisposable
 
     public async Task InitializeAsync()
     {
+        await RefreshRadioStateAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Re-queries Windows Bluetooth radios. Crucial right after AerisService attaches the USB
+    /// adapter via usbip-win2, because the old WinRT Radio instance disappears and a new one arrives.
+    /// </summary>
+    public async Task RefreshRadioStateAsync()
+    {
+        if (_disposed) return;
         try
         {
             var radios = await Radio.GetRadiosAsync();
-            _bluetoothRadio = radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
-            if (_bluetoothRadio is not null)
+            var bt = radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
+            if (bt is null)
+                return;
+
+            if (!ReferenceEquals(_bluetoothRadio, bt))
             {
-                _isBluetoothEnabled = _bluetoothRadio.State == RadioState.On;
+                if (_bluetoothRadio is not null)
+                {
+                    try { _bluetoothRadio.StateChanged -= OnRadioStateChanged; } catch { }
+                }
+                _bluetoothRadio = bt;
                 _bluetoothRadio.StateChanged += OnRadioStateChanged;
+            }
+
+            bool enabled = bt.State == RadioState.On;
+            if (_isBluetoothEnabled != enabled)
+            {
+                _isBluetoothEnabled = enabled;
+                BluetoothRadioStateChanged?.Invoke(this, enabled);
             }
         }
         catch
         {
-            // Keep optimistic default if WinRT Radio API unavailable
+            // Keep current state if WinRT Radio API is temporarily busy during USB re-enumeration
         }
     }
 

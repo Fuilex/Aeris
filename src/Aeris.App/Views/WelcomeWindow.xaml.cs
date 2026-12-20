@@ -40,13 +40,13 @@ public partial class WelcomeWindow : Window
     private readonly TranslateTransform[] _featTransforms;
 
     private readonly DispatcherTimer _demoModeTimer;
+    private readonly DispatcherTimer _ambientTimer;
     private readonly Stopwatch _ambientClock = Stopwatch.StartNew();
 
     private int _currentStep;
     private int _demoModeIndex;
     private bool _userInteractedWithModeBar;
     private bool _isClosingAnimated;
-    private bool _isAmbientHooked;
     private bool _isUpdatingUi;
 
     private static readonly ListeningMode[] DemoModes =
@@ -71,11 +71,20 @@ public partial class WelcomeWindow : Window
         _featTransforms = [FeatCard1Y, FeatCard2Y, FeatCard3Y];
 
         PreviewModeBar.SetAssetManager(_manager.AssetManager);
-        PreviewModeBar.ModeClicked += (_, mode) =>
+        PreviewModeBar.ModeClicked += async (_, mode) =>
         {
             _userInteractedWithModeBar = true;
+            _demoModeIndex = Array.IndexOf(DemoModes, mode);
+            if (_demoModeIndex < 0) _demoModeIndex = 0;
             PreviewModeBar.Configure(DemoModes, mode, isInteractive: true);
+            if (_manager.CurrentState.IsConnected)
+            {
+                await _manager.SetListeningModeAsync(mode);
+            }
         };
+
+        _ambientTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Background, OnAmbientTick, Dispatcher);
+        _ambientTimer.Stop();
 
         _demoModeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2200) };
         _demoModeTimer.Tick += (_, _) =>
@@ -94,17 +103,41 @@ public partial class WelcomeWindow : Window
         SpringInteraction.AttachPressScale(BtnSkip, 0.95);
         SpringInteraction.AttachPressScale(BtnClose, 0.90);
 
+        _manager.StateChanged += OnManagerStateChanged;
         SourceInitialized += (_, _) => ApplyThemeAndBackdrop();
         Loaded += (_, _) =>
         {
             ApplyThemeAndBackdrop();
             RefreshLocalizedText();
             SyncQuickPreferenceToggles();
-            PreviewModeBar.Configure(DemoModes, ListeningMode.NoiseCancellation, isInteractive: true);
+            var startMode = _manager.CurrentState.IsConnected && _manager.CurrentState.EffectiveListeningMode.HasValue
+                ? _manager.CurrentState.EffectiveListeningMode.Value
+                : ListeningMode.NoiseCancellation;
+            _demoModeIndex = Math.Max(0, Array.IndexOf(DemoModes, startMode));
+            PreviewModeBar.Configure(DemoModes, startMode, isInteractive: true);
+            UpdateCarouselTransforms(0.0);
             StartAmbientMotion();
             AnimateEnter();
         };
-        Closed += (_, _) => CleanupHooks();
+        Closed += (_, _) =>
+        {
+            _manager.StateChanged -= OnManagerStateChanged;
+            CleanupHooks();
+        };
+    }
+
+    private void OnManagerStateChanged(object? sender, AirPodsDeviceState state)
+    {
+        if (!state.IsConnected || !state.EffectiveListeningMode.HasValue)
+            return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_currentStep == 1)
+            {
+                _userInteractedWithModeBar = true;
+                PreviewModeBar.Configure(DemoModes, state.EffectiveListeningMode.Value, isInteractive: true);
+            }
+        });
     }
 
     private void SetupSprings()
@@ -263,20 +296,15 @@ public partial class WelcomeWindow : Window
 
     private void StartAmbientMotion()
     {
-        if (_isAmbientHooked) return;
-        _isAmbientHooked = true;
-        CompositionTarget.Rendering += OnAmbientTick;
+        if (!_ambientTimer.IsEnabled)
+            _ambientTimer.Start();
         _demoModeTimer.Start();
     }
 
     private void CleanupHooks()
     {
         _demoModeTimer.Stop();
-        if (_isAmbientHooked)
-        {
-            _isAmbientHooked = false;
-            CompositionTarget.Rendering -= OnAmbientTick;
-        }
+        _ambientTimer.Stop();
     }
 
     private void OnAmbientTick(object? sender, EventArgs e)
@@ -332,7 +360,12 @@ public partial class WelcomeWindow : Window
 
         if (_currentStep == 1)
         {
-            PreviewModeBar.Configure(DemoModes, DemoModes[_demoModeIndex], isInteractive: true);
+            var initialMode = _manager.CurrentState.IsConnected && _manager.CurrentState.EffectiveListeningMode.HasValue
+                ? _manager.CurrentState.EffectiveListeningMode.Value
+                : DemoModes[_demoModeIndex];
+            _demoModeIndex = Array.IndexOf(DemoModes, initialMode);
+            if (_demoModeIndex < 0) _demoModeIndex = 0;
+            PreviewModeBar.Configure(DemoModes, initialMode, isInteractive: true);
         }
 
         UpdateDotBrushes();

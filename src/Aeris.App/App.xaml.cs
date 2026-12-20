@@ -180,9 +180,10 @@ public partial class App : Application
             return;
         }
 
-        _welcomeWindow = new WelcomeWindow(_manager, () =>
+        _welcomeWindow = new WelcomeWindow(_manager, async () =>
         {
             _welcomeWindow = null;
+            await _manager.RefreshRealDevicesAsync();
             _mainWindow.ApplyCurrentThemeAndBackdrop();
             _mainWindow.ShowFromTrayAnimated();
         });

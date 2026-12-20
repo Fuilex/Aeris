@@ -99,7 +99,10 @@ public partial class ListeningModeBar : UserControl
 
         _activeMode = activeMode;
         UpdateSegmentVisualStates();
-        Dispatcher.BeginInvoke(() => PositionCapsuleForActive(animate: !structureChanged), System.Windows.Threading.DispatcherPriority.Loaded);
+        if (!structureChanged && TrackInner.ActualWidth >= 20)
+            PositionCapsuleForActive(animate: true);
+        else
+            Dispatcher.BeginInvoke(() => PositionCapsuleForActive(animate: !structureChanged), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     public void RefreshTheme()
@@ -199,8 +202,10 @@ public partial class ListeningModeBar : UserControl
                 LineHeight = 14,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Top,
+                Cursor = Cursors.Hand,
                 Margin = new Thickness(1, 0, 1, 0)
             };
+            label.MouseLeftButtonUp += (_, _) => ModeClicked?.Invoke(this, capturedMode);
             Grid.SetColumn(label, i);
             LabelsGrid.Children.Add(label);
 
@@ -245,6 +250,7 @@ public partial class ListeningModeBar : UserControl
             seg.LabelBlock.Foreground = isActive ? primaryText : secondaryText;
             seg.LabelBlock.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium;
             seg.HitSurface.Cursor = _isInteractive ? Cursors.Hand : Cursors.Arrow;
+            seg.LabelBlock.Cursor = _isInteractive ? Cursors.Hand : Cursors.Arrow;
         }
     }
 

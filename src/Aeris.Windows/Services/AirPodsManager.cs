@@ -113,7 +113,22 @@ public sealed class AirPodsManager : IDisposable
             _bleDiscovery.Start();
 
         await RefreshRealDevicesAsync().ConfigureAwait(false);
-        _connectionWatchTimer?.Change(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4));
+        _connectionWatchTimer?.Change(TimeSpan.FromMilliseconds(2500), TimeSpan.FromMilliseconds(2500));
+
+        // Right after installer starts AerisService, the USB Bluetooth adapter re-enumerates over 1-5 s.
+        // Re-check the WinRT Radio handle and device state so first launch from the installer works immediately.
+        _ = Task.Run(async () =>
+        {
+            foreach (int delayMs in new[] { 1500, 3500 })
+            {
+                await Task.Delay(delayMs).ConfigureAwait(false);
+                if (_disposed) return;
+                await _bluetoothService.RefreshRadioStateAsync().ConfigureAwait(false);
+                if (_bluetoothService.IsBluetoothEnabled && !_bleDiscovery.IsRunning && !_isConnectingToPc)
+                    _bleDiscovery.Start();
+                await RefreshRealDevicesAsync().ConfigureAwait(false);
+            }
+        });
     }
 
     public async Task RefreshRealDevicesAsync()
@@ -183,9 +198,18 @@ public sealed class AirPodsManager : IDisposable
 
         // Authoritative zero-paging live connection check:
         // An AirPods headset is actively connected to this PC iff its Core Audio render endpoint
-        // is DEVICE_STATE_ACTIVE. When AirPods switch back to a nearby iPhone, Windows immediately
-        // transitions the endpoint to UNPLUGGED, so we tear down AAP cleanly and never cling to the ACL.
+        // is DEVICE_STATE_ACTIVE. If Windows has an active Bluetooth audio endpoint for AirPods,
+        // Bluetooth is physically ON even if an older WinRT Radio object went stale during usbip attach.
         bool hasAudioEndpoint = _audioService.TryGetActiveEndpointName(primary.ContainerId, primary.FriendlyName, out _);
+        if (hasAudioEndpoint && !btEnabled)
+        {
+            btEnabled = true;
+            _ = _bluetoothService.RefreshRadioStateAsync();
+        }
+        else if (!btEnabled)
+        {
+            _ = _bluetoothService.RefreshRadioStateAsync();
+        }
         bool isConnected = btEnabled && hasAudioEndpoint;
 
         var (resolvedModel, isOverride) = AirPodsModelResolver.Resolve(
@@ -210,6 +234,8 @@ public sealed class AirPodsManager : IDisposable
         }
 
         bool justConnected = isConnected && !_wasConnected;
+        bool shouldEnsureAap = false;
+        int aapSettleMs = 0;
 
         if (isConnected)
         {
@@ -228,10 +254,10 @@ public sealed class AirPodsManager : IDisposable
 
             if (_serviceMonitor.Status == AerisServiceStatus.Running && !_aapClient.IsConnected)
             {
+                shouldEnsureAap = true;
                 // Give Windows A2DP AVDTP + HFP RFCOMM 650 ms to finish handoff from a nearby iPhone
                 // before sending L2CAP PSM 0x1001, preventing 0x14 / refused drops on newer AirPods firmware.
-                int settleMs = justConnected ? 650 : 0;
-                _ = EnsureAapConnectedAsync(primary.BluetoothAddress, initialSettleDelayMs: settleMs, forceImmediate: justConnected);
+                aapSettleMs = justConnected ? 650 : 0;
             }
         }
         else if (_wasConnected || _aapClient.IsConnected)
@@ -271,7 +297,18 @@ public sealed class AirPodsManager : IDisposable
             ServiceDetail = _serviceMonitor.Detail
         };
 
+        // Commit nextState BEFORE launching AAP open so _state.ContainerId / FriendlyName are always current!
         UpdateState(nextState);
+
+        if (shouldEnsureAap)
+        {
+            _ = EnsureAapConnectedAsync(
+                primary.BluetoothAddress,
+                primary.ContainerId,
+                primary.FriendlyName,
+                initialSettleDelayMs: aapSettleMs,
+                forceImmediate: justConnected);
+        }
 
         if (justConnected)
         {
@@ -286,7 +323,12 @@ public sealed class AirPodsManager : IDisposable
         }
     }
 
-    private async Task EnsureAapConnectedAsync(string bluetoothAddress, int initialSettleDelayMs = 0, bool forceImmediate = false)
+    private async Task EnsureAapConnectedAsync(
+        string bluetoothAddress,
+        Guid containerId,
+        string? friendlyName,
+        int initialSettleDelayMs = 0,
+        bool forceImmediate = false)
     {
         if (IsDemoMode || _disposed || string.IsNullOrWhiteSpace(bluetoothAddress))
             return;
@@ -311,7 +353,7 @@ public sealed class AirPodsManager : IDisposable
                 await Task.Delay(initialSettleDelayMs).ConfigureAwait(false);
                 if (_disposed) return;
                 // Re-verify the headset is still actively connected to Windows after A2DP/HFP settle
-                if (!_audioService.TryGetActiveEndpointName(_state.ContainerId, _state.FriendlyName, out _))
+                if (!_audioService.TryGetActiveEndpointName(containerId, friendlyName, out _))
                     return;
             }
 
@@ -334,19 +376,19 @@ public sealed class AirPodsManager : IDisposable
             _aapConnectGate.Release();
         }
 
-        // Fast, bounded automatic retry if the first L2CAP open collided with iPhone handoff
+        // Fast, bounded automatic retry if the first L2CAP open collided with iPhone handoff or service startup
         if (!opened && !_disposed && _aapConsecutiveFailures <= 3 &&
             _serviceMonitor.Status == AerisServiceStatus.Running &&
-            _audioService.TryGetActiveEndpointName(_state.ContainerId, _state.FriendlyName, out _))
+            _audioService.TryGetActiveEndpointName(containerId, friendlyName, out _))
         {
             int retryDelayMs = _aapConsecutiveFailures * 1200;
             _ = Task.Run(async () =>
             {
                 await Task.Delay(retryDelayMs).ConfigureAwait(false);
                 if (!_disposed && !_aapClient.IsConnected &&
-                    _audioService.TryGetActiveEndpointName(_state.ContainerId, _state.FriendlyName, out _))
+                    _audioService.TryGetActiveEndpointName(containerId, friendlyName, out _))
                 {
-                    await EnsureAapConnectedAsync(bluetoothAddress, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
+                    await EnsureAapConnectedAsync(bluetoothAddress, containerId, friendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
                 }
             });
         }
@@ -364,9 +406,18 @@ public sealed class AirPodsManager : IDisposable
             DriverStatus = _aapClient.Status
         });
 
-        if (e.Status == AerisServiceStatus.Running && _state.IsConnected && !string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+        if (e.Status == AerisServiceStatus.Running)
         {
-            _ = EnsureAapConnectedAsync(_state.BluetoothAddress, forceImmediate: true);
+            _aapConsecutiveFailures = 0;
+            _ = Task.Run(async () =>
+            {
+                await _bluetoothService.RefreshRadioStateAsync().ConfigureAwait(false);
+                await RefreshRealDevicesAsync().ConfigureAwait(false);
+                if (!_disposed && _state.IsConnected && !_aapClient.IsConnected && !string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+                {
+                    await EnsureAapConnectedAsync(_state.BluetoothAddress, _state.ContainerId, _state.FriendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
+                }
+            });
         }
     }
 
@@ -620,6 +671,11 @@ public sealed class AirPodsManager : IDisposable
     public async Task<NoiseControlTransitionResult> SetListeningModeAsync(ListeningMode mode)
     {
         if (!_state.IsConnected) return NoiseControlTransitionResult.DriverUnavailable;
+        if (!IsDemoMode && !_aapClient.IsConnected && _serviceMonitor.Status == AerisServiceStatus.Running &&
+            !string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+        {
+            await EnsureAapConnectedAsync(_state.BluetoothAddress, _state.ContainerId, _state.FriendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
+        }
         if (!_state.IsAdvancedControlAvailable)
             return NoiseControlTransitionResult.DriverUnavailable;
         return await _noiseCoordinator.RequestModeAsync(mode).ConfigureAwait(false);
@@ -713,6 +769,12 @@ public sealed class AirPodsManager : IDisposable
                 HasReceivedHardwareCustomEq = _state.IsAdvancedControlAvailable
             });
             return true;
+        }
+
+        if (!_aapClient.IsConnected && _state.IsConnected && _serviceMonitor.Status == AerisServiceStatus.Running &&
+            !string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+        {
+            await EnsureAapConnectedAsync(_state.BluetoothAddress, _state.ContainerId, _state.FriendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
         }
 
         if (!_aapClient.IsConnected)
@@ -909,7 +971,7 @@ public sealed class AirPodsManager : IDisposable
         if (_serviceMonitor.Status != AerisServiceStatus.Running || string.IsNullOrWhiteSpace(_state.BluetoothAddress))
             return false;
 
-        await EnsureAapConnectedAsync(_state.BluetoothAddress, forceImmediate: true).ConfigureAwait(false);
+        await EnsureAapConnectedAsync(_state.BluetoothAddress, _state.ContainerId, _state.FriendlyName, initialSettleDelayMs: 0, forceImmediate: true).ConfigureAwait(false);
         return _aapClient.IsConnected;
     }
 
