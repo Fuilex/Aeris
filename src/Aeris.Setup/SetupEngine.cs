@@ -98,14 +98,15 @@ public static class SetupEngine
 
             await Task.Delay(350);
 
-            // Phase 1: Extract embedded payload.zip
-            reportProgress(14, 1, T("Распаковка компонентов Aeris 2.2…", "Extracting Aeris 2.2 components…"));
+            // Phase 1: Extract embedded payload.zip with smooth byte-weighted progress
+            reportProgress(12, 1, T("Распаковка файлов Aeris…", "Extracting Aeris files…"));
             Directory.CreateDirectory(installDir);
 
             long totalBytesExtracted = 0;
             using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadResourceName)!)
             using (var zip = new ZipArchive(stream, ZipArchiveMode.Read))
             {
+                long totalZipBytes = Math.Max(1L, zip.Entries.Sum(e => e.Length));
                 int totalEntries = Math.Max(1, zip.Entries.Count);
                 int done = 0;
 
@@ -137,10 +138,10 @@ public static class SetupEngine
                     await ExtractEntryWithRetryAsync(entry, targetPath);
                     totalBytesExtracted += entry.Length;
 
-                    if (done % 4 == 0 || done == totalEntries)
+                    if (done % 2 == 0 || done == totalEntries || entry.Length > 512 * 1024)
                     {
-                        double pct = 14.0 + (done / (double)totalEntries) * 44.0;
-                        reportProgress(pct, 1, T("Распаковка компонентов Aeris 2.2…", "Extracting Aeris 2.2 components…"));
+                        double pct = 12.0 + Math.Clamp(totalBytesExtracted / (double)totalZipBytes, 0.0, 1.0) * 50.0;
+                        reportProgress(pct, 1, T("Распаковка файлов Aeris…", "Extracting Aeris files…"));
                     }
                 }
             }
