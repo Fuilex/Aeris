@@ -65,6 +65,22 @@ public static class WindowBackdropHelper
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr FindWindowW(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+
+    private const uint WM_CLOSE = 0x0010;
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
@@ -114,6 +130,54 @@ public static class WindowBackdropHelper
         DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref val, sizeof(int));
     }
 
+    public static void DismissTrayOverflowAndActivate(Window window)
+    {
+        IntPtr hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        // Close Windows 11 NotifyIconOverflowWindow if it is currently open over the tray
+        IntPtr overflow = FindWindowW("TopLevelWindowForOverflowXamlIsland", null);
+        if (overflow == IntPtr.Zero)
+            overflow = FindWindowW("NotifyIconOverflowWindow", null);
+        if (overflow != IntPtr.Zero)
+            PostMessageW(overflow, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+
+        SetForegroundWindow(hwnd);
+        BringWindowToTop(hwnd);
+    }
+
+    public static void PositionMenuAtCursor(Window menuWindow, double marginDip = 10)
+    {
+        IntPtr hwnd = new WindowInteropHelper(menuWindow).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        GetCursorPos(out POINT pt);
+        double dpiScale = GetWindowDpiScale(hwnd);
+        double wDip = menuWindow.ActualWidth > 10 ? menuWindow.ActualWidth : menuWindow.Width;
+        double hDip = menuWindow.ActualHeight > 10 ? menuWindow.ActualHeight : menuWindow.Height;
+        int winW = (int)Math.Round(wDip * dpiScale);
+        int winH = (int)Math.Round(hDip * dpiScale);
+        int marginPx = (int)Math.Round(marginDip * dpiScale);
+
+        IntPtr hMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+        var mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfoW(hMon, ref mi))
+            return;
+
+        var work = mi.rcWork;
+        // Open cleanly upward & slightly left of cursor (macOS/Win11 tray menu feel), clamped inside work area
+        int x = pt.X - winW + (int)Math.Round(24 * dpiScale);
+        int y = pt.Y - winH - (int)Math.Round(8 * dpiScale);
+
+        if (y < work.Top + marginPx)
+            y = pt.Y + (int)Math.Round(8 * dpiScale);
+
+        x = Math.Clamp(x, work.Left + marginPx, Math.Max(work.Left + marginPx, work.Right - winW - marginPx));
+        y = Math.Clamp(y, work.Top + marginPx, Math.Max(work.Top + marginPx, work.Bottom - winH - marginPx));
+
+        SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
     public static void PositionAnchoredToTray(Window window, TrayAnchorRect? anchorRect, double marginDip = 12)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
@@ -142,11 +206,15 @@ public static class WindowBackdropHelper
         int targetX;
         int targetY;
 
-        if (anchorRect is not null)
+        // If the icon is inside the Windows 11 overflow flyout (above the taskbar, not on it),
+        // anchor cleanly flush to the bottom-right corner like Windows 11 Quick Settings.
+        bool isInsideOverflowFlyout = anchorRect is not null
+            && anchorRect.Bottom < work.Bottom - (int)(16 * dpiScale)
+            && anchorRect.Top > work.Top + (int)(60 * dpiScale);
+
+        if (anchorRect is not null && !isInsideOverflowFlyout)
         {
-            // Horizontally center over tray icon, then clamp strictly inside monitor work area
             targetX = ((anchorRect.Left + anchorRect.Right) / 2) - (winW / 2);
-            // Place above bottom taskbar, or below top taskbar
             if (anchorRect.Top >= work.Bottom - (int)(120 * dpiScale))
                 targetY = work.Bottom - winH - marginPx;
             else if (anchorRect.Bottom <= work.Top + (int)(120 * dpiScale))

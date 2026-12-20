@@ -134,9 +134,12 @@ public sealed class TrayIconManager : IDisposable
     private IntPtr _currentIcon;
     private string? _currentIconPath;
     private bool _added;
+    private long _lastLeftClickTick;
+    private long _lastRightClickTick;
     private const uint TrayIconId = 1;
 
     public event EventHandler? LeftClicked;
+    public event EventHandler<TrayAnchorRect?>? RightClicked;
     public event EventHandler<ListeningMode>? ModeSelected;
     public event EventHandler? ConnectToggleRequested;
     public event EventHandler? SettingsRequested;
@@ -190,18 +193,29 @@ public sealed class TrayIconManager : IDisposable
         if (msg != CallbackMessage) return false;
 
         int eventId = lParam.ToInt32() & 0xFFFF;
+        long now = Environment.TickCount64;
         switch (eventId)
         {
             case WM_LBUTTONUP:
             case WM_LBUTTONDBLCLK:
             case NIN_SELECT:
             case NIN_KEYSELECT:
+                // NOTIFYICON_VERSION_4 can emit both WM_LBUTTONUP and NIN_SELECT for one click
+                if (now - _lastLeftClickTick < 180)
+                    return true;
+                _lastLeftClickTick = now;
                 LeftClicked?.Invoke(this, EventArgs.Empty);
                 return true;
 
             case WM_RBUTTONUP:
             case WM_CONTEXTMENU:
-                ShowContextMenu();
+                if (now - _lastRightClickTick < 180)
+                    return true;
+                _lastRightClickTick = now;
+                if (RightClicked is not null)
+                    RightClicked.Invoke(this, GetIconRect());
+                else
+                    ShowContextMenu();
                 return true;
         }
         return false;

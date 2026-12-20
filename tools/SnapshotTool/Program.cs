@@ -37,8 +37,11 @@ public static class Program
         manager.Settings.Theme = AppThemePreference.Dark;
         manager.Settings.EnableTransparency = true;
         manager.Settings.BlurIntensity = 0.85;
+        manager.Settings.ReduceMotion = true;
+        manager.Settings.AnimatedBackground = false;
+        manager.Settings.BackgroundStyle = ThemeService.StyleAuroraBlue;
         Loc.Current.Language = lang;
-        ThemeService.Apply(AppThemePreference.Dark, true, 0.85);
+        ThemeService.Apply(AppThemePreference.Dark, true, 0.85, null, null, ThemeService.StyleAuroraBlue);
 
         void CaptureWindow(Window targetWindow, FrameworkElement root, string fileName, bool isDark)
         {

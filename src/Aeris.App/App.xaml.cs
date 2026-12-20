@@ -30,6 +30,7 @@ public partial class App : Application
     private GlobalHotkeyService? _hotkeys;
     private MainWindow? _mainWindow;
     private ConnectionPopupWindow? _popupWindow;
+    private TrayMenuWindow? _trayMenuWindow;
     private WelcomeWindow? _welcomeWindow;
     private HwndSource? _hwndSource;
     private Mutex? _singleInstanceMutex;
@@ -86,6 +87,14 @@ public partial class App : Application
         _popupWindow.ConnectToPcRequested += async (_, _) => await HandleConnectFromOtherDeviceToastAsync();
         _popupWindow.OtherDeviceDismissed += (_, _) => _manager?.SnoozeOtherDeviceNotification(TimeSpan.FromMinutes(10));
 
+        _trayMenuWindow = new TrayMenuWindow();
+        _trayMenuWindow.OpenMainRequested += (_, _) => _mainWindow?.ShowFromTrayAnimated();
+        _trayMenuWindow.ModeSelected += async (_, mode) => await _manager.SetListeningModeAsync(mode);
+        _trayMenuWindow.ConnectToggleRequested += async (_, _) => await _manager.ConnectOrOpenSettingsAsync();
+        _trayMenuWindow.StyleRequested += (_, _) => _mainWindow?.OpenStyleDirectly();
+        _trayMenuWindow.SettingsRequested += (_, _) => _mainWindow?.OpenSettingsDirectly();
+        _trayMenuWindow.ExitRequested += (_, _) => ExitCleanly();
+
         _mainWindow = new MainWindow(
             _manager,
             () => _tray.GetIconRect(),
@@ -99,7 +108,18 @@ public partial class App : Application
         _hwndSource?.AddHook(WndProc);
 
         _tray.MenuModelProvider = BuildTrayMenuModel;
-        _tray.LeftClicked += (_, _) => Dispatcher.Invoke(() => _mainWindow.ToggleFromTray());
+        _tray.LeftClicked += (_, _) => Dispatcher.Invoke(() =>
+        {
+            if (_trayMenuWindow?.IsVisible == true) _trayMenuWindow.Hide();
+            _mainWindow.ToggleFromTray();
+        });
+        _tray.RightClicked += (_, _) => Dispatcher.Invoke(() =>
+        {
+            _trayMenuWindow?.ShowAtCursor(
+                BuildTrayMenuModel(),
+                _manager.Settings.Theme,
+                _manager.Settings.EnableTransparency);
+        });
         _tray.ModeSelected += async (_, mode) => await _manager.SetListeningModeAsync(mode);
         _tray.ConnectToggleRequested += async (_, _) => await _manager.ConnectOrOpenSettingsAsync();
         _tray.SettingsRequested += (_, _) => Dispatcher.Invoke(() => _mainWindow.OpenSettingsDirectly());
@@ -320,6 +340,7 @@ public partial class App : Application
         _tray?.Dispose();
         _manager?.Dispose();
         _welcomeWindow?.Close();
+        _trayMenuWindow?.Close();
         _popupWindow?.Close();
         if (_mainWindow is not null)
         {

@@ -238,16 +238,18 @@ public partial class MainWindow : Window
 
     public void ShowFromTrayAnimated()
     {
+        new WindowInteropHelper(this).EnsureHandle();
+        WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
+
         if (!IsVisible)
             Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
 
-        WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
-        Topmost = true;
-        Activate();
-        Topmost = false;
         ApplyCurrentThemeAndBackdrop();
+        WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
+        WindowBackdropHelper.DismissTrayOverflowAndActivate(this);
+        Activate();
     }
 
     public void HideToTrayAnimated()
@@ -269,6 +271,19 @@ public partial class MainWindow : Window
     {
         ShowFromTrayAnimated();
         NavigateToSettings(true);
+    }
+
+    public void OpenStyleDirectly()
+    {
+        ShowFromTrayAnimated();
+        if (!_isSettingsOpen)
+        {
+            _isSettingsOpen = true;
+            _navProgress.SnapTo(1.0);
+            MainViewContainer.Visibility = Visibility.Collapsed;
+            SettingsContainer.Visibility = Visibility.Visible;
+        }
+        NavigateToStyle(true);
     }
 
     public void NavigateToSettings(bool open)

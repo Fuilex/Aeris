@@ -5,6 +5,7 @@
         xmlns:controls="clr-namespace:Aeris.App.Controls"
         xmlns:views="clr-namespace:Aeris.App.Views"
         Width="436" Height="748"
+        WindowStartupLocation="Manual"
         WindowStyle="None"
         ResizeMode="NoResize"
         ShowInTaskbar="True"
