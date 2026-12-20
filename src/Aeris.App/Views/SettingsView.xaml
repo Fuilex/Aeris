@@ -110,12 +110,51 @@
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="48">
-                            <TextBlock x:Name="LblBlur" Text="Интенсивность размытия" VerticalAlignment="Center"
+                            <TextBlock x:Name="LblBlur" Text="Плотность фона" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <Slider x:Name="SliderBlur" Width="128" Minimum="0.3" Maximum="1.0"
+                            <Slider x:Name="SliderBlur" Width="128" Minimum="0.25" Maximum="1.0"
                                     TickFrequency="0.05" HorizontalAlignment="Right" VerticalAlignment="Center"
                                     ValueChanged="OnBlurChanged" />
                         </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Background Color Swatches + Custom HEX -->
+                        <StackPanel Margin="0,10,0,10">
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock x:Name="LblBgColor" Text="Цвет фона" VerticalAlignment="Center"
+                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <Border CornerRadius="8"
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        BorderBrush="{DynamicResource GlassRimBrush}"
+                                        BorderThickness="0.7"
+                                        Padding="8,3"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                    <TextBox x:Name="TxtBgHex"
+                                             Width="74"
+                                             MaxLength="7"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             FontFamily="Consolas, Segoe UI"
+                                             FontSize="12"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             CaretBrush="{DynamicResource AccentBrush}"
+                                             VerticalContentAlignment="Center"
+                                             ToolTip="#RRGGBB"
+                                             TextChanged="OnBgHexChanged" />
+                                </Border>
+                            </Grid>
+                            <StackPanel x:Name="BgSwatchesPanel" Orientation="Horizontal" />
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Accent Color Swatches -->
+                        <StackPanel Margin="0,10,0,10">
+                            <TextBlock x:Name="LblAccentColor" Text="Акцентный цвет" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       Margin="0,0,0,8" />
+                            <StackPanel x:Name="AccentSwatchesPanel" Orientation="Horizontal" />
+                        </StackPanel>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">

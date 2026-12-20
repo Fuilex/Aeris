@@ -24,17 +24,13 @@ public partial class MainWindow : Window
     private readonly Action? _showWelcomeAction;
 
     // GPU-composited real-time springs (zero layout thrashing at 60-240Hz)
-    private readonly SpringValue _rootScale = new(1.0, 0.90, 0.34);
-    private readonly SpringValue _rootY = new(0.0, 0.92, 0.34);
-    private readonly SpringValue _rootOpacity = new(1.0, 1.0, 0.22);
-    private readonly SpringValue _heroScale = new(1.0, 0.84, 0.38);
-    private readonly SpringValue _heroOpacity = new(1.0, 1.0, 0.26);
-    private readonly SpringValue _controlsY = new(0.0, 0.92, 0.36);
-    private readonly SpringValue _controlsOpacity = new(1.0, 1.0, 0.28);
-    private readonly SpringValue _navProgress = new(0.0, 0.96, 0.32); // 0 = Main, 1 = Settings
-    private readonly SpringValue _eqNavProgress = new(0.0, 0.96, 0.32); // 0 = Main, 1 = Equalizer
+    private readonly SpringValue _heroScale = new(1.0, 0.88, 0.28);
+    private readonly SpringValue _heroOpacity = new(1.0, 1.0, 0.20);
+    private readonly SpringValue _navProgress = new(0.0, 0.96, 0.28); // 0 = Main, 1 = Settings
+    private readonly SpringValue _eqNavProgress = new(0.0, 0.96, 0.28); // 0 = Main, 1 = Equalizer
 
-    private bool _isHidingToTray;
+    private static readonly BitmapCache SlideCache = new(1.0);
+
     private bool _isSettingsOpen;
     private bool _isEqualizerOpen;
     private bool _eqOpenedFromSettings;
@@ -116,7 +112,12 @@ public partial class MainWindow : Window
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
 
-        ThemeService.Apply(_manager.Settings.Theme, _manager.Settings.EnableTransparency, _manager.Settings.BlurIntensity);
+        ThemeService.Apply(
+            _manager.Settings.Theme,
+            _manager.Settings.EnableTransparency,
+            _manager.Settings.BlurIntensity,
+            _manager.Settings.BackgroundTintHex,
+            _manager.Settings.AccentColorHex);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
         NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
         ModeBar.RefreshTheme();
@@ -127,13 +128,8 @@ public partial class MainWindow : Window
 
     public void ShowFromTrayAnimated()
     {
-        _isHidingToTray = false;
-
         if (!IsVisible)
-        {
-            WindowSurface.Opacity = 0;
             Show();
-        }
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
 
@@ -142,73 +138,17 @@ public partial class MainWindow : Window
         Activate();
         Topmost = false;
         ApplyCurrentThemeAndBackdrop();
-
-        if (SpringScheduler.ShouldReduceMotion)
-        {
-            _rootScale.SnapTo(1.0);
-            _rootY.SnapTo(0);
-            _heroScale.SnapTo(1.0);
-            _heroOpacity.SnapTo(1.0);
-            _controlsY.SnapTo(0);
-            _controlsOpacity.SnapTo(1.0);
-            _rootOpacity.SnapTo(0);
-            _rootOpacity.SetTarget(1.0);
-            return;
-        }
-
-        _rootScale.Configure(0.90, 0.34);
-        _rootY.Configure(0.92, 0.34);
-        _rootOpacity.Configure(1.0, 0.22);
-
-        _rootScale.SnapTo(0.94);
-        _rootY.SnapTo(16);
-        _rootOpacity.SnapTo(0);
-        _heroOpacity.SnapTo(0);
-        _heroScale.SnapTo(0.94);
-        _controlsY.SnapTo(10);
-        _controlsOpacity.SnapTo(0);
-
-        _rootScale.SetTarget(1.0);
-        _rootY.SetTarget(0);
-        _rootOpacity.SetTarget(1.0);
-
-        // Staggered organic reveal matching Apple Control Center feel
-        Dispatcher.BeginInvoke(async () =>
-        {
-            await Task.Delay(35);
-            if (_isHidingToTray) return;
-            _heroOpacity.SetTarget(1.0);
-            _heroScale.SetTarget(1.0);
-            await Task.Delay(35);
-            if (_isHidingToTray) return;
-            _controlsY.SetTarget(0);
-            _controlsOpacity.SetTarget(1.0);
-        });
     }
 
     public void HideToTrayAnimated()
     {
-        if (!IsVisible || _isHidingToTray) return;
-        _isHidingToTray = true;
-
-        if (SpringScheduler.ShouldReduceMotion)
-        {
-            _rootOpacity.Configure(1.0, 0.14);
-            _rootOpacity.SetTarget(0);
-            return;
-        }
-
-        _rootScale.Configure(0.98, 0.20);
-        _rootY.Configure(0.98, 0.20);
-        _rootOpacity.Configure(1.0, 0.16);
-        _rootScale.SetTarget(0.95);
-        _rootY.SetTarget(12);
-        _rootOpacity.SetTarget(0);
+        if (!IsVisible) return;
+        Hide();
     }
 
     public void ToggleFromTray()
     {
-        if (IsVisible && !_isHidingToTray)
+        if (IsVisible)
             HideToTrayAnimated();
         else
             ShowFromTrayAnimated();
@@ -241,6 +181,9 @@ public partial class MainWindow : Window
             return;
         }
 
+        // GPU-cache layers only during slide transition so DropShadowEffects never stall frame rate
+        MainViewContainer.CacheMode = SlideCache;
+        SettingsContainer.CacheMode = SlideCache;
         _navProgress.SetTarget(open ? 1.0 : 0.0);
     }
 
@@ -279,6 +222,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        MainViewContainer.CacheMode = SlideCache;
+        EqualizerContainer.CacheMode = SlideCache;
         _eqNavProgress.SetTarget(open ? 1.0 : 0.0);
     }
 
@@ -473,22 +418,8 @@ public partial class MainWindow : Window
 
     private void SetupSprings()
     {
-        _rootScale.Updated = (v, _) => { RootScale.ScaleX = v; RootScale.ScaleY = v; };
-        _rootY.Updated = (v, _) => RootTranslate.Y = v;
-        _rootOpacity.Updated = (v, _) => WindowSurface.Opacity = Math.Clamp(v, 0, 1);
-        _rootOpacity.Settled = () =>
-        {
-            if (_isHidingToTray && _rootOpacity.Target == 0)
-            {
-                _isHidingToTray = false;
-                Hide();
-            }
-        };
-
         _heroScale.Updated = (v, _) => { HeroScale.ScaleX = v; HeroScale.ScaleY = v; };
         _heroOpacity.Updated = (v, _) => HeroImage.Opacity = Math.Clamp(v, 0, 1);
-        _controlsY.Updated = (v, _) => ControlsTranslate.Y = v;
-        _controlsOpacity.Updated = (v, _) => ControlsStack.Opacity = Math.Clamp(v, 0, 1);
 
         _navProgress.Updated = (p, _) =>
         {
@@ -500,6 +431,8 @@ public partial class MainWindow : Window
         };
         _navProgress.Settled = () =>
         {
+            MainViewContainer.CacheMode = null;
+            SettingsContainer.CacheMode = null;
             if (!_isSettingsOpen && _navProgress.Target == 0)
             {
                 SettingsContainer.Visibility = Visibility.Collapsed;
@@ -521,6 +454,8 @@ public partial class MainWindow : Window
         };
         _eqNavProgress.Settled = () =>
         {
+            MainViewContainer.CacheMode = null;
+            EqualizerContainer.CacheMode = null;
             if (!_isEqualizerOpen && _eqNavProgress.Target == 0)
             {
                 EqualizerContainer.Visibility = Visibility.Collapsed;

@@ -35,6 +35,22 @@ public sealed class EqualizerGraphControl : FrameworkElement
     private bool _isInteractive = true;
     private string[] _labels = ["LOW", "MID", "HIGH"];
 
+    // Cached frozen rendering resources for zero-allocation 144-240 Hz dragging
+    private static readonly Typeface CachedLabelTypeface = new(
+        new FontFamily("SF Pro Display, Inter, Segoe UI Variable Display, Segoe UI"),
+        FontStyles.Normal,
+        FontWeights.SemiBold,
+        FontStretches.Normal);
+    private bool _cachedIsDark = true;
+    private double _cachedTopY = -1;
+    private double _cachedBottomY = -1;
+    private Pen? _cachedGlowPen;
+    private Pen? _cachedMainPen;
+    private SolidColorBrush? _cachedDotBrush;
+    private Pen[]? _cachedRailPens;
+    private LinearGradientBrush? _cachedColumnGlow;
+    private Pen? _cachedNodeRimPen;
+
     public event EventHandler<(int Low, int Mid, int High)>? BandsChanged;
 
     public EqualizerGraphControl()
@@ -110,7 +126,108 @@ public sealed class EqualizerGraphControl : FrameworkElement
         InvalidateVisual();
     }
 
-    public void RefreshTheme() => InvalidateVisual();
+    public void RefreshTheme()
+    {
+        _cachedTopY = -1;
+        InvalidateVisual();
+    }
+
+    private void EnsureRenderCache(bool isDark, double topY, double bottomY)
+    {
+        if (_cachedGlowPen is not null &&
+            _cachedIsDark == isDark &&
+            Math.Abs(_cachedTopY - topY) < 0.5 &&
+            Math.Abs(_cachedBottomY - bottomY) < 0.5)
+        {
+            return;
+        }
+
+        _cachedIsDark = isDark;
+        _cachedTopY = topY;
+        _cachedBottomY = bottomY;
+
+        var colGlow = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0),
+            EndPoint = new Point(0, 1),
+            GradientStops =
+            [
+                new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.00),
+                new GradientStop(Color.FromArgb(isDark ? (byte)0x18 : (byte)0x42, 0xFF, 0xFF, 0xFF), 0.34),
+                new GradientStop(Color.FromArgb(isDark ? (byte)0x1E : (byte)0x52, 0xFF, 0xFF, 0xFF), 0.50),
+                new GradientStop(Color.FromArgb(isDark ? (byte)0x14 : (byte)0x38, 0xFF, 0xFF, 0xFF), 0.68),
+                new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1.00)
+            ]
+        };
+        colGlow.Freeze();
+        _cachedColumnGlow = colGlow;
+
+        const int dashCount = 22;
+        byte railRgb = isDark ? (byte)0xC8 : (byte)0x6E;
+        var railPens = new Pen[dashCount];
+        for (int d = 0; d < dashCount; d++)
+        {
+            double t = (d + 0.5) / dashCount;
+            double fade = Math.Clamp(1.0 - Math.Abs(0.5 - t) * 2.05, 0.0, 1.0);
+            byte alpha = (byte)Math.Round(fade * (isDark ? 120 : 115));
+            if (alpha < 6) continue;
+            var b = new SolidColorBrush(Color.FromArgb(alpha, railRgb, railRgb, railRgb));
+            b.Freeze();
+            var p = new Pen(b, 1.15) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            p.Freeze();
+            railPens[d] = p;
+        }
+        _cachedRailPens = railPens;
+
+        var dotB = new SolidColorBrush(isDark ? Color.FromArgb(0xD8, 0x16, 0x9C, 0xFF) : Color.FromArgb(0xD0, 0x00, 0x7A, 0xFF));
+        dotB.Freeze();
+        _cachedDotBrush = dotB;
+
+        var curveBrush = new LinearGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            StartPoint = new Point(0, topY),
+            EndPoint = new Point(0, bottomY),
+            GradientStops =
+            [
+                new GradientStop(Color.FromRgb(0xFF, 0xA3, 0x00), 0.00),
+                new GradientStop(Color.FromRgb(0xFC, 0xE6, 0x00), 0.25),
+                new GradientStop(Color.FromRgb(0x38, 0xF5, 0xB5), 0.50),
+                new GradientStop(Color.FromRgb(0x00, 0xE8, 0xFF), 0.75),
+                new GradientStop(Color.FromRgb(0x00, 0x9C, 0xFF), 1.00)
+            ]
+        };
+        curveBrush.Freeze();
+
+        var glowBrush = curveBrush.Clone();
+        glowBrush.Opacity = isDark ? 0.22 : 0.16;
+        glowBrush.Freeze();
+
+        var glowPen = new Pen(glowBrush, 9.5)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+            LineJoin = PenLineJoin.Round
+        };
+        glowPen.Freeze();
+        _cachedGlowPen = glowPen;
+
+        var mainPen = new Pen(curveBrush, 4.2)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+            LineJoin = PenLineJoin.Round
+        };
+        mainPen.Freeze();
+        _cachedMainPen = mainPen;
+
+        Color ringCutColor = isDark ? Color.FromRgb(0x19, 0x1A, 0x20) : Color.FromRgb(0xF8, 0xF9, 0xFC);
+        var rimB = new SolidColorBrush(ringCutColor);
+        rimB.Freeze();
+        var rimP = new Pen(rimB, 2.5);
+        rimP.Freeze();
+        _cachedNodeRimPen = rimP;
+    }
 
     private (double TopY, double BottomY, double SpanY, double[] ColX) GetMetrics()
     {
@@ -181,60 +298,37 @@ public sealed class EqualizerGraphControl : FrameworkElement
         double midY = topY + spanY * 0.5;
 
         bool isDark = ResolveIsDarkSurface();
-        Color ringCutColor = isDark ? Color.FromRgb(0x19, 0x1A, 0x20) : Color.FromRgb(0xF8, 0xF9, 0xFC);
+        EnsureRenderCache(isDark, topY, bottomY);
 
         // 1. Soft vertical luminous column highlight (centered on MID or smoothly following active band)
         double colW = w / 3.0;
         double focusCenterX = cols[0] + _focusColumnSpring.Value * (cols[1] - cols[0]);
-        var columnGlow = new LinearGradientBrush
-        {
-            StartPoint = new Point(0, 0),
-            EndPoint = new Point(0, 1),
-            GradientStops =
-            [
-                new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.00),
-                new GradientStop(Color.FromArgb(isDark ? (byte)0x18 : (byte)0x42, 0xFF, 0xFF, 0xFF), 0.34),
-                new GradientStop(Color.FromArgb(isDark ? (byte)0x1E : (byte)0x52, 0xFF, 0xFF, 0xFF), 0.50),
-                new GradientStop(Color.FromArgb(isDark ? (byte)0x14 : (byte)0x38, 0xFF, 0xFF, 0xFF), 0.68),
-                new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 1.00)
-            ]
-        };
-        dc.DrawRectangle(columnGlow, null, new Rect(focusCenterX - colW * 0.44, topY - 12, colW * 0.88, spanY + 24));
+        dc.DrawRectangle(_cachedColumnGlow, null, new Rect(focusCenterX - colW * 0.44, topY - 12, colW * 0.88, spanY + 24));
 
         // 2. Vertical fading dashed rails at LOW / MID / HIGH columns
-        int dashCount = 22;
+        int dashCount = _cachedRailPens!.Length;
         double railTop = topY - 8;
         double railSpan = spanY + 16;
         double dashStep = railSpan / dashCount;
-        byte railRgb = isDark ? (byte)0xC8 : (byte)0x6E;
 
         for (int c = 0; c < 3; c++)
         {
             double x = cols[c];
             for (int d = 0; d < dashCount; d++)
             {
-                double t = (d + 0.5) / dashCount;
-                double fade = Math.Clamp(1.0 - Math.Abs(0.5 - t) * 2.05, 0.0, 1.0);
-                byte alpha = (byte)Math.Round(fade * (isDark ? 120 : 115));
-                if (alpha < 6) continue;
-
+                var pen = _cachedRailPens[d];
+                if (pen is null) continue;
                 double y0 = railTop + d * dashStep + 1.5;
                 double y1 = y0 + Math.Max(3.0, dashStep - 4.2);
-                var pen = new Pen(new SolidColorBrush(Color.FromArgb(alpha, railRgb, railRgb, railRgb)), 1.15)
-                {
-                    StartLineCap = PenLineCap.Round,
-                    EndLineCap = PenLineCap.Round
-                };
                 dc.DrawLine(pen, new Point(x, y0), new Point(x, y1));
             }
         }
 
         // 3. Horizontal cyan-blue dotted neutral reference line across y = 50% (iconic iOS 27 baseline)
-        var dotBrush = new SolidColorBrush(isDark ? Color.FromArgb(0xD8, 0x16, 0x9C, 0xFF) : Color.FromArgb(0xD0, 0x00, 0x7A, 0xFF));
         const double dotSpacing = 6.2;
         for (double x = 3.0; x <= w - 3.0; x += dotSpacing)
         {
-            dc.DrawEllipse(dotBrush, null, new Point(x, midY), 1.55, 1.55);
+            dc.DrawEllipse(_cachedDotBrush, null, new Point(x, midY), 1.55, 1.55);
         }
 
         // 4. Smooth Cubic Bézier Spline Curve across all 3 bands
@@ -263,40 +357,9 @@ public sealed class EqualizerGraphControl : FrameworkElement
 
         var curveGeo = new PathGeometry([fig]);
 
-        // Continuous vertical gradient mapped strictly to graph bounds so every Y matches its thermal-aqua hue
-        var curveBrush = new LinearGradientBrush
-        {
-            MappingMode = BrushMappingMode.Absolute,
-            StartPoint = new Point(0, topY),
-            EndPoint = new Point(0, bottomY),
-            GradientStops =
-            [
-                new GradientStop(Color.FromRgb(0xFF, 0xA3, 0x00), 0.00),
-                new GradientStop(Color.FromRgb(0xFC, 0xE6, 0x00), 0.25),
-                new GradientStop(Color.FromRgb(0x38, 0xF5, 0xB5), 0.50),
-                new GradientStop(Color.FromRgb(0x00, 0xE8, 0xFF), 0.75),
-                new GradientStop(Color.FromRgb(0x00, 0x9C, 0xFF), 1.00)
-            ]
-        };
-
-        // Soft luminous ambient glow under curve
-        var glowPen = new Pen(curveBrush.Clone(), 9.5)
-        {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round,
-            LineJoin = PenLineJoin.Round
-        };
-        glowPen.Brush.Opacity = isDark ? 0.22 : 0.16;
-        dc.DrawGeometry(null, glowPen, curveGeo);
-
-        // Crisp main spline curve (exact 4.2px Apple thickness)
-        var mainPen = new Pen(curveBrush, 4.2)
-        {
-            StartLineCap = PenLineCap.Round,
-            EndLineCap = PenLineCap.Round,
-            LineJoin = PenLineJoin.Round
-        };
-        dc.DrawGeometry(null, mainPen, curveGeo);
+        // Soft luminous ambient glow + crisp main spline curve (zero per-frame allocations)
+        dc.DrawGeometry(null, _cachedGlowPen, curveGeo);
+        dc.DrawGeometry(null, _cachedMainPen, curveGeo);
 
         // 5. Three draggable circular nodes + Liquid Glass expansion ring when hovered/dragged
         double[] nodeYs = [yLow, yMid, yHigh];
@@ -318,9 +381,8 @@ public sealed class EqualizerGraphControl : FrameworkElement
 
             // Crisp dark/surface ring around colored dot (matching iOS 27 node cutout)
             var nodeFill = new SolidColorBrush(nodeCol);
-            var nodeRim = new Pen(new SolidColorBrush(ringCutColor), 2.5);
             double r = NodeRadius + halo * 1.4;
-            dc.DrawEllipse(nodeFill, nodeRim, center, r, r);
+            dc.DrawEllipse(nodeFill, _cachedNodeRimPen, center, r, r);
 
             // Live relative offset readout badge above column while dragging
             if (_draggedBand == i)
@@ -331,9 +393,9 @@ public sealed class EqualizerGraphControl : FrameworkElement
                     badgeText,
                     CultureInfo.CurrentUICulture,
                     FlowDirection.LeftToRight,
-                    new Typeface(new FontFamily("SF Pro Display, Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+                    CachedLabelTypeface,
                     11.5,
-                    new SolidColorBrush(nodeCol),
+                    nodeFill,
                     dpi);
 
                 double pillW = Math.Max(34, badgeFt.Width + 14);
@@ -354,12 +416,6 @@ public sealed class EqualizerGraphControl : FrameworkElement
         var activeLabelBrush = (Brush?)Application.Current.TryFindResource("PrimaryTextBrush")
             ?? Brushes.White;
 
-        var labelTypeface = new Typeface(
-            new FontFamily("SF Pro Display, Inter, Segoe UI Variable Display, Segoe UI"),
-            FontStyles.Normal,
-            FontWeights.SemiBold,
-            FontStretches.Normal);
-
         for (int i = 0; i < 3; i++)
         {
             bool highlighted = _draggedBand == i || _hoveredBand == i;
@@ -367,7 +423,7 @@ public sealed class EqualizerGraphControl : FrameworkElement
                 _labels[i],
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
-                labelTypeface,
+                CachedLabelTypeface,
                 11.5,
                 highlighted ? activeLabelBrush : labelBrush,
                 dpi);

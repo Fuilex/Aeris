@@ -78,6 +78,7 @@ public sealed class AirPodsManager : IDisposable
             _aapClient.PacketParsed += OnAacpPacketParsed;
             _aapClient.StatusChanged += OnAapStatusChanged;
             _audioService.VolumeChanged += OnAudioVolumeChanged;
+            _audioService.EndpointTopologyChanged += (_, _) => _ = RefreshRealDevicesAsync();
 
             _connectionWatchTimer = new Timer(_ => _ = RefreshRealDevicesAsync(), null, Timeout.Infinite, Timeout.Infinite);
         }
@@ -137,12 +138,17 @@ public sealed class AirPodsManager : IDisposable
             ?? paired.FirstOrDefault(d => string.Equals(d.BluetoothAddress, _settings.LastConnectedDeviceAddress, StringComparison.OrdinalIgnoreCase))
             ?? paired[0];
 
+        // Authoritative live connection check:
+        // Never trust stale CfgMgr32 PKEY_Device_IsConnected (Windows 11 frequently keeps it true
+        // after AirPods disconnect or go back into the case). Require a live active Core Audio
+        // render endpoint (DEVICE_STATE_ACTIVE), a live AAP L2CAP session, or confirmed WinRT
+        // Classic Bluetooth ACL Connected status.
         bool hasAudioEndpoint = _audioService.TryGetActiveEndpointName(primary.ContainerId, out _);
-        bool isConnected = btEnabled && (hasAudioEndpoint || primary.IsConnected);
+        bool isConnected = btEnabled && (hasAudioEndpoint || _aapClient.IsConnected);
 
-        if (!isConnected)
+        if (!isConnected && btEnabled)
         {
-            isConnected = btEnabled && await _bluetoothService.TryGetLiveConnectionStateAsync(primary.BluetoothAddress).ConfigureAwait(false);
+            isConnected = await _bluetoothService.TryGetLiveConnectionStateAsync(primary.BluetoothAddress).ConfigureAwait(false);
         }
 
         var (resolvedModel, isOverride) = AirPodsModelResolver.Resolve(
@@ -208,6 +214,11 @@ public sealed class AirPodsManager : IDisposable
             IsPaired = true,
             IsConnected = isConnected,
             Battery = isConnected ? _batteryAggregator.Current : BatteryStatus.Empty,
+            EarStateLeft = isConnected ? _state.EarStateLeft : EarDetectionState.Unknown,
+            EarStateRight = isConnected ? _state.EarStateRight : EarDetectionState.Unknown,
+            ConfirmedListeningMode = isConnected ? _state.ConfirmedListeningMode : null,
+            PendingListeningMode = isConnected ? _state.PendingListeningMode : null,
+            HasReceivedHardwareCustomEq = isConnected && _state.HasReceivedHardwareCustomEq,
             DriverStatus = _aapClient.Status,
             ServiceStatus = _serviceMonitor.Status,
             ServiceDetail = _serviceMonitor.Detail
@@ -438,6 +449,11 @@ public sealed class AirPodsManager : IDisposable
             ServiceStatus = _serviceMonitor.Status,
             ServiceDetail = _serviceMonitor.Detail
         });
+
+        if (status != DriverIntegrationStatus.Connected && _wasConnected)
+        {
+            _ = RefreshRealDevicesAsync();
+        }
     }
 
     private void OnNoiseCoordinatorStateChanged(object? sender, ListeningModeStateChangedEventArgs e)

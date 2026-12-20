@@ -115,6 +115,7 @@ public static class SpringScheduler
     private static readonly List<SpringValue> Active = new();
     private static readonly object Gate = new();
     private static bool _hooked;
+    private static TimeSpan _lastRenderTime = TimeSpan.MinValue;
     private static long _lastTicks;
 
     public static bool ReduceMotionOverride { get; set; }
@@ -132,6 +133,7 @@ public static class SpringScheduler
             if (!_hooked)
             {
                 _hooked = true;
+                _lastRenderTime = TimeSpan.MinValue;
                 _lastTicks = Stopwatch.GetTimestamp();
                 CompositionTarget.Rendering += OnRendering;
             }
@@ -140,13 +142,34 @@ public static class SpringScheduler
 
     private static void OnRendering(object? sender, EventArgs e)
     {
-        long now = Stopwatch.GetTimestamp();
-        double dt = (now - _lastTicks) / (double)Stopwatch.Frequency;
-        _lastTicks = now;
+        double dt;
+        if (e is RenderingEventArgs rea)
+        {
+            // Deduplicate duplicate WPF CompositionTarget.Rendering callbacks fired for the same DWM vsync frame
+            if (rea.RenderingTime == _lastRenderTime)
+                return;
 
-        // Clamp delta time so waking from sleep/stalls never explodes spring energy
-        if (dt <= 0) return;
-        if (dt > 0.05) dt = 0.016667;
+            if (_lastRenderTime == TimeSpan.MinValue)
+            {
+                _lastRenderTime = rea.RenderingTime;
+                _lastTicks = Stopwatch.GetTimestamp();
+                return;
+            }
+
+            dt = (rea.RenderingTime - _lastRenderTime).TotalSeconds;
+            _lastRenderTime = rea.RenderingTime;
+            _lastTicks = Stopwatch.GetTimestamp();
+        }
+        else
+        {
+            long now = Stopwatch.GetTimestamp();
+            dt = (now - _lastTicks) / (double)Stopwatch.Frequency;
+            _lastTicks = now;
+        }
+
+        // Clamp delta time strictly to smooth compositor frame bounds so stalls never cause jumps
+        if (dt <= 0.0005) return;
+        if (dt > 0.033) dt = 0.016667;
 
         List<SpringValue> snapshot;
         lock (Gate)
@@ -154,11 +177,9 @@ public static class SpringScheduler
             snapshot = [.. Active];
         }
 
-        var stillRunning = new List<SpringValue>(snapshot.Count);
         foreach (var s in snapshot)
         {
-            if (s.Step(dt))
-                stillRunning.Add(s);
+            s.Step(dt);
         }
 
         lock (Gate)
@@ -167,6 +188,7 @@ public static class SpringScheduler
             if (Active.Count == 0 && _hooked)
             {
                 _hooked = false;
+                _lastRenderTime = TimeSpan.MinValue;
                 CompositionTarget.Rendering -= OnRendering;
             }
         }

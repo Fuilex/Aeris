@@ -12,6 +12,28 @@ namespace Aeris.App.Views;
 
 public partial class SettingsView : UserControl
 {
+    private static readonly (string Hex, string PreviewHex, string TooltipRu, string TooltipEn)[] BackgroundPresets =
+    [
+        ("", "#1C1E26", "Стандартный", "Default"),
+        ("#0E1B33", "#0E1B33", "Полночь", "Midnight Blue"),
+        ("#090A0E", "#090A0E", "Обсидиан", "Obsidian"),
+        ("#0D2620", "#0D2620", "Изумруд", "Emerald"),
+        ("#1E1230", "#1E1230", "Аметист", "Amethyst"),
+        ("#2A131C", "#2A131C", "Бордо", "Burgundy"),
+        ("#241C14", "#241C14", "Бронза", "Warm Bronze")
+    ];
+
+    private static readonly (string Hex, string TooltipRu, string TooltipEn)[] AccentPresets =
+    [
+        ("#0A84FF", "Синий", "Blue"),
+        ("#5E5CE6", "Индиго", "Indigo"),
+        ("#BF5AF2", "Фиолетовый", "Purple"),
+        ("#FF375F", "Розовый", "Pink"),
+        ("#FF9F0A", "Оранжевый", "Orange"),
+        ("#30D158", "Зелёный", "Green"),
+        ("#32ADE6", "Бирюзовый", "Teal")
+    ];
+
     private AirPodsManager? _manager;
     private bool _isLoading;
 
@@ -59,6 +81,8 @@ public partial class SettingsView : UserControl
 
             LblTransparency.Text = loc.TransparencyLabel;
             LblBlur.Text = loc.BlurIntensityLabel;
+            LblBgColor.Text = loc.BackgroundColorLabel;
+            LblAccentColor.Text = loc.AccentColorLabel;
             LblReduceMotion.Text = loc.ReduceMotionLabel;
             LblPopup.Text = loc.ConnectionPopupLabel;
             LblModelOverride.Text = loc.ModelOverrideLabel;
@@ -116,6 +140,8 @@ public partial class SettingsView : UserControl
             ComboTheme.Items.Add(new ComboBoxItem { Tag = AppThemePreference.Dark, Content = loc.ThemeDark });
             ComboTheme.SelectedIndex = (int)s.Theme;
 
+            TxtBgHex.Text = string.IsNullOrWhiteSpace(s.BackgroundTintHex) ? "" : s.BackgroundTintHex;
+            BuildColorSwatches(s, loc);
             PopulateDeviceOverrides(s, loc);
             RefreshAboutSection(_manager.CurrentState);
         }
@@ -262,6 +288,95 @@ public partial class SettingsView : UserControl
         _manager.Settings.BlurIntensity = e.NewValue;
         _manager.SaveSettings();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnBgHexChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        string raw = TxtBgHex.Text.Trim();
+        if (string.IsNullOrEmpty(raw))
+        {
+            _manager.Settings.BackgroundTintHex = string.Empty;
+            _manager.SaveSettings();
+            BuildColorSwatches(_manager.Settings, Loc.Current);
+            AppearanceChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+        if (DesignSystem.ThemeService.TryParseHexColor(raw, out _))
+        {
+            string norm = raw.StartsWith('#') ? raw.ToUpperInvariant() : "#" + raw.ToUpperInvariant();
+            _manager.Settings.BackgroundTintHex = norm;
+            _manager.SaveSettings();
+            BuildColorSwatches(_manager.Settings, Loc.Current);
+            AppearanceChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void BuildColorSwatches(AppSettings s, Loc loc)
+    {
+        BgSwatchesPanel.Children.Clear();
+        foreach (var p in BackgroundPresets)
+        {
+            bool selected = string.Equals(s.BackgroundTintHex ?? string.Empty, p.Hex, StringComparison.OrdinalIgnoreCase);
+            var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(p.PreviewHex);
+            var swatch = CreateSwatchButton(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, () =>
+            {
+                if (_manager is null) return;
+                _isLoading = true;
+                _manager.Settings.BackgroundTintHex = p.Hex;
+                TxtBgHex.Text = p.Hex;
+                _isLoading = false;
+                _manager.SaveSettings();
+                BuildColorSwatches(_manager.Settings, Loc.Current);
+                AppearanceChanged?.Invoke(this, EventArgs.Empty);
+            });
+            BgSwatchesPanel.Children.Add(swatch);
+        }
+
+        AccentSwatchesPanel.Children.Clear();
+        string curAccent = string.IsNullOrWhiteSpace(s.AccentColorHex) ? "#0A84FF" : s.AccentColorHex;
+        foreach (var p in AccentPresets)
+        {
+            bool selected = string.Equals(curAccent, p.Hex, StringComparison.OrdinalIgnoreCase);
+            var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(p.Hex);
+            var swatch = CreateSwatchButton(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, () =>
+            {
+                if (_manager is null) return;
+                _manager.Settings.AccentColorHex = p.Hex;
+                _manager.SaveSettings();
+                BuildColorSwatches(_manager.Settings, Loc.Current);
+                AppearanceChanged?.Invoke(this, EventArgs.Empty);
+            });
+            AccentSwatchesPanel.Children.Add(swatch);
+        }
+    }
+
+    private static Border CreateSwatchButton(System.Windows.Media.Color fill, bool selected, string tooltip, Action onClick)
+    {
+        var outer = new Border
+        {
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(13),
+            Margin = new Thickness(0, 0, 8, 0),
+            Padding = new Thickness(2.5),
+            Cursor = Cursors.Hand,
+            ToolTip = tooltip,
+            BorderThickness = new Thickness(selected ? 1.8 : 0.8),
+            BorderBrush = selected
+                ? System.Windows.Media.Brushes.White
+                : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF)),
+            Background = System.Windows.Media.Brushes.Transparent
+        };
+
+        outer.Child = new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            Background = new System.Windows.Media.SolidColorBrush(fill)
+        };
+
+        outer.MouseLeftButtonUp += (_, _) => onClick();
+        return outer;
     }
 
     private void OnReduceMotionToggled(object sender, RoutedEventArgs e)

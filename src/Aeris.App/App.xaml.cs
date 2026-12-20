@@ -70,7 +70,12 @@ public partial class App : Application
 
         _manager = new AirPodsManager(isDemoMode: isDemo);
         Loc.Current.Language = _manager.Settings.Language;
-        ThemeService.Apply(_manager.Settings.Theme, _manager.Settings.EnableTransparency, _manager.Settings.BlurIntensity);
+        ThemeService.Apply(
+            _manager.Settings.Theme,
+            _manager.Settings.EnableTransparency,
+            _manager.Settings.BlurIntensity,
+            _manager.Settings.BackgroundTintHex,
+            _manager.Settings.AccentColorHex);
 
         _tray = new TrayIconManager();
         _hotkeys = new GlobalHotkeyService();

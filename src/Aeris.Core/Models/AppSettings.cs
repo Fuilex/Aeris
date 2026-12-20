@@ -23,6 +23,8 @@ public sealed class AppSettings
 
     public bool EnableTransparency { get; set; } = true;
     public double BlurIntensity { get; set; } = 0.85;
+    public string BackgroundTintHex { get; set; } = string.Empty;
+    public string AccentColorHex { get; set; } = "#0A84FF";
     public bool ReduceMotion { get; set; }
     public bool ShowConnectionPopup { get; set; } = true;
 

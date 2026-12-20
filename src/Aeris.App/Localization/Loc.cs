@@ -89,7 +89,10 @@ public sealed class Loc : INotifyPropertyChanged
 
     // Appearance Settings
     public string TransparencyLabel => T("Прозрачность стекла", "Glass Transparency");
-    public string BlurIntensityLabel => T("Интенсивность размытия", "Blur Intensity");
+    public string BlurIntensityLabel => T("Плотность фона", "Background Opacity");
+    public string BackgroundColorLabel => T("Цвет фона", "Background Tint");
+    public string AccentColorLabel => T("Акцентный цвет", "Accent Color");
+    public string CustomHexLabel => T("Свой цвет (HEX)", "Custom HEX");
     public string ReduceMotionLabel => T("Уменьшение движения", "Reduce Motion");
     public string ConnectionPopupLabel => T("Окно при подключении", "Connection Pop-up");
     public string ModelOverrideLabel => T("Изображение модели", "Device Artwork");

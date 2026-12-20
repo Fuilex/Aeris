@@ -159,7 +159,8 @@ public static class CfgMgr32BluetoothReader
                     ContainerId = containerId != Guid.Empty ? containerId : existing.ContainerId,
                     ProductId = pid ?? existing.ProductId,
                     BatteryPercent = battery ?? existing.BatteryPercent,
-                    IsConnected = existing.IsConnected || isConnected
+                    // Never OR stale child-node PKEY_Device_IsConnected flags; only take primary node hint
+                    IsConnected = isPrimary ? isConnected : existing.IsConnected
                 };
             }
         }

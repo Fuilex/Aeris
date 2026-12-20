@@ -14,7 +14,12 @@ public static class ThemeService
         _ => !SystemAppearanceReader.IsSystemLightTheme()
     };
 
-    public static void Apply(AppThemePreference preference, bool enableTransparency, double blurIntensity = 0.85)
+    public static void Apply(
+        AppThemePreference preference,
+        bool enableTransparency,
+        double blurIntensity = 0.85,
+        string? backgroundTintHex = null,
+        string? accentColorHex = null)
     {
         bool isDark = ResolveIsDark(preference);
         bool systemTrans = SystemAppearanceReader.IsSystemTransparencyEnabled();
@@ -22,30 +27,42 @@ public static class ThemeService
 
         var res = Application.Current.Resources;
 
+        bool hasCustomBg = TryParseHexColor(backgroundTintHex, out Color customBg);
+        Color accent = TryParseHexColor(accentColorHex, out Color parsedAccent)
+            ? parsedAccent
+            : (isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
+        Color accentLight = ShiftBrightness(accent, +0.22);
+        Color accentHover = ShiftBrightness(accent, +0.14);
+        Color accentDark = ShiftBrightness(accent, -0.18);
+
         // Luminous translucent tint over Windows 11 Desktop Acrylic (DWMSBT_TRANSIENTWINDOW):
         // lets wallpaper color breathe softly like macOS Tahoe Control Center while keeping razor-sharp contrast.
-        byte darkTop = useAcrylic ? (byte)Math.Clamp(72 + blurIntensity * 48, 72, 128) : (byte)255;
-        byte darkMid = useAcrylic ? (byte)Math.Clamp(86 + blurIntensity * 50, 86, 144) : (byte)255;
-        byte darkBot = useAcrylic ? (byte)Math.Clamp(102 + blurIntensity * 52, 102, 162) : (byte)255;
+        byte darkTop = useAcrylic ? (byte)Math.Clamp(64 + blurIntensity * 124, 64, 212) : (byte)255;
+        byte darkMid = useAcrylic ? (byte)Math.Clamp(78 + blurIntensity * 124, 78, 224) : (byte)255;
+        byte darkBot = useAcrylic ? (byte)Math.Clamp(92 + blurIntensity * 124, 92, 236) : (byte)255;
 
-        byte lightTop = useAcrylic ? (byte)Math.Clamp(142 + blurIntensity * 54, 142, 204) : (byte)255;
-        byte lightBot = useAcrylic ? (byte)Math.Clamp(168 + blurIntensity * 52, 168, 224) : (byte)255;
+        byte lightTop = useAcrylic ? (byte)Math.Clamp(128 + blurIntensity * 96, 128, 232) : (byte)255;
+        byte lightBot = useAcrylic ? (byte)Math.Clamp(152 + blurIntensity * 88, 152, 242) : (byte)255;
 
         if (isDark)
         {
-            SetBrush(res, "AccentBrush", Color.FromRgb(0x0A, 0x84, 0xFF));
-            SetBrush(res, "AccentHoverBrush", Color.FromRgb(0x34, 0x9F, 0xFF));
+            SetBrush(res, "AccentBrush", accent);
+            SetBrush(res, "AccentHoverBrush", accentHover);
             SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x30, 0xD1, 0x58));
             SetBrush(res, "BatteryGreenBrush", Color.FromRgb(0x30, 0xD1, 0x58));
             SetBrush(res, "BatteryAmberBrush", Color.FromRgb(0xFF, 0x9F, 0x0A));
             SetBrush(res, "BatteryRedBrush", Color.FromRgb(0xFF, 0x45, 0x3A));
 
+            Color bgTop = hasCustomBg ? ShiftBrightness(customBg, +0.04) : Color.FromRgb(0x13, 0x14, 0x1A);
+            Color bgMid = hasCustomBg ? customBg : Color.FromRgb(0x16, 0x17, 0x1D);
+            Color bgBot = hasCustomBg ? ShiftBrightness(customBg, -0.06) : Color.FromRgb(0x11, 0x12, 0x17);
+
             res["WindowTintBrush"] = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromArgb(darkTop, 0x13, 0x14, 0x1A), 0.0),
-                    new(Color.FromArgb(darkMid, 0x16, 0x17, 0x1D), 0.48),
-                    new(Color.FromArgb(darkBot, 0x11, 0x12, 0x17), 1.0)
+                    new(Color.FromArgb(darkTop, bgTop.R, bgTop.G, bgTop.B), 0.0),
+                    new(Color.FromArgb(darkMid, bgMid.R, bgMid.G, bgMid.B), 0.48),
+                    new(Color.FromArgb(darkBot, bgBot.R, bgBot.G, bgBot.B), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
 
@@ -83,7 +100,7 @@ public static class ThemeService
             SetBrush(res, "ModeInactiveIconBrush", Color.FromArgb(0xEE, 0xF5, 0xF5, 0xF7));
             SetBrush(res, "ModeActiveIconBrush", Colors.White);
             SetBrush(res, "HeroGlowBrush", Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "ButtonPrimaryBrush", Color.FromRgb(0x0A, 0x84, 0xFF));
+            SetBrush(res, "ButtonPrimaryBrush", accent);
             SetBrush(res, "ButtonPrimaryTextBrush", Colors.White);
 
             res["WindowRimBrush"] = MakeVerticalRim(0x48, 0x14, 0x0C, 0x22, Colors.White);
@@ -92,18 +109,21 @@ public static class ThemeService
         }
         else
         {
-            SetBrush(res, "AccentBrush", Color.FromRgb(0x00, 0x7A, 0xFF));
-            SetBrush(res, "AccentHoverBrush", Color.FromRgb(0x1A, 0x88, 0xFF));
+            SetBrush(res, "AccentBrush", accent);
+            SetBrush(res, "AccentHoverBrush", accentHover);
             SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x34, 0xC7, 0x59));
             SetBrush(res, "BatteryGreenBrush", Color.FromRgb(0x34, 0xC7, 0x59));
             SetBrush(res, "BatteryAmberBrush", Color.FromRgb(0xFF, 0x95, 0x00));
             SetBrush(res, "BatteryRedBrush", Color.FromRgb(0xFF, 0x3B, 0x30));
 
+            Color lTop = hasCustomBg ? BlendLightTint(customBg, 0.80) : Color.FromRgb(0xF6, 0xF6, 0xFA);
+            Color lBot = hasCustomBg ? BlendLightTint(customBg, 0.72) : Color.FromRgb(0xEE, 0xEF, 0xF4);
+
             res["WindowTintBrush"] = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromArgb(lightTop, 0xF6, 0xF6, 0xFA), 0.0),
-                    new(Color.FromArgb(lightBot, 0xEE, 0xEF, 0xF4), 1.0)
+                    new(Color.FromArgb(lightTop, lTop.R, lTop.G, lTop.B), 0.0),
+                    new(Color.FromArgb(lightBot, lBot.R, lBot.G, lBot.B), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
 
@@ -141,7 +161,7 @@ public static class ThemeService
             SetBrush(res, "ModeInactiveIconBrush", Color.FromRgb(0x1D, 0x1D, 0x1F));
             SetBrush(res, "ModeActiveIconBrush", Colors.White);
             SetBrush(res, "HeroGlowBrush", Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "ButtonPrimaryBrush", Color.FromRgb(0x00, 0x7A, 0xFF));
+            SetBrush(res, "ButtonPrimaryBrush", accent);
             SetBrush(res, "ButtonPrimaryTextBrush", Colors.White);
 
             res["WindowRimBrush"] = MakeVerticalRim(0xCC, 0x55, 0x33, 0x55, Colors.White);
@@ -152,13 +172,56 @@ public static class ThemeService
         res["ActivePillBrush"] = new LinearGradientBrush(
             new GradientStopCollection
             {
-                new(isDark ? Color.FromRgb(0x3C, 0xA9, 0xFF) : Color.FromRgb(0x28, 0x99, 0xFF), 0.0),
-                new(isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF), 0.52),
-                new(isDark ? Color.FromRgb(0x00, 0x66, 0xE0) : Color.FromRgb(0x00, 0x60, 0xD4), 1.0)
+                new(accentLight, 0.0),
+                new(accent, 0.52),
+                new(accentDark, 1.0)
             },
             new Point(0, 0), new Point(0, 1));
 
         res["ActivePillRimBrush"] = MakeVerticalRim(0x9A, 0x2E, 0x22, 0x44, Colors.White);
+    }
+
+    public static bool TryParseHexColor(string? hex, out Color color)
+    {
+        color = default;
+        if (string.IsNullOrWhiteSpace(hex)) return false;
+        string s = hex.Trim();
+        if (!s.StartsWith('#')) s = "#" + s;
+        if (s.Length != 7) return false;
+        try
+        {
+            color = (Color)ColorConverter.ConvertFromString(s);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static Color ShiftBrightness(Color c, double delta)
+    {
+        if (delta >= 0)
+        {
+            return Color.FromRgb(
+                (byte)Math.Clamp(c.R + (255 - c.R) * delta, 0, 255),
+                (byte)Math.Clamp(c.G + (255 - c.G) * delta, 0, 255),
+                (byte)Math.Clamp(c.B + (255 - c.B) * delta, 0, 255));
+        }
+        double factor = 1.0 + delta;
+        return Color.FromRgb(
+            (byte)Math.Clamp(c.R * factor, 0, 255),
+            (byte)Math.Clamp(c.G * factor, 0, 255),
+            (byte)Math.Clamp(c.B * factor, 0, 255));
+    }
+
+    private static Color BlendLightTint(Color tint, double whiteRatio)
+    {
+        double t = 1.0 - Math.Clamp(whiteRatio, 0.0, 1.0);
+        return Color.FromRgb(
+            (byte)Math.Clamp(248 * whiteRatio + tint.R * t, 0, 255),
+            (byte)Math.Clamp(249 * whiteRatio + tint.G * t, 0, 255),
+            (byte)Math.Clamp(252 * whiteRatio + tint.B * t, 0, 255));
     }
 
     private static void SetBrush(ResourceDictionary res, string key, Color color)

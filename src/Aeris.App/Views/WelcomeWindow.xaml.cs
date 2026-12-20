@@ -199,7 +199,12 @@ public partial class WelcomeWindow : Window
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
 
-        ThemeService.Apply(_manager.Settings.Theme, _manager.Settings.EnableTransparency, _manager.Settings.BlurIntensity);
+        ThemeService.Apply(
+            _manager.Settings.Theme,
+            _manager.Settings.EnableTransparency,
+            _manager.Settings.BlurIntensity,
+            _manager.Settings.BackgroundTintHex,
+            _manager.Settings.AccentColorHex);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
         NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
 

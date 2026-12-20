@@ -22,6 +22,7 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
     private bool _disposed;
 
     public event EventHandler<VolumeState>? VolumeChanged;
+    public event EventHandler? EndpointTopologyChanged;
 
     public VolumeState CurrentState { get; private set; } = new(0f, false, false, null);
 
@@ -256,16 +257,19 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
     void CoreAudioInterop.IMMNotificationClient.OnDeviceStateChanged(string pwstrDeviceId, uint dwNewState)
     {
         lock (_gate) RebindEndpointLocked();
+        EndpointTopologyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     void CoreAudioInterop.IMMNotificationClient.OnDeviceAdded(string pwstrDeviceId)
     {
         lock (_gate) RebindEndpointLocked();
+        EndpointTopologyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     void CoreAudioInterop.IMMNotificationClient.OnDeviceRemoved(string pwstrDeviceId)
     {
         lock (_gate) RebindEndpointLocked();
+        EndpointTopologyChanged?.Invoke(this, EventArgs.Empty);
     }
 
     void CoreAudioInterop.IMMNotificationClient.OnDefaultDeviceChanged(CoreAudioInterop.EDataFlow flow, CoreAudioInterop.ERole role, string pwstrDefaultDeviceId)
