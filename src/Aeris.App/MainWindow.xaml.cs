@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -39,6 +40,11 @@ public partial class MainWindow : Window
     private string? _loadedHeroPath;
     private AirPodsModel _lastRenderedModel = AirPodsModel.Unknown;
     private CancellationTokenSource? _toastCts;
+
+    // Smooth GPU-composited ambient aura animation (active ONLY while window is visible)
+    private readonly Stopwatch _auraClock = Stopwatch.StartNew();
+    private bool _isAuraHooked;
+    private TimeSpan _lastAuraRenderTime = TimeSpan.MinValue;
 
     public MainWindow(
         AirPodsManager manager,
@@ -95,6 +101,7 @@ public partial class MainWindow : Window
             VolumeSlider.SetState(v.Level, v.IsMuted, v.IsAvailable);
         };
         Closing += OnWindowClosing;
+        Closed += (_, _) => SetAuraAnimationRunning(false);
     }
 
     public void SetAllowRealClose() => _allowRealClose = true;
@@ -117,13 +124,97 @@ public partial class MainWindow : Window
             _manager.Settings.EnableTransparency,
             _manager.Settings.BlurIntensity,
             _manager.Settings.BackgroundTintHex,
-            _manager.Settings.AccentColorHex);
+            _manager.Settings.AccentColorHex,
+            _manager.Settings.BackgroundStyle);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
         NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
+        UpdateAmbientAura(isDark);
         ModeBar.RefreshTheme();
         VolumeSlider.RefreshTheme();
         EqualizerPanel.RefreshTheme();
         RenderDeviceState(_manager.CurrentState);
+    }
+
+    private void UpdateAmbientAura(bool isDark)
+    {
+        var palette = ThemeService.GetAuraPalette(
+            _manager.Settings.BackgroundStyle,
+            _manager.Settings.AccentColorHex,
+            isDark);
+
+        if (!palette.ShowOrbs)
+        {
+            AmbientAuraCanvas.Visibility = Visibility.Collapsed;
+            SetAuraAnimationRunning(false);
+            return;
+        }
+
+        byte c1Center = isDark ? (byte)0x5C : (byte)0x30;
+        byte c1Mid = isDark ? (byte)0x20 : (byte)0x12;
+        byte c2Center = isDark ? (byte)0x4A : (byte)0x28;
+        byte c2Mid = isDark ? (byte)0x1A : (byte)0x0E;
+
+        AuraOrb1.Fill = CreateAuraOrbBrush(palette.Orb1, c1Center, c1Mid);
+        AuraOrb2.Fill = CreateAuraOrbBrush(palette.Orb2, c2Center, c2Mid);
+        AmbientAuraCanvas.Visibility = Visibility.Visible;
+
+        bool shouldAnimate = IsVisible
+            && _manager.Settings.AnimatedBackground
+            && !SpringScheduler.ShouldReduceMotion;
+        SetAuraAnimationRunning(shouldAnimate);
+
+        if (!shouldAnimate)
+        {
+            // Balanced studio lighting rest position when animation is off
+            AuraOrb1Move.X = 18;
+            AuraOrb1Move.Y = 10;
+            AuraOrb2Move.X = -14;
+            AuraOrb2Move.Y = -12;
+        }
+    }
+
+    private static RadialGradientBrush CreateAuraOrbBrush(Color color, byte centerAlpha, byte midAlpha)
+    {
+        var brush = new RadialGradientBrush(new GradientStopCollection
+        {
+            new(Color.FromArgb(centerAlpha, color.R, color.G, color.B), 0.0),
+            new(Color.FromArgb(midAlpha, color.R, color.G, color.B), 0.46),
+            new(Color.FromArgb(0x00, color.R, color.G, color.B), 1.0)
+        });
+        brush.Freeze();
+        return brush;
+    }
+
+    private void SetAuraAnimationRunning(bool run)
+    {
+        if (run && !_isAuraHooked)
+        {
+            _isAuraHooked = true;
+            _lastAuraRenderTime = TimeSpan.MinValue;
+            CompositionTarget.Rendering += OnAuraRendering;
+        }
+        else if (!run && _isAuraHooked)
+        {
+            _isAuraHooked = false;
+            CompositionTarget.Rendering -= OnAuraRendering;
+        }
+    }
+
+    private void OnAuraRendering(object? sender, EventArgs e)
+    {
+        if (e is RenderingEventArgs re)
+        {
+            if (re.RenderingTime == _lastAuraRenderTime)
+                return;
+            _lastAuraRenderTime = re.RenderingTime;
+        }
+
+        double t = _auraClock.Elapsed.TotalSeconds;
+        AuraOrb1Move.X = Math.Sin(t * 0.34) * 52.0 + 14.0;
+        AuraOrb1Move.Y = Math.Cos(t * 0.25) * 34.0 + 8.0;
+
+        AuraOrb2Move.X = Math.Cos(t * 0.28) * 46.0 - 12.0;
+        AuraOrb2Move.Y = Math.Sin(t * 0.32) * 42.0 - 10.0;
     }
 
     public void ShowFromTrayAnimated()
@@ -142,6 +233,7 @@ public partial class MainWindow : Window
 
     public void HideToTrayAnimated()
     {
+        SetAuraAnimationRunning(false);
         if (!IsVisible) return;
         Hide();
     }

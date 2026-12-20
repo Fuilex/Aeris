@@ -33,6 +33,7 @@ public sealed class AirPodsManager : IDisposable
     private AirPodsModel? _lastAapModel;
     private bool _wasConnected;
     private DateTimeOffset _lastAapAttemptUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _otherDeviceToastSnoozeUntilUtc = DateTimeOffset.MinValue;
     private bool _disposed;
 
     public bool IsDemoMode { get; }
@@ -47,6 +48,7 @@ public sealed class AirPodsManager : IDisposable
     public event EventHandler<AirPodsDeviceState>? DeviceConnected;
     public event EventHandler<AirPodsDeviceState>? DeviceDisconnected;
     public event EventHandler<(AirPodsDeviceState State, int Percent)>? LowBatteryAlert;
+    public event EventHandler<AirPodsDeviceState>? ConnectedToOtherDeviceDetected;
     public event EventHandler<string>? StatusMessageRequested;
 
     public AirPodsManager(bool isDemoMode)
@@ -133,23 +135,19 @@ public sealed class AirPodsManager : IDisposable
             return;
         }
 
-        var primary = paired.FirstOrDefault(d => _audioService.TryGetActiveEndpointName(d.ContainerId, out _))
-            ?? paired.FirstOrDefault(d => d.IsConnected)
+        var primary = paired.FirstOrDefault(d => _audioService.TryGetActiveEndpointName(d.ContainerId, d.FriendlyName, out _))
             ?? paired.FirstOrDefault(d => string.Equals(d.BluetoothAddress, _settings.LastConnectedDeviceAddress, StringComparison.OrdinalIgnoreCase))
+            ?? paired.FirstOrDefault(d => d.IsConnected)
             ?? paired[0];
 
-        // Authoritative live connection check:
-        // Never trust stale CfgMgr32 PKEY_Device_IsConnected (Windows 11 frequently keeps it true
-        // after AirPods disconnect or go back into the case). Require a live active Core Audio
-        // render endpoint (DEVICE_STATE_ACTIVE), a live AAP L2CAP session, or confirmed WinRT
-        // Classic Bluetooth ACL Connected status.
-        bool hasAudioEndpoint = _audioService.TryGetActiveEndpointName(primary.ContainerId, out _);
+        // Authoritative zero-paging live connection check:
+        // NEVER call BluetoothDevice.FromBluetoothAddressAsync() inside the polling loop —
+        // on Windows 11 it pages the AirPods over Classic Bluetooth every poll, stealing the ACL
+        // link from iPhone for ~3 s and causing disconnects/empty UI.
+        // An AirPods headset is actively connected to Windows iff its Core Audio render endpoint
+        // is DEVICE_STATE_ACTIVE or our live AAP L2CAP session is open.
+        bool hasAudioEndpoint = _audioService.TryGetActiveEndpointName(primary.ContainerId, primary.FriendlyName, out _);
         bool isConnected = btEnabled && (hasAudioEndpoint || _aapClient.IsConnected);
-
-        if (!isConnected && btEnabled)
-        {
-            isConnected = await _bluetoothService.TryGetLiveConnectionStateAsync(primary.BluetoothAddress).ConfigureAwait(false);
-        }
 
         var (resolvedModel, isOverride) = AirPodsModelResolver.Resolve(
             primary.BluetoothAddress,
@@ -186,7 +184,7 @@ public sealed class AirPodsManager : IDisposable
 
             if (_serviceMonitor.Status == AerisServiceStatus.Running && !_aapClient.IsConnected)
             {
-                _ = EnsureAapConnectedAsync(primary.BluetoothAddress);
+                _ = EnsureAapConnectedAsync(primary.BluetoothAddress, forceImmediate: !_wasConnected);
             }
         }
         else if (_wasConnected)
@@ -229,6 +227,7 @@ public sealed class AirPodsManager : IDisposable
         if (isConnected && !_wasConnected)
         {
             _wasConnected = true;
+            _otherDeviceToastSnoozeUntilUtc = DateTimeOffset.MinValue;
             DeviceConnected?.Invoke(this, nextState);
         }
         else if (!isConnected && _wasConnected)
@@ -323,7 +322,7 @@ public sealed class AirPodsManager : IDisposable
             _mediaService.UpdateEarState(earL, earR, caps.IsOverEarSingleBattery);
         }
 
-        UpdateState(_state with
+        var nextBleState = _state with
         {
             ResolvedModel = model,
             DetectedColor = color,
@@ -332,7 +331,23 @@ public sealed class AirPodsManager : IDisposable
             Battery = bat,
             EarStateLeft = useBleEar ? earL : _state.EarStateLeft,
             EarStateRight = useBleEar ? earR : _state.EarStateRight
-        });
+        };
+
+        UpdateState(nextBleState);
+
+        // Detect AirPods actively worn in-ear while connected to another device (e.g., iPhone)
+        // and offer a non-intrusive right-side banner to switch them to this PC.
+        bool wornNearPc = (d.IsLeftInEar || d.IsRightInEar) && e.Rssi >= -82;
+        if (_settings.NotifyOnOtherDevice &&
+            nextBleState.IsPaired &&
+            nextBleState.IsBluetoothEnabled &&
+            !nextBleState.IsConnected &&
+            wornNearPc &&
+            DateTimeOffset.UtcNow >= _otherDeviceToastSnoozeUntilUtc)
+        {
+            _otherDeviceToastSnoozeUntilUtc = DateTimeOffset.UtcNow.AddMinutes(5);
+            ConnectedToOtherDeviceDetected?.Invoke(this, nextBleState);
+        }
 
         CheckLowBattery(caps.IsOverEarSingleBattery);
     }
@@ -644,6 +659,40 @@ public sealed class AirPodsManager : IDisposable
             return;
         }
         _audioService.ToggleMute();
+    }
+
+    public void SnoozeOtherDeviceNotification(TimeSpan duration)
+    {
+        _otherDeviceToastSnoozeUntilUtc = DateTimeOffset.UtcNow + duration;
+    }
+
+    public async Task<bool> ConnectToPcFromToastAsync()
+    {
+        if (IsDemoMode && _demoProvider is not null)
+        {
+            if (_demoProvider.IsDisconnected)
+            {
+                _demoProvider.ToggleDisconnected();
+                ApplyDemoPresetInternal(_demoProvider.CurrentIndex, fireConnectEvent: true);
+            }
+            return true;
+        }
+
+        if (_state.IsConnected) return true;
+        if (string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+        {
+            BluetoothDeviceService.OpenWindowsBluetoothSettings();
+            return false;
+        }
+
+        bool ok = await _bluetoothService.RequestReconnectAsync(_state.BluetoothAddress).ConfigureAwait(false);
+        await Task.Delay(700).ConfigureAwait(false);
+        await RefreshRealDevicesAsync().ConfigureAwait(false);
+        if (!ok && !_state.IsConnected)
+        {
+            BluetoothDeviceService.OpenWindowsBluetoothSettings();
+        }
+        return _state.IsConnected;
     }
 
     public async Task ConnectOrOpenSettingsAsync()

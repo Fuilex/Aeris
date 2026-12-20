@@ -204,7 +204,8 @@ public partial class WelcomeWindow : Window
             _manager.Settings.EnableTransparency,
             _manager.Settings.BlurIntensity,
             _manager.Settings.BackgroundTintHex,
-            _manager.Settings.AccentColorHex);
+            _manager.Settings.AccentColorHex,
+            _manager.Settings.BackgroundStyle);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
         NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
 

@@ -90,6 +90,13 @@ public sealed class Loc : INotifyPropertyChanged
     // Appearance Settings
     public string TransparencyLabel => T("Прозрачность стекла", "Glass Transparency");
     public string BlurIntensityLabel => T("Плотность фона", "Background Opacity");
+    public string AnimatedBackgroundLabel => T("Живой фон", "Animated Aura");
+    public string BackgroundStyleLabel => T("Стиль фона", "Background Style");
+    public string StyleAuroraBlue => T("Сапфир", "Sapphire");
+    public string StyleNorthern => T("Сияние", "Northern");
+    public string StyleTwilight => T("Сумерки", "Twilight");
+    public string StyleEmber => T("Закат", "Ember");
+    public string StylePureGlass => T("Стекло", "Glass");
     public string BackgroundColorLabel => T("Цвет фона", "Background Tint");
     public string AccentColorLabel => T("Акцентный цвет", "Accent Color");
     public string CustomHexLabel => T("Свой цвет (HEX)", "Custom HEX");
@@ -109,8 +116,16 @@ public sealed class Loc : INotifyPropertyChanged
     // Notifications Settings
     public string NotifyConnect => T("При подключении", "On Connect");
     public string NotifyDisconnect => T("При отключении", "On Disconnect");
+    public string NotifyOtherDevice => T("На другом устройстве", "Connected Elsewhere");
     public string NotifyLowBattery => T("Низкий заряд", "Low Battery Alert");
     public string LowBatteryThreshold => T("Порог уведомления", "Alert Threshold");
+
+    // Other-Device Handoff Banner
+    public string OtherDeviceStatus => T("Подключены к другому устройству", "Connected to another device");
+    public string OtherDeviceQuestion => T("Подключить к этому ПК?", "Connect to this PC?");
+    public string ConnectToPcButton => T("Подключить к ПК", "Connect to PC");
+    public string ConnectingToPc => T("Подключение…", "Connecting…");
+    public string LaterButton => T("Позже", "Later");
 
     // About
     public string AboutDeviceName => T("Имя", "Name");

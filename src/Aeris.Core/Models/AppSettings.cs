@@ -23,6 +23,8 @@ public sealed class AppSettings
 
     public bool EnableTransparency { get; set; } = true;
     public double BlurIntensity { get; set; } = 0.85;
+    public bool AnimatedBackground { get; set; } = true;
+    public string BackgroundStyle { get; set; } = "aurora-blue";
     public string BackgroundTintHex { get; set; } = string.Empty;
     public string AccentColorHex { get; set; } = "#0A84FF";
     public bool ReduceMotion { get; set; }
@@ -35,6 +37,7 @@ public sealed class AppSettings
     public bool NotifyOnConnect { get; set; } = true;
     public bool NotifyOnDisconnect { get; set; } = true;
     public bool NotifyOnLowBattery { get; set; } = true;
+    public bool NotifyOnOtherDevice { get; set; } = true;
     public int LowBatteryThreshold { get; set; } = 20;
 
     public string? LastConnectedDeviceAddress { get; set; }

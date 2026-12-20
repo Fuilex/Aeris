@@ -118,43 +118,33 @@
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <!-- Background Color Swatches + Custom HEX -->
+                        <Grid Height="44">
+                            <TextBlock x:Name="LblAnimatedBg" Text="Живой фон" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleAnimatedBg" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnAnimatedBgToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Curated Glass & Aura Style Preview Tiles -->
                         <StackPanel Margin="0,10,0,10">
-                            <Grid Margin="0,0,0,8">
-                                <TextBlock x:Name="LblBgColor" Text="Цвет фона" VerticalAlignment="Center"
-                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                                <Border CornerRadius="8"
-                                        Background="{DynamicResource SurfaceMutedBrush}"
-                                        BorderBrush="{DynamicResource GlassRimBrush}"
-                                        BorderThickness="0.7"
-                                        Padding="8,3"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center">
-                                    <TextBox x:Name="TxtBgHex"
-                                             Width="74"
-                                             MaxLength="7"
-                                             Background="Transparent"
-                                             BorderThickness="0"
-                                             FontFamily="Consolas, Segoe UI"
-                                             FontSize="12"
-                                             Foreground="{DynamicResource PrimaryTextBrush}"
-                                             CaretBrush="{DynamicResource AccentBrush}"
-                                             VerticalContentAlignment="Center"
-                                             ToolTip="#RRGGBB"
-                                             TextChanged="OnBgHexChanged" />
-                                </Border>
-                            </Grid>
-                            <StackPanel x:Name="BgSwatchesPanel" Orientation="Horizontal" />
+                            <TextBlock x:Name="LblBgStyle" Text="Стиль фона" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       Margin="0,0,0,9" />
+                            <UniformGrid x:Name="BgStyleGrid" Columns="5" />
                         </StackPanel>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <!-- Accent Color Swatches -->
-                        <StackPanel Margin="0,10,0,10">
+                        <!-- macOS-style Minimal Accent Color Dots -->
+                        <Grid Height="46">
                             <TextBlock x:Name="LblAccentColor" Text="Акцентный цвет" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
-                                       Margin="0,0,0,8" />
-                            <StackPanel x:Name="AccentSwatchesPanel" Orientation="Horizontal" />
-                        </StackPanel>
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel x:Name="AccentSwatchesPanel"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center" />
+                        </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
@@ -281,6 +271,15 @@
                             <ToggleButton x:Name="ToggleNotifyConnect" Style="{StaticResource AppleToggleSwitchStyle}"
                                           HorizontalAlignment="Right" VerticalAlignment="Center"
                                           Click="OnNotifyConnectToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="44">
+                            <TextBlock x:Name="LblNotifyOtherDevice" Text="На другом устройстве" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleNotifyOtherDevice" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnNotifyOtherDeviceToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 

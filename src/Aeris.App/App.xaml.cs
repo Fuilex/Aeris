@@ -75,13 +75,16 @@ public partial class App : Application
             _manager.Settings.EnableTransparency,
             _manager.Settings.BlurIntensity,
             _manager.Settings.BackgroundTintHex,
-            _manager.Settings.AccentColorHex);
+            _manager.Settings.AccentColorHex,
+            _manager.Settings.BackgroundStyle);
 
         _tray = new TrayIconManager();
         _hotkeys = new GlobalHotkeyService();
 
         _popupWindow = new ConnectionPopupWindow();
         _popupWindow.OpenMainRequested += (_, _) => _mainWindow?.ShowFromTrayAnimated();
+        _popupWindow.ConnectToPcRequested += async (_, _) => await HandleConnectFromOtherDeviceToastAsync();
+        _popupWindow.OtherDeviceDismissed += (_, _) => _manager?.SnoozeOtherDeviceNotification(TimeSpan.FromMinutes(10));
 
         _mainWindow = new MainWindow(
             _manager,
@@ -113,6 +116,13 @@ public partial class App : Application
         {
             if (_manager.Settings.ShowConnectionPopup && _manager.Settings.NotifyOnConnect)
                 ShowConnectionPopup(state);
+            else if (_popupWindow?.IsShowingOtherDevicePrompt == true)
+                _popupWindow.Dismiss();
+        });
+        _manager.ConnectedToOtherDeviceDetected += (_, state) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_manager.Settings.NotifyOnOtherDevice)
+                ShowOtherDevicePopup(state);
         });
         _manager.LowBatteryAlert += (_, args) => Dispatcher.BeginInvoke(() =>
         {
@@ -180,6 +190,46 @@ public partial class App : Application
             _manager.Settings.Theme,
             _manager.Settings.EnableTransparency,
             _manager.Settings.BlurIntensity);
+    }
+
+    private void ShowOtherDevicePopup(AirPodsDeviceState state)
+    {
+        if (_popupWindow is null || _manager is null) return;
+        _popupWindow.ShowConnectedToOtherDevice(
+            state,
+            _manager.AssetManager,
+            _manager.Settings.Theme,
+            _manager.Settings.EnableTransparency);
+    }
+
+    private async Task HandleConnectFromOtherDeviceToastAsync()
+    {
+        if (_manager is null || _popupWindow is null) return;
+        bool connected = await _manager.ConnectToPcFromToastAsync();
+        if (connected)
+        {
+            if (!_manager.Settings.ShowConnectionPopup || !_manager.Settings.NotifyOnConnect)
+                _popupWindow.Dismiss();
+        }
+        else
+        {
+            // Give Windows a brief moment for audio endpoint arrival, then cleanly close prompt
+            await Task.Delay(2500);
+            if (_popupWindow.IsShowingOtherDevicePrompt)
+            {
+                if (_manager.CurrentState.IsConnected)
+                {
+                    if (_manager.Settings.ShowConnectionPopup && _manager.Settings.NotifyOnConnect)
+                        ShowConnectionPopup(_manager.CurrentState);
+                    else
+                        _popupWindow.Dismiss();
+                }
+                else
+                {
+                    _popupWindow.Dismiss();
+                }
+            }
+        }
     }
 
     private void UpdateTrayVisuals(AirPodsDeviceState state)

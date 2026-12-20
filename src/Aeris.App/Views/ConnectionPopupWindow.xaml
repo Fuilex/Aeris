@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Width="390" Height="156"
+        Width="396" Height="152"
         WindowStyle="None"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
@@ -18,64 +18,106 @@
             Background="{DynamicResource WindowTintBrush}"
             BorderThickness="0"
             ClipToBounds="True"
-            Cursor="Hand"
-            RenderTransformOrigin="0.5,1.0"
             MouseLeftButtonUp="OnCardClicked"
             MouseEnter="OnMouseEnter"
             MouseLeave="OnMouseLeave">
-        <Border.RenderTransform>
-            <TransformGroup>
-                <ScaleTransform x:Name="RootScale" ScaleX="0.94" ScaleY="0.94" />
-                <TranslateTransform x:Name="RootTranslate" Y="24" />
-            </TransformGroup>
-        </Border.RenderTransform>
+        <Grid>
+            <!-- Subtle glass specular top highlight -->
+            <Rectangle IsHitTestVisible="False"
+                       VerticalAlignment="Top"
+                       Height="76"
+                       Fill="{DynamicResource TopGlassSheenBrush}" />
 
-        <Grid Margin="18,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="108" />
-                <ColumnDefinition Width="14" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+            <!-- Top-right dismiss button -->
+            <Button x:Name="BtnClosePopup"
+                    Style="{StaticResource HeaderIconButtonStyle}"
+                    Width="24" Height="24"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,10,10,0"
+                    Panel.ZIndex="10"
+                    Click="OnCloseButtonClick">
+                <Path Data="{StaticResource IconClose}"
+                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                      StrokeThickness="1.8"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"
+                      Width="8.5" Height="8.5" Stretch="Uniform" />
+            </Button>
 
-            <!-- Hero AirPods thumbnail -->
-            <Image x:Name="HeroImage"
-                   Grid.Column="0"
-                   Stretch="Uniform"
-                   RenderOptions.BitmapScalingMode="HighQuality"
-                   VerticalAlignment="Center"
-                   HorizontalAlignment="Center"
-                   Opacity="0"
-                   RenderTransformOrigin="0.5,0.5">
-                <Image.RenderTransform>
-                    <ScaleTransform x:Name="HeroScale" ScaleX="0.88" ScaleY="0.88" />
-                </Image.RenderTransform>
-            </Image>
+            <Grid Margin="18,16,18,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-            <!-- Name, status & battery summary -->
-            <StackPanel x:Name="InfoPanel"
-                        Grid.Column="2"
-                        VerticalAlignment="Center"
-                        Opacity="0">
-                <TextBlock x:Name="DeviceNameText"
-                           Text="AirPods Pro"
-                           FontFamily="{DynamicResource AerisDisplayFont}"
-                           FontSize="19"
-                           FontWeight="SemiBold"
-                           TextTrimming="CharacterEllipsis"
-                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                <!-- Hero AirPods thumbnail -->
+                <Image x:Name="HeroImage"
+                       Grid.Column="0"
+                       Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       VerticalAlignment="Center"
+                       HorizontalAlignment="Center" />
 
-                <StackPanel Orientation="Horizontal" Margin="0,3,0,12">
-                    <Ellipse Width="7" Height="7" Fill="{DynamicResource BatteryGreenBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <TextBlock x:Name="StatusText"
-                               Text="Подключено"
-                               FontFamily="{DynamicResource AerisTextFont}"
-                               FontSize="13"
-                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                <!-- Right content column -->
+                <StackPanel x:Name="InfoPanel"
+                            Grid.Column="2"
+                            VerticalAlignment="Center">
+                    <TextBlock x:Name="DeviceNameText"
+                               Text="AirPods Pro"
+                               FontFamily="{DynamicResource AerisDisplayFont}"
+                               FontSize="17.5"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="0,0,24,0"
+                               Foreground="{DynamicResource PrimaryTextBrush}" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,3,0,10">
+                        <Ellipse x:Name="StatusDot"
+                                 Width="7" Height="7"
+                                 Fill="{DynamicResource BatteryGreenBrush}"
+                                 VerticalAlignment="Center"
+                                 Margin="0,0,6,0" />
+                        <TextBlock x:Name="StatusText"
+                                   Text="Подключено"
+                                   FontFamily="{DynamicResource AerisTextFont}"
+                                   FontSize="12.5"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                    </StackPanel>
+
+                    <!-- Mode 1: Connected battery summary pills -->
+                    <WrapPanel x:Name="BatteryPills" Orientation="Horizontal" />
+
+                    <!-- Mode 2: Connected to another device — Connect to PC prompt -->
+                    <StackPanel x:Name="OtherDevicePanel" Visibility="Collapsed">
+                        <TextBlock x:Name="TxtOtherDeviceQuestion"
+                                   Text="Подключить к этому ПК?"
+                                   FontFamily="{DynamicResource AerisTextFont}"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Opacity="0.88"
+                                   Margin="0,-2,0,10" />
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="BtnConnectToPc"
+                                    Style="{StaticResource ApplePrimaryButtonStyle}"
+                                    Content="Подключить к ПК"
+                                    FontSize="12"
+                                    Padding="13,6.5"
+                                    Margin="0,0,8,0"
+                                    Click="OnConnectToPcClick" />
+                            <Button x:Name="BtnLater"
+                                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                                    Content="Позже"
+                                    FontSize="12"
+                                    Padding="11,6.5"
+                                    Click="OnLaterClick" />
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
-
-                <!-- Battery pills -->
-                <WrapPanel x:Name="BatteryPills" Orientation="Horizontal" />
-            </StackPanel>
+            </Grid>
         </Grid>
     </Border>
 </Window>

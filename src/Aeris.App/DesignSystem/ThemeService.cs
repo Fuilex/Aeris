@@ -5,8 +5,22 @@ using Aeris.Windows.Services;
 
 namespace Aeris.App.DesignSystem;
 
+public sealed record AuraPalette(
+    Color BaseTop,
+    Color BaseMid,
+    Color BaseBot,
+    Color Orb1,
+    Color Orb2,
+    bool ShowOrbs);
+
 public static class ThemeService
 {
+    public const string StyleAuroraBlue = "aurora-blue";
+    public const string StyleNorthern = "northern";
+    public const string StyleTwilight = "twilight";
+    public const string StyleEmber = "ember";
+    public const string StylePureGlass = "pure-glass";
+
     public static bool ResolveIsDark(AppThemePreference preference) => preference switch
     {
         AppThemePreference.Light => false,
@@ -14,12 +28,65 @@ public static class ThemeService
         _ => !SystemAppearanceReader.IsSystemLightTheme()
     };
 
+    public static AuraPalette GetAuraPalette(string? backgroundStyle, string? accentColorHex, bool isDark)
+    {
+        string style = (backgroundStyle ?? StyleAuroraBlue).Trim().ToLowerInvariant();
+        Color accent = TryParseHexColor(accentColorHex, out Color parsedAccent)
+            ? parsedAccent
+            : (isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
+
+        return style switch
+        {
+            StyleNorthern => new AuraPalette(
+                Color.FromRgb(0x0B, 0x16, 0x1B),
+                Color.FromRgb(0x0E, 0x1C, 0x22),
+                Color.FromRgb(0x08, 0x10, 0x14),
+                Color.FromRgb(0x30, 0xD1, 0x58),
+                BlendColors(Color.FromRgb(0x0A, 0x84, 0xFF), accent, 0.35),
+                ShowOrbs: true),
+
+            StyleTwilight => new AuraPalette(
+                Color.FromRgb(0x13, 0x10, 0x22),
+                Color.FromRgb(0x17, 0x13, 0x2A),
+                Color.FromRgb(0x0D, 0x0B, 0x17),
+                Color.FromRgb(0x5E, 0x5C, 0xE6),
+                BlendColors(Color.FromRgb(0xBF, 0x5A, 0xF2), accent, 0.30),
+                ShowOrbs: true),
+
+            StyleEmber => new AuraPalette(
+                Color.FromRgb(0x1B, 0x11, 0x14),
+                Color.FromRgb(0x20, 0x14, 0x17),
+                Color.FromRgb(0x13, 0x0C, 0x0E),
+                Color.FromRgb(0xFF, 0x9F, 0x0A),
+                BlendColors(Color.FromRgb(0xFF, 0x37, 0x5F), accent, 0.25),
+                ShowOrbs: true),
+
+            StylePureGlass => new AuraPalette(
+                Color.FromRgb(0x13, 0x14, 0x1A),
+                Color.FromRgb(0x16, 0x17, 0x1D),
+                Color.FromRgb(0x11, 0x12, 0x17),
+                accent,
+                accent,
+                ShowOrbs: false),
+
+            // Default: Sapphire Studio Aura (deep obsidian-navy + accent-driven primary glow + teal counter-glow)
+            _ => new AuraPalette(
+                BlendColors(Color.FromRgb(0x0C, 0x12, 0x20), accent, 0.08),
+                BlendColors(Color.FromRgb(0x0F, 0x16, 0x27), accent, 0.10),
+                BlendColors(Color.FromRgb(0x09, 0x0D, 0x17), accent, 0.06),
+                accent,
+                BlendColors(Color.FromRgb(0x2E, 0xC4, 0xB6), accent, 0.28),
+                ShowOrbs: true)
+        };
+    }
+
     public static void Apply(
         AppThemePreference preference,
         bool enableTransparency,
         double blurIntensity = 0.85,
         string? backgroundTintHex = null,
-        string? accentColorHex = null)
+        string? accentColorHex = null,
+        string? backgroundStyle = null)
     {
         bool isDark = ResolveIsDark(preference);
         bool systemTrans = SystemAppearanceReader.IsSystemTransparencyEnabled();
@@ -27,7 +94,11 @@ public static class ThemeService
 
         var res = Application.Current.Resources;
 
-        bool hasCustomBg = TryParseHexColor(backgroundTintHex, out Color customBg);
+        var palette = GetAuraPalette(backgroundStyle, accentColorHex, isDark);
+        bool hasExplicitStyle = !string.IsNullOrWhiteSpace(backgroundStyle);
+        bool hasCustomBg = !hasExplicitStyle && TryParseHexColor(backgroundTintHex, out Color customBg);
+        if (!hasCustomBg) customBg = palette.BaseMid;
+
         Color accent = TryParseHexColor(accentColorHex, out Color parsedAccent)
             ? parsedAccent
             : (isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
@@ -37,12 +108,12 @@ public static class ThemeService
 
         // Luminous translucent tint over Windows 11 Desktop Acrylic (DWMSBT_TRANSIENTWINDOW):
         // lets wallpaper color breathe softly like macOS Tahoe Control Center while keeping razor-sharp contrast.
-        byte darkTop = useAcrylic ? (byte)Math.Clamp(64 + blurIntensity * 124, 64, 212) : (byte)255;
-        byte darkMid = useAcrylic ? (byte)Math.Clamp(78 + blurIntensity * 124, 78, 224) : (byte)255;
-        byte darkBot = useAcrylic ? (byte)Math.Clamp(92 + blurIntensity * 124, 92, 236) : (byte)255;
+        byte darkTop = useAcrylic ? (byte)Math.Clamp(72 + blurIntensity * 124, 72, 218) : (byte)255;
+        byte darkMid = useAcrylic ? (byte)Math.Clamp(86 + blurIntensity * 124, 86, 228) : (byte)255;
+        byte darkBot = useAcrylic ? (byte)Math.Clamp(98 + blurIntensity * 124, 98, 238) : (byte)255;
 
-        byte lightTop = useAcrylic ? (byte)Math.Clamp(128 + blurIntensity * 96, 128, 232) : (byte)255;
-        byte lightBot = useAcrylic ? (byte)Math.Clamp(152 + blurIntensity * 88, 152, 242) : (byte)255;
+        byte lightTop = useAcrylic ? (byte)Math.Clamp(132 + blurIntensity * 94, 132, 234) : (byte)255;
+        byte lightBot = useAcrylic ? (byte)Math.Clamp(154 + blurIntensity * 86, 154, 244) : (byte)255;
 
         if (isDark)
         {
@@ -53,11 +124,11 @@ public static class ThemeService
             SetBrush(res, "BatteryAmberBrush", Color.FromRgb(0xFF, 0x9F, 0x0A));
             SetBrush(res, "BatteryRedBrush", Color.FromRgb(0xFF, 0x45, 0x3A));
 
-            Color bgTop = hasCustomBg ? ShiftBrightness(customBg, +0.04) : Color.FromRgb(0x13, 0x14, 0x1A);
-            Color bgMid = hasCustomBg ? customBg : Color.FromRgb(0x16, 0x17, 0x1D);
-            Color bgBot = hasCustomBg ? ShiftBrightness(customBg, -0.06) : Color.FromRgb(0x11, 0x12, 0x17);
+            Color bgTop = hasCustomBg ? ShiftBrightness(customBg, +0.04) : palette.BaseTop;
+            Color bgMid = hasCustomBg ? customBg : palette.BaseMid;
+            Color bgBot = hasCustomBg ? ShiftBrightness(customBg, -0.06) : palette.BaseBot;
 
-            res["WindowTintBrush"] = new LinearGradientBrush(
+            var windowTint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
                     new(Color.FromArgb(darkTop, bgTop.R, bgTop.G, bgTop.B), 0.0),
@@ -65,15 +136,19 @@ public static class ThemeService
                     new(Color.FromArgb(darkBot, bgBot.R, bgBot.G, bgBot.B), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
+            windowTint.Freeze();
+            res["WindowTintBrush"] = windowTint;
 
-            res["TopGlassSheenBrush"] = new LinearGradientBrush(
+            var sheen = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromArgb(useAcrylic ? (byte)0x24 : (byte)0x12, 0xFF, 0xFF, 0xFF), 0.0),
-                    new(Color.FromArgb(useAcrylic ? (byte)0x0A : (byte)0x05, 0xFF, 0xFF, 0xFF), 0.24),
+                    new(Color.FromArgb(useAcrylic ? (byte)0x22 : (byte)0x12, 0xFF, 0xFF, 0xFF), 0.0),
+                    new(Color.FromArgb(useAcrylic ? (byte)0x09 : (byte)0x05, 0xFF, 0xFF, 0xFF), 0.24),
                     new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.60)
                 },
                 new Point(0, 0), new Point(0, 1));
+            sheen.Freeze();
+            res["TopGlassSheenBrush"] = sheen;
 
             SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF) : Color.FromRgb(0x23, 0x23, 0x28));
             SetBrush(res, "SurfaceElevatedBrush", Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
@@ -87,13 +162,15 @@ public static class ThemeService
             SetBrush(res, "DividerBrush", Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "RingTrackBrush", Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "VolumeTrackBrush", Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
-            res["VolumeFillBrush"] = new LinearGradientBrush(
+            var volFill = new LinearGradientBrush(
                 new GradientStopCollection
                 {
                     new(Color.FromArgb(0xFA, 0xFF, 0xFF, 0xFF), 0.0),
                     new(Color.FromArgb(0xE8, 0xEA, 0xEE, 0xF5), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
+            volFill.Freeze();
+            res["VolumeFillBrush"] = volFill;
             SetBrush(res, "VolumeIconBrush", Color.FromRgb(0x1A, 0x1A, 0x1E));
             SetBrush(res, "VolumeIconEmptyBrush", Color.FromArgb(0xE2, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ModeTrackBrush", useAcrylic ? Color.FromArgb(0x46, 0x08, 0x09, 0x0D) : Color.FromRgb(0x2A, 0x2A, 0x2F));
@@ -116,18 +193,20 @@ public static class ThemeService
             SetBrush(res, "BatteryAmberBrush", Color.FromRgb(0xFF, 0x95, 0x00));
             SetBrush(res, "BatteryRedBrush", Color.FromRgb(0xFF, 0x3B, 0x30));
 
-            Color lTop = hasCustomBg ? BlendLightTint(customBg, 0.80) : Color.FromRgb(0xF6, 0xF6, 0xFA);
-            Color lBot = hasCustomBg ? BlendLightTint(customBg, 0.72) : Color.FromRgb(0xEE, 0xEF, 0xF4);
+            Color lTop = palette.ShowOrbs ? BlendLightTint(palette.Orb1, 0.92) : Color.FromRgb(0xF6, 0xF6, 0xFA);
+            Color lBot = palette.ShowOrbs ? BlendLightTint(palette.Orb2, 0.90) : Color.FromRgb(0xEE, 0xEF, 0xF4);
 
-            res["WindowTintBrush"] = new LinearGradientBrush(
+            var windowTint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
                     new(Color.FromArgb(lightTop, lTop.R, lTop.G, lTop.B), 0.0),
                     new(Color.FromArgb(lightBot, lBot.R, lBot.G, lBot.B), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
+            windowTint.Freeze();
+            res["WindowTintBrush"] = windowTint;
 
-            res["TopGlassSheenBrush"] = new LinearGradientBrush(
+            var sheen = new LinearGradientBrush(
                 new GradientStopCollection
                 {
                     new(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF), 0.0),
@@ -135,6 +214,8 @@ public static class ThemeService
                     new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.62)
                 },
                 new Point(0, 0), new Point(0, 1));
+            sheen.Freeze();
+            res["TopGlassSheenBrush"] = sheen;
 
             SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0x9C, 0xFF, 0xFF, 0xFF) : Colors.White);
             SetBrush(res, "SurfaceElevatedBrush", Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
@@ -148,13 +229,15 @@ public static class ThemeService
             SetBrush(res, "DividerBrush", Color.FromArgb(0x12, 0x00, 0x00, 0x00));
             SetBrush(res, "RingTrackBrush", Color.FromArgb(0x16, 0x00, 0x00, 0x00));
             SetBrush(res, "VolumeTrackBrush", Color.FromArgb(0x16, 0x00, 0x00, 0x00));
-            res["VolumeFillBrush"] = new LinearGradientBrush(
+            var volFill = new LinearGradientBrush(
                 new GradientStopCollection
                 {
                     new(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF), 0.0),
                     new(Color.FromArgb(0xF5, 0xF5, 0xF7, 0xFA), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
+            volFill.Freeze();
+            res["VolumeFillBrush"] = volFill;
             SetBrush(res, "VolumeIconBrush", Color.FromRgb(0x1D, 0x1D, 0x1F));
             SetBrush(res, "VolumeIconEmptyBrush", Color.FromRgb(0x6E, 0x6E, 0x73));
             SetBrush(res, "ModeTrackBrush", useAcrylic ? Color.FromArgb(0x88, 0xE4, 0xE6, 0xEE) : Color.FromRgb(0xE8, 0xE8, 0xEE));
@@ -169,7 +252,7 @@ public static class ThemeService
             res["ModeTrackRimBrush"] = MakeVerticalRim(0xDD, 0x48, 0x28, 0x58, Colors.White);
         }
 
-        res["ActivePillBrush"] = new LinearGradientBrush(
+        var activePill = new LinearGradientBrush(
             new GradientStopCollection
             {
                 new(accentLight, 0.0),
@@ -177,6 +260,8 @@ public static class ThemeService
                 new(accentDark, 1.0)
             },
             new Point(0, 0), new Point(0, 1));
+        activePill.Freeze();
+        res["ActivePillBrush"] = activePill;
 
         res["ActivePillRimBrush"] = MakeVerticalRim(0x9A, 0x2E, 0x22, 0x44, Colors.White);
     }
@@ -197,6 +282,16 @@ public static class ThemeService
         {
             return false;
         }
+    }
+
+    private static Color BlendColors(Color a, Color b, double ratioB)
+    {
+        double t = Math.Clamp(ratioB, 0.0, 1.0);
+        double inv = 1.0 - t;
+        return Color.FromRgb(
+            (byte)Math.Clamp(a.R * inv + b.R * t, 0, 255),
+            (byte)Math.Clamp(a.G * inv + b.G * t, 0, 255),
+            (byte)Math.Clamp(a.B * inv + b.B * t, 0, 255));
     }
 
     private static Color ShiftBrightness(Color c, double delta)
@@ -226,11 +321,14 @@ public static class ThemeService
 
     private static void SetBrush(ResourceDictionary res, string key, Color color)
     {
-        res[key] = new SolidColorBrush(color);
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        res[key] = brush;
     }
 
-    private static LinearGradientBrush MakeVerticalRim(byte a0, byte a1, byte a2, byte a3, Color baseColor) =>
-        new(
+    private static LinearGradientBrush MakeVerticalRim(byte a0, byte a1, byte a2, byte a3, Color baseColor)
+    {
+        var brush = new LinearGradientBrush(
             new GradientStopCollection
             {
                 new(Color.FromArgb(a0, baseColor.R, baseColor.G, baseColor.B), 0.0),
@@ -239,4 +337,7 @@ public static class ThemeService
                 new(Color.FromArgb(a3, baseColor.R, baseColor.G, baseColor.B), 1.0)
             },
             new Point(0, 0), new Point(0, 1));
+        brush.Freeze();
+        return brush;
+    }
 }

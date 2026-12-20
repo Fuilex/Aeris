@@ -96,14 +96,23 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
         return SetMute(!CurrentState.IsMuted);
     }
 
-    public bool TryGetActiveEndpointName(Guid containerId, out string? friendlyName)
+    public bool TryGetActiveEndpointName(Guid containerId, out string? friendlyName) =>
+        TryGetActiveEndpointName(containerId, null, out friendlyName);
+
+    public bool TryGetActiveEndpointName(Guid containerId, string? fallbackDeviceName, out string? friendlyName)
     {
         friendlyName = null;
-        if (containerId == Guid.Empty) return false;
+        if (containerId == Guid.Empty && string.IsNullOrWhiteSpace(fallbackDeviceName)) return false;
         lock (_gate)
         {
             if (_enumerator is null) return false;
-            var dev = FindRenderEndpointByContainer(_enumerator, containerId, out friendlyName);
+            var dev = containerId != Guid.Empty
+                ? FindRenderEndpointByContainer(_enumerator, containerId, out friendlyName)
+                : null;
+            if (dev is null && !string.IsNullOrWhiteSpace(fallbackDeviceName))
+            {
+                dev = FindRenderEndpointByName(_enumerator, fallbackDeviceName, out friendlyName);
+            }
             if (dev is not null)
             {
                 Marshal.ReleaseComObject(dev);
@@ -224,6 +233,53 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
 
             friendlyName = fallbackName;
             return fallbackMatch;
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(collection);
+        }
+    }
+
+    private static CoreAudioInterop.IMMDevice? FindRenderEndpointByName(
+        CoreAudioInterop.IMMDeviceEnumerator enumerator,
+        string deviceName,
+        out string? friendlyName)
+    {
+        friendlyName = null;
+        if (enumerator.EnumAudioEndpoints(CoreAudioInterop.EDataFlow.eRender, CoreAudioInterop.DEVICE_STATE_ACTIVE, out var collection) != 0)
+            return null;
+
+        try
+        {
+            collection.GetCount(out uint count);
+            for (uint i = 0; i < count; i++)
+            {
+                if (collection.Item(i, out var dev) != 0) continue;
+                bool keep = false;
+                try
+                {
+                    if (dev.OpenPropertyStore(CoreAudioInterop.STGM_READ, out var props) == 0)
+                    {
+                        try
+                        {
+                            string name = CoreAudioInterop.ReadStringProperty(props, CoreAudioInterop.PKEY_Device_FriendlyName);
+                            if (!string.IsNullOrWhiteSpace(name) &&
+                                name.Contains(deviceName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                friendlyName = name;
+                                keep = true;
+                                return dev;
+                            }
+                        }
+                        finally { Marshal.ReleaseComObject(props); }
+                    }
+                }
+                finally
+                {
+                    if (!keep) Marshal.ReleaseComObject(dev);
+                }
+            }
+            return null;
         }
         finally
         {

@@ -3,7 +3,9 @@ using System.Runtime.InteropServices;
 using Aeris.Core.Models;
 using Aeris.Windows.Interop;
 using Windows.Devices.Bluetooth;
+using Windows.Devices.Enumeration;
 using Windows.Devices.Radios;
+using Windows.Media.Audio;
 
 namespace Aeris.Windows.Services;
 
@@ -79,7 +81,33 @@ public sealed class BluetoothDeviceService : IDisposable
         if (!TryParseMac(bluetoothAddressHex, out ulong addr))
             return false;
 
-        // First trigger WinRT A2DP/HFP service check; on Windows 11 opening device services or toggling BluetoothSetServiceState prompts Classic reconnect.
+        string macClean = bluetoothAddressHex.Replace(":", "").Replace("-", "").Trim().ToUpperInvariant();
+
+        // 1. Official Windows 10/11 AudioPlaybackConnection API (connects A2DP audio sink cleanly)
+        try
+        {
+            var audioDevices = await DeviceInformation.FindAllAsync(AudioPlaybackConnection.GetDeviceSelector());
+            var match = audioDevices.FirstOrDefault(d =>
+                d.Id.Replace(":", "").Replace("-", "").Contains(macClean, StringComparison.OrdinalIgnoreCase));
+
+            if (match is not null)
+            {
+                using var conn = AudioPlaybackConnection.TryCreateFromId(match.Id);
+                if (conn is not null)
+                {
+                    conn.Start();
+                    var res = await conn.OpenAsync();
+                    if (res.Status == AudioPlaybackConnectionOpenResultStatus.Success)
+                        return true;
+                }
+            }
+        }
+        catch
+        {
+            // Fall through to BluetoothDevice RFCOMM page fallback
+        }
+
+        // 2. Fallback: request uncached RFCOMM services to trigger Classic Bluetooth page
         try
         {
             using var device = await BluetoothDevice.FromBluetoothAddressAsync(addr);
@@ -88,8 +116,7 @@ public sealed class BluetoothDeviceService : IDisposable
                 if (device.ConnectionStatus == BluetoothConnectionStatus.Connected)
                     return true;
 
-                // Request cached/uncached SDP services to nudge radio page (non-admin)
-                var _ = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
+                _ = await device.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
                 if (device.ConnectionStatus == BluetoothConnectionStatus.Connected)
                     return true;
             }

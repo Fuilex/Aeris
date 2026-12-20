@@ -3,6 +3,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Aeris.App.DesignSystem;
 using Aeris.App.Localization;
 using Aeris.App.Motion;
 using Aeris.Core.Models;
@@ -12,15 +15,13 @@ namespace Aeris.App.Views;
 
 public partial class SettingsView : UserControl
 {
-    private static readonly (string Hex, string PreviewHex, string TooltipRu, string TooltipEn)[] BackgroundPresets =
+    private static readonly (string Key, Func<Loc, string> Label)[] BackgroundStylePresets =
     [
-        ("", "#1C1E26", "Стандартный", "Default"),
-        ("#0E1B33", "#0E1B33", "Полночь", "Midnight Blue"),
-        ("#090A0E", "#090A0E", "Обсидиан", "Obsidian"),
-        ("#0D2620", "#0D2620", "Изумруд", "Emerald"),
-        ("#1E1230", "#1E1230", "Аметист", "Amethyst"),
-        ("#2A131C", "#2A131C", "Бордо", "Burgundy"),
-        ("#241C14", "#241C14", "Бронза", "Warm Bronze")
+        (ThemeService.StyleAuroraBlue, l => l.StyleAuroraBlue),
+        (ThemeService.StyleNorthern, l => l.StyleNorthern),
+        (ThemeService.StyleTwilight, l => l.StyleTwilight),
+        (ThemeService.StyleEmber, l => l.StyleEmber),
+        (ThemeService.StylePureGlass, l => l.StylePureGlass)
     ];
 
     private static readonly (string Hex, string TooltipRu, string TooltipEn)[] AccentPresets =
@@ -81,7 +82,8 @@ public partial class SettingsView : UserControl
 
             LblTransparency.Text = loc.TransparencyLabel;
             LblBlur.Text = loc.BlurIntensityLabel;
-            LblBgColor.Text = loc.BackgroundColorLabel;
+            LblAnimatedBg.Text = loc.AnimatedBackgroundLabel;
+            LblBgStyle.Text = loc.BackgroundStyleLabel;
             LblAccentColor.Text = loc.AccentColorLabel;
             LblReduceMotion.Text = loc.ReduceMotionLabel;
             LblPopup.Text = loc.ConnectionPopupLabel;
@@ -98,6 +100,7 @@ public partial class SettingsView : UserControl
             TxtHotkeyValue.Text = s.Hotkeys.CycleListeningMode;
 
             LblNotifyConnect.Text = loc.NotifyConnect;
+            LblNotifyOtherDevice.Text = loc.NotifyOtherDevice;
             LblNotifyLow.Text = loc.NotifyLowBattery;
             LblThreshold.Text = loc.LowBatteryThreshold;
 
@@ -122,12 +125,14 @@ public partial class SettingsView : UserControl
             ToggleStartMinimized.IsChecked = s.StartMinimized;
             ToggleTransparency.IsChecked = s.EnableTransparency;
             SliderBlur.Value = s.BlurIntensity;
+            ToggleAnimatedBg.IsChecked = s.AnimatedBackground;
             ToggleReduceMotion.IsChecked = s.ReduceMotion;
             TogglePopup.IsChecked = s.ShowConnectionPopup;
             ToggleAutoPause.IsChecked = s.AutoPauseOnEarRemove;
             ToggleAutoResume.IsChecked = s.AutoResumeOnEarInsert;
             ToggleAllowOff.IsChecked = s.AllowOffModeInBar;
             ToggleNotifyConnect.IsChecked = s.NotifyOnConnect;
+            ToggleNotifyOtherDevice.IsChecked = s.NotifyOnOtherDevice;
             ToggleNotifyLow.IsChecked = s.NotifyOnLowBattery;
             SliderThreshold.Value = s.LowBatteryThreshold;
             TxtThresholdVal.Text = $"{s.LowBatteryThreshold}%";
@@ -140,8 +145,7 @@ public partial class SettingsView : UserControl
             ComboTheme.Items.Add(new ComboBoxItem { Tag = AppThemePreference.Dark, Content = loc.ThemeDark });
             ComboTheme.SelectedIndex = (int)s.Theme;
 
-            TxtBgHex.Text = string.IsNullOrWhiteSpace(s.BackgroundTintHex) ? "" : s.BackgroundTintHex;
-            BuildColorSwatches(s, loc);
+            BuildAppearanceSelectors(s, loc);
             PopulateDeviceOverrides(s, loc);
             RefreshAboutSection(_manager.CurrentState);
         }
@@ -290,93 +294,246 @@ public partial class SettingsView : UserControl
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnBgHexChanged(object sender, TextChangedEventArgs e)
+    private void OnAnimatedBgToggled(object sender, RoutedEventArgs e)
     {
         if (_isLoading || _manager is null) return;
-        string raw = TxtBgHex.Text.Trim();
-        if (string.IsNullOrEmpty(raw))
-        {
-            _manager.Settings.BackgroundTintHex = string.Empty;
-            _manager.SaveSettings();
-            BuildColorSwatches(_manager.Settings, Loc.Current);
-            AppearanceChanged?.Invoke(this, EventArgs.Empty);
-            return;
-        }
-        if (DesignSystem.ThemeService.TryParseHexColor(raw, out _))
-        {
-            string norm = raw.StartsWith('#') ? raw.ToUpperInvariant() : "#" + raw.ToUpperInvariant();
-            _manager.Settings.BackgroundTintHex = norm;
-            _manager.SaveSettings();
-            BuildColorSwatches(_manager.Settings, Loc.Current);
-            AppearanceChanged?.Invoke(this, EventArgs.Empty);
-        }
+        _manager.Settings.AnimatedBackground = ToggleAnimatedBg.IsChecked == true;
+        _manager.SaveSettings();
+        AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void BuildColorSwatches(AppSettings s, Loc loc)
+    private void BuildAppearanceSelectors(AppSettings s, Loc loc)
     {
-        BgSwatchesPanel.Children.Clear();
-        foreach (var p in BackgroundPresets)
+        bool isDark = ThemeService.ResolveIsDark(s.Theme);
+        string activeStyle = string.IsNullOrWhiteSpace(s.BackgroundStyle)
+            ? ThemeService.StyleAuroraBlue
+            : s.BackgroundStyle.Trim().ToLowerInvariant();
+        string curAccent = string.IsNullOrWhiteSpace(s.AccentColorHex) ? "#0A84FF" : s.AccentColorHex;
+        Color accentCol = ThemeService.TryParseHexColor(curAccent, out Color ac) ? ac : Color.FromRgb(0x0A, 0x84, 0xFF);
+
+        // 1. Curated Studio Aura Preview Tiles (no ugly double-rings or raw hex boxes)
+        BgStyleGrid.Children.Clear();
+        foreach (var preset in BackgroundStylePresets)
         {
-            bool selected = string.Equals(s.BackgroundTintHex ?? string.Empty, p.Hex, StringComparison.OrdinalIgnoreCase);
-            var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(p.PreviewHex);
-            var swatch = CreateSwatchButton(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, () =>
+            bool selected = string.Equals(activeStyle, preset.Key, StringComparison.OrdinalIgnoreCase);
+            var palette = ThemeService.GetAuraPalette(preset.Key, curAccent, isDark);
+            string title = preset.Label(loc);
+
+            var tile = CreateStylePreviewTile(palette, accentCol, title, selected, () =>
             {
                 if (_manager is null) return;
-                _isLoading = true;
-                _manager.Settings.BackgroundTintHex = p.Hex;
-                TxtBgHex.Text = p.Hex;
-                _isLoading = false;
+                _manager.Settings.BackgroundStyle = preset.Key;
+                _manager.Settings.BackgroundTintHex = string.Empty;
                 _manager.SaveSettings();
-                BuildColorSwatches(_manager.Settings, Loc.Current);
+                BuildAppearanceSelectors(_manager.Settings, Loc.Current);
                 AppearanceChanged?.Invoke(this, EventArgs.Empty);
             });
-            BgSwatchesPanel.Children.Add(swatch);
+            BgStyleGrid.Children.Add(tile);
         }
 
+        // 2. macOS System Settings-style Minimal Accent Dots (single sleek circle + crisp white inner dot)
         AccentSwatchesPanel.Children.Clear();
-        string curAccent = string.IsNullOrWhiteSpace(s.AccentColorHex) ? "#0A84FF" : s.AccentColorHex;
-        foreach (var p in AccentPresets)
+        for (int i = 0; i < AccentPresets.Length; i++)
         {
+            var p = AccentPresets[i];
             bool selected = string.Equals(curAccent, p.Hex, StringComparison.OrdinalIgnoreCase);
-            var color = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(p.Hex);
-            var swatch = CreateSwatchButton(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, () =>
+            var color = (Color)ColorConverter.ConvertFromString(p.Hex);
+            var dot = CreateAccentDot(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, isLast: i == AccentPresets.Length - 1, () =>
             {
                 if (_manager is null) return;
                 _manager.Settings.AccentColorHex = p.Hex;
                 _manager.SaveSettings();
-                BuildColorSwatches(_manager.Settings, Loc.Current);
+                BuildAppearanceSelectors(_manager.Settings, Loc.Current);
                 AppearanceChanged?.Invoke(this, EventArgs.Empty);
             });
-            AccentSwatchesPanel.Children.Add(swatch);
+            AccentSwatchesPanel.Children.Add(dot);
         }
     }
 
-    private static Border CreateSwatchButton(System.Windows.Media.Color fill, bool selected, string tooltip, Action onClick)
+    private static StackPanel CreateStylePreviewTile(AuraPalette palette, Color accentCol, string label, bool selected, Action onClick)
     {
-        var outer = new Border
+        var previewGrid = new Grid { ClipToBounds = true };
+
+        // Deep studio base gradient
+        var baseGrad = new LinearGradientBrush(
+            palette.BaseTop,
+            palette.BaseBot,
+            new Point(0, 0),
+            new Point(1, 1));
+        baseGrad.Freeze();
+        previewGrid.Background = baseGrad;
+
+        if (palette.ShowOrbs)
         {
-            Width = 26,
-            Height = 26,
-            CornerRadius = new CornerRadius(13),
-            Margin = new Thickness(0, 0, 8, 0),
-            Padding = new Thickness(2.5),
-            Cursor = Cursors.Hand,
-            ToolTip = tooltip,
+            // Upper-left luminous orb
+            var orb1Brush = new RadialGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromArgb(0xD8, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 0.0),
+                new(Color.FromArgb(0x48, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 0.55),
+                new(Color.FromArgb(0x00, palette.Orb1.R, palette.Orb1.G, palette.Orb1.B), 1.0)
+            })
+            {
+                Center = new Point(0.22, 0.22),
+                GradientOrigin = new Point(0.22, 0.22),
+                RadiusX = 0.80,
+                RadiusY = 0.85
+            };
+            orb1Brush.Freeze();
+            previewGrid.Children.Add(new Rectangle { Fill = orb1Brush, IsHitTestVisible = false });
+
+            // Lower-right counter-glow orb
+            var orb2Brush = new RadialGradientBrush(new GradientStopCollection
+            {
+                new(Color.FromArgb(0xB8, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 0.0),
+                new(Color.FromArgb(0x36, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 0.55),
+                new(Color.FromArgb(0x00, palette.Orb2.R, palette.Orb2.G, palette.Orb2.B), 1.0)
+            })
+            {
+                Center = new Point(0.84, 0.86),
+                GradientOrigin = new Point(0.84, 0.86),
+                RadiusX = 0.72,
+                RadiusY = 0.76
+            };
+            orb2Brush.Freeze();
+            previewGrid.Children.Add(new Rectangle { Fill = orb2Brush, IsHitTestVisible = false });
+        }
+        else
+        {
+            // Frosted pure-glass diagonal sheen
+            var glassSheen = new LinearGradientBrush(
+                Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF),
+                Color.FromArgb(0x04, 0xFF, 0xFF, 0xFF),
+                new Point(0, 0),
+                new Point(1, 1));
+            glassSheen.Freeze();
+            previewGrid.Children.Add(new Rectangle { Fill = glassSheen, IsHitTestVisible = false });
+        }
+
+        // Subtle glass top highlight
+        var topSheen = new LinearGradientBrush(
+            Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF),
+            Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
+            new Point(0, 0),
+            new Point(0, 0.55));
+        topSheen.Freeze();
+        previewGrid.Children.Add(new Rectangle { Fill = topSheen, IsHitTestVisible = false });
+
+        if (selected)
+        {
+            var checkBadge = new Border
+            {
+                Width = 15,
+                Height = 15,
+                CornerRadius = new CornerRadius(7.5),
+                Background = new SolidColorBrush(accentCol),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 4, 4, 0),
+                Child = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M 3,7.5 L 6,10.5 L 11.5,4.5"),
+                    Stroke = Brushes.White,
+                    StrokeThickness = 1.7,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    Stretch = Stretch.Uniform,
+                    Width = 8.5,
+                    Height = 8.5,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            previewGrid.Children.Add(checkBadge);
+        }
+
+        var cardBorder = new Border
+        {
+            Height = 44,
+            CornerRadius = new CornerRadius(11),
+            ClipToBounds = true,
             BorderThickness = new Thickness(selected ? 1.8 : 0.8),
             BorderBrush = selected
-                ? System.Windows.Media.Brushes.White
-                : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x44, 0xFF, 0xFF, 0xFF)),
-            Background = System.Windows.Media.Brushes.Transparent
+                ? new SolidColorBrush(Color.FromArgb(0xEE, accentCol.R, accentCol.G, accentCol.B))
+                : new SolidColorBrush(Color.FromArgb(0x34, 0xFF, 0xFF, 0xFF)),
+            Child = previewGrid
         };
 
-        outer.Child = new Border
+        var caption = new TextBlock
         {
-            CornerRadius = new CornerRadius(10),
-            Background = new System.Windows.Media.SolidColorBrush(fill)
+            Text = label,
+            FontSize = 10.5,
+            FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 5, 0, 0),
+            Foreground = (Brush)Application.Current.Resources[selected ? "PrimaryTextBrush" : "SecondaryTextBrush"],
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
 
-        outer.MouseLeftButtonUp += (_, _) => onClick();
-        return outer;
+        var wrapper = new StackPanel
+        {
+            Margin = new Thickness(3, 0, 3, 0),
+            Cursor = Cursors.Hand,
+            Background = Brushes.Transparent
+        };
+        wrapper.Children.Add(cardBorder);
+        wrapper.Children.Add(caption);
+        wrapper.MouseLeftButtonUp += (_, _) => onClick();
+        SpringInteraction.AttachPressScale(wrapper, 0.94);
+        return wrapper;
+    }
+
+    private static Grid CreateAccentDot(Color fill, bool selected, string tooltip, bool isLast, Action onClick)
+    {
+        var container = new Grid
+        {
+            Width = 20,
+            Height = 20,
+            Margin = new Thickness(0, 0, isLast ? 0 : 8, 0),
+            Cursor = Cursors.Hand,
+            ToolTip = tooltip,
+            Background = Brushes.Transparent
+        };
+
+        // Smooth glossy macOS-style accent sphere (zero ugly outer double-ring!)
+        Color hi = Color.FromRgb(
+            (byte)Math.Min(255, fill.R + 36),
+            (byte)Math.Min(255, fill.G + 36),
+            (byte)Math.Min(255, fill.B + 36));
+        Color lo = Color.FromRgb(
+            (byte)Math.Max(0, fill.R - 18),
+            (byte)Math.Max(0, fill.G - 18),
+            (byte)Math.Max(0, fill.B - 18));
+
+        var fillGrad = new LinearGradientBrush(hi, lo, new Point(0, 0), new Point(0, 1));
+        fillGrad.Freeze();
+
+        var orb = new Ellipse
+        {
+            Width = 20,
+            Height = 20,
+            Fill = fillGrad,
+            Stroke = new SolidColorBrush(Color.FromArgb(selected ? (byte)0x55 : (byte)0x28, 0xFF, 0xFF, 0xFF)),
+            StrokeThickness = 0.8
+        };
+        container.Children.Add(orb);
+
+        if (selected)
+        {
+            container.Children.Add(new Ellipse
+            {
+                Width = 7,
+                Height = 7,
+                Fill = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false
+            });
+        }
+
+        container.MouseLeftButtonUp += (_, _) => onClick();
+        SpringInteraction.AttachPressScale(container, 0.88);
+        return container;
     }
 
     private void OnReduceMotionToggled(object sender, RoutedEventArgs e)
@@ -385,6 +542,7 @@ public partial class SettingsView : UserControl
         _manager.Settings.ReduceMotion = ToggleReduceMotion.IsChecked == true;
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
         _manager.SaveSettings();
+        AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnPopupToggled(object sender, RoutedEventArgs e)
@@ -451,6 +609,13 @@ public partial class SettingsView : UserControl
         _manager.SaveSettings();
     }
 
+    private void OnNotifyOtherDeviceToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.NotifyOnOtherDevice = ToggleNotifyOtherDevice.IsChecked == true;
+        _manager.SaveSettings();
+    }
+
     private void OnNotifyLowToggled(object sender, RoutedEventArgs e)
     {
         if (_isLoading || _manager is null) return;
@@ -500,7 +665,7 @@ public partial class SettingsView : UserControl
     {
         if (_manager is null) return;
         var diag = _manager.GetServiceDiagnostics();
-        string? logDir = Path.GetDirectoryName(diag.ServiceLogPath);
+        string? logDir = System.IO.Path.GetDirectoryName(diag.ServiceLogPath);
         if (File.Exists(diag.ServiceLogPath))
         {
             try { Process.Start(new ProcessStartInfo(diag.ServiceLogPath) { UseShellExecute = true }); } catch { }

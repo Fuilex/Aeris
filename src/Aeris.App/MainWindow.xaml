@@ -23,6 +23,26 @@
             ClipToBounds="True">
 
         <Grid>
+            <!-- Ambient GPU-composited luminous studio Aura layer (zero BlurEffect, locked vsync) -->
+            <Canvas x:Name="AmbientAuraCanvas" IsHitTestVisible="False" ClipToBounds="True">
+                <Ellipse x:Name="AuraOrb1"
+                         Width="400" Height="400"
+                         Canvas.Left="-95" Canvas.Top="-120"
+                         IsHitTestVisible="False">
+                    <Ellipse.RenderTransform>
+                        <TranslateTransform x:Name="AuraOrb1Move" X="0" Y="0" />
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+                <Ellipse x:Name="AuraOrb2"
+                         Width="360" Height="360"
+                         Canvas.Left="155" Canvas.Top="410"
+                         IsHitTestVisible="False">
+                    <Ellipse.RenderTransform>
+                        <TranslateTransform x:Name="AuraOrb2Move" X="0" Y="0" />
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+            </Canvas>
+
             <!-- Overhead Liquid Glass directional refraction sheen -->
             <Rectangle IsHitTestVisible="False"
                        VerticalAlignment="Top"
