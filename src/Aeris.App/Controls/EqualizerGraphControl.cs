@@ -19,6 +19,7 @@ public sealed class EqualizerGraphControl : FrameworkElement
     private const double GraphBottomLabelArea = 38.0;
     private const double NodeRadius = 8.8;
     private const double HitRadius = 26.0;
+    private const int SpectrumBarCount = 48;
 
     // 60-240 Hz springs for smooth visual interpolation of Low / Mid / High (0..100)
     private readonly SpringValue[] _bandSprings = new SpringValue[3];
@@ -28,6 +29,8 @@ public sealed class EqualizerGraphControl : FrameworkElement
     private readonly DispatcherTimer _throttleTimer;
     private readonly int[] _logicalValues = [50, 50, 50];
     private readonly int[] _lastSentValues = [50, 50, 50];
+    private readonly float[] _spectrumBars = new float[SpectrumBarCount];
+    private bool _hasActiveSpectrum;
 
     private int _draggedBand = -1;
     private int _hoveredBand = -1;
@@ -45,8 +48,9 @@ public sealed class EqualizerGraphControl : FrameworkElement
     private double _cachedTopY = -1;
     private double _cachedBottomY = -1;
     private Pen? _cachedGlowPen;
+    private Pen? _cachedCurveCutoutPen;
     private Pen? _cachedMainPen;
-    private SolidColorBrush? _cachedDotBrush;
+    private LinearGradientBrush? _cachedSpectrumBrush;
     private Pen[]? _cachedRailPens;
     private LinearGradientBrush? _cachedColumnGlow;
     private Pen? _cachedNodeRimPen;
@@ -132,6 +136,46 @@ public sealed class EqualizerGraphControl : FrameworkElement
         InvalidateVisual();
     }
 
+    /// <summary>
+    /// Feeds live 48-band audio spectrum magnitudes (0..1) from WASAPI loopback.
+    /// When silent, magnitudes collapse smoothly back into the horizontal dotted baseline.
+    /// </summary>
+    public void UpdateSpectrum(ReadOnlySpan<float> bars, bool hasSignal)
+    {
+        if (bars.Length < SpectrumBarCount) return;
+
+        bool changed = _hasActiveSpectrum != hasSignal;
+        for (int i = 0; i < SpectrumBarCount; i++)
+        {
+            float next = hasSignal ? Math.Clamp(bars[i], 0f, 1f) : 0f;
+            if (MathF.Abs(_spectrumBars[i] - next) > 0.002f)
+            {
+                _spectrumBars[i] = next;
+                changed = true;
+            }
+        }
+
+        _hasActiveSpectrum = hasSignal;
+        if (changed)
+            InvalidateVisual();
+    }
+
+    public void ClearSpectrum()
+    {
+        bool hadAny = _hasActiveSpectrum;
+        for (int i = 0; i < SpectrumBarCount; i++)
+        {
+            if (_spectrumBars[i] > 0f)
+            {
+                _spectrumBars[i] = 0f;
+                hadAny = true;
+            }
+        }
+        _hasActiveSpectrum = false;
+        if (hadAny)
+            InvalidateVisual();
+    }
+
     private void EnsureRenderCache(bool isDark, double topY, double bottomY)
     {
         if (_cachedGlowPen is not null &&
@@ -179,9 +223,26 @@ public sealed class EqualizerGraphControl : FrameworkElement
         }
         _cachedRailPens = railPens;
 
-        var dotB = new SolidColorBrush(isDark ? Color.FromArgb(0xD8, 0x16, 0x9C, 0xFF) : Color.FromArgb(0xD0, 0x00, 0x7A, 0xFF));
-        dotB.Freeze();
-        _cachedDotBrush = dotB;
+        // Symmetrical iOS 27 live frequency spectrum gradient centered around midY:
+        // Electric blue at neutral centerline -> vivid cyan -> aqua-mint -> bright lime-mint tips on loud peaks.
+        var spectrumBrush = new LinearGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            StartPoint = new Point(0, topY),
+            EndPoint = new Point(0, bottomY),
+            GradientStops =
+            [
+                new GradientStop(Color.FromRgb(0xB8, 0xF8, 0x5A), 0.00),
+                new GradientStop(Color.FromRgb(0x4C, 0xF4, 0xB4), 0.16),
+                new GradientStop(Color.FromRgb(0x14, 0xD6, 0xFF), 0.34),
+                new GradientStop(isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF), 0.50),
+                new GradientStop(Color.FromRgb(0x14, 0xD6, 0xFF), 0.66),
+                new GradientStop(Color.FromRgb(0x4C, 0xF4, 0xB4), 0.84),
+                new GradientStop(Color.FromRgb(0xB8, 0xF8, 0x5A), 1.00)
+            ]
+        };
+        spectrumBrush.Freeze();
+        _cachedSpectrumBrush = spectrumBrush;
 
         var curveBrush = new LinearGradientBrush
         {
@@ -211,6 +272,17 @@ public sealed class EqualizerGraphControl : FrameworkElement
         };
         glowPen.Freeze();
         _cachedGlowPen = glowPen;
+
+        var cutoutBrush = new SolidColorBrush(isDark ? Color.FromArgb(0xCC, 0x16, 0x18, 0x1E) : Color.FromArgb(0xCC, 0xF4, 0xF6, 0xFA));
+        cutoutBrush.Freeze();
+        var cutoutPen = new Pen(cutoutBrush, 7.2)
+        {
+            StartLineCap = PenLineCap.Round,
+            EndLineCap = PenLineCap.Round,
+            LineJoin = PenLineJoin.Round
+        };
+        cutoutPen.Freeze();
+        _cachedCurveCutoutPen = cutoutPen;
 
         var mainPen = new Pen(curveBrush, 4.2)
         {
@@ -324,17 +396,46 @@ public sealed class EqualizerGraphControl : FrameworkElement
             }
         }
 
-        // 3. Horizontal cyan-blue dotted neutral reference line across y = 50% (iconic iOS 27 baseline)
-        const double dotSpacing = 6.2;
-        for (double x = 3.0; x <= w - 3.0; x += dotSpacing)
+        // 3. Live iOS 27 mirrored frequency spectrum bars (seamlessly collapses to 48 blue baseline dots when silent)
+        double lowVal = _bandSprings[0].Value;
+        double midVal = _bandSprings[1].Value;
+        double highVal = _bandSprings[2].Value;
+
+        double barPadX = 4.0;
+        double usableW = Math.Max(40.0, w - barPadX * 2.0);
+        double stepX = usableW / (SpectrumBarCount - 1);
+        double barW = Math.Clamp(stepX * 0.50, 2.5, 4.0);
+        double barRadius = barW * 0.5;
+        double maxHalfH = spanY * 0.47;
+
+        for (int b = 0; b < SpectrumBarCount; b++)
         {
-            dc.DrawEllipse(_cachedDotBrush, null, new Point(x, midY), 1.55, 1.55);
+            double cx = barPadX + b * stepX;
+            float amp = _spectrumBars[b];
+
+            double halfH;
+            if (amp <= 0.004f)
+            {
+                // Paused / silent state: exact iOS 27 horizontal row of blue dots along midY
+                halfH = barRadius;
+            }
+            else
+            {
+                // Gently shape the live frequency bars by the user's current Low / Mid / High EQ spline
+                double eqAtX = EvaluateCurveValueAtX(cx, cols, lowVal, midVal, highVal);
+                double eqGain = 0.62 + 0.72 * (eqAtX / 100.0);
+                double shaped = Math.Clamp(amp * eqGain, 0.0, 1.0);
+                halfH = Math.Max(barRadius, shaped * maxHalfH);
+            }
+
+            var barRect = new Rect(cx - barRadius, midY - halfH, barW, halfH * 2.0);
+            dc.DrawRoundedRectangle(_cachedSpectrumBrush, null, barRect, barRadius, barRadius);
         }
 
         // 4. Smooth Cubic Bézier Spline Curve across all 3 bands
-        double yLow = ValueToY(_bandSprings[0].Value, topY, spanY);
-        double yMid = ValueToY(_bandSprings[1].Value, topY, spanY);
-        double yHigh = ValueToY(_bandSprings[2].Value, topY, spanY);
+        double yLow = ValueToY(lowVal, topY, spanY);
+        double yMid = ValueToY(midVal, topY, spanY);
+        double yHigh = ValueToY(highVal, topY, spanY);
 
         var fig = new PathFigure { StartPoint = new Point(0, yLow), IsClosed = false };
         fig.Segments.Add(new LineSegment(new Point(cols[0], yLow), true));
@@ -357,8 +458,10 @@ public sealed class EqualizerGraphControl : FrameworkElement
 
         var curveGeo = new PathGeometry([fig]);
 
-        // Soft luminous ambient glow + crisp main spline curve (zero per-frame allocations)
+        // Soft luminous ambient glow + crisp contrast cutout over spectrum + main spline curve
         dc.DrawGeometry(null, _cachedGlowPen, curveGeo);
+        if (_hasActiveSpectrum)
+            dc.DrawGeometry(null, _cachedCurveCutoutPen, curveGeo);
         dc.DrawGeometry(null, _cachedMainPen, curveGeo);
 
         // 5. Three draggable circular nodes + Liquid Glass expansion ring when hovered/dragged
@@ -428,6 +531,24 @@ public sealed class EqualizerGraphControl : FrameworkElement
                 highlighted ? activeLabelBrush : labelBrush,
                 dpi);
             dc.DrawText(ft, new Point(cols[i] - ft.Width / 2.0, bottomY + 15.0));
+        }
+    }
+
+    private static double EvaluateCurveValueAtX(double x, double[] cols, double lowVal, double midVal, double highVal)
+    {
+        if (x <= cols[0]) return lowVal;
+        if (x >= cols[2]) return highVal;
+        if (x <= cols[1])
+        {
+            double t = (x - cols[0]) / Math.Max(1.0, cols[1] - cols[0]);
+            double smooth = t * t * (3.0 - 2.0 * t);
+            return lowVal + (midVal - lowVal) * smooth;
+        }
+        else
+        {
+            double t = (x - cols[1]) / Math.Max(1.0, cols[2] - cols[1]);
+            double smooth = t * t * (3.0 - 2.0 * t);
+            return midVal + (highVal - midVal) * smooth;
         }
     }
 

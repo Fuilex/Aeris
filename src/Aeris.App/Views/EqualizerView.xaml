@@ -52,9 +52,7 @@
                                 Background="Transparent"
                                 Padding="18,14"
                                 Cursor="Hand"
-                                MouseLeftButtonUp="OnRecommendedClick"
-                                MouseEnter="OnModeRowEnter"
-                                MouseLeave="OnModeRowLeave">
+                                MouseLeftButtonUp="OnRecommendedClick">
                             <Grid>
                                 <TextBlock x:Name="LblRecommended"
                                            Text="Рекомендуемый"
@@ -84,9 +82,7 @@
                                 Background="Transparent"
                                 Padding="18,14"
                                 Cursor="Hand"
-                                MouseLeftButtonUp="OnCustomClick"
-                                MouseEnter="OnModeRowEnter"
-                                MouseLeave="OnModeRowLeave">
+                                MouseLeftButtonUp="OnCustomClick">
                             <Grid>
                                 <TextBlock x:Name="LblCustom"
                                            Text="Пользовательский"

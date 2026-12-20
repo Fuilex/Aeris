@@ -18,6 +18,9 @@ public partial class EqualizerView : UserControl
     private readonly SpringValue _customRevealOpacity = new(0.0, 1.0, 0.24);
     private readonly SpringValue _customRevealY = new(14.0, 0.88, 0.30);
     private readonly DispatcherTimer _mediaPollTimer;
+    private readonly DispatcherTimer _spectrumTimer;
+    private readonly AudioSpectrumService _spectrumService = new();
+    private readonly float[] _spectrumBuffer = new float[AudioSpectrumService.BarCount];
 
     private bool _isCustomVisible;
     private bool _isActive;
@@ -46,6 +49,17 @@ public partial class EqualizerView : UserControl
 
         _mediaPollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _mediaPollTimer.Tick += async (_, _) => await RefreshNowPlayingAsync();
+
+        _spectrumTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(22), DispatcherPriority.Background, OnSpectrumTick, Dispatcher);
+        _spectrumTimer.Stop();
+
+        IsVisibleChanged += (_, _) => UpdateSpectrumCaptureState();
+        Unloaded += (_, _) =>
+        {
+            _spectrumTimer.Stop();
+            _spectrumService.Stop();
+            EqGraph.ClearSpectrum();
+        };
     }
 
     public void Bind(AirPodsManager manager)
@@ -67,6 +81,36 @@ public partial class EqualizerView : UserControl
         else
         {
             _mediaPollTimer.Stop();
+        }
+        UpdateSpectrumCaptureState();
+    }
+
+    private void UpdateSpectrumCaptureState()
+    {
+        bool shouldRun = _isActive && IsVisible && _isCustomVisible && _manager is not null;
+        if (shouldRun && _manager is not null)
+        {
+            var st = _manager.CurrentState;
+            _spectrumService.Start(st.ContainerId, st.FriendlyName);
+            if (!_spectrumTimer.IsEnabled)
+                _spectrumTimer.Start();
+        }
+        else
+        {
+            _spectrumTimer.Stop();
+            _spectrumService.Stop();
+            EqGraph.ClearSpectrum();
+        }
+    }
+
+    private void OnSpectrumTick(object? sender, EventArgs e)
+    {
+        if (!_isActive || !IsVisible || !_isCustomVisible)
+            return;
+
+        if (_spectrumService.TryCopySpectrum(_spectrumBuffer, out bool hasSignal))
+        {
+            EqGraph.UpdateSpectrum(_spectrumBuffer, hasSignal);
         }
     }
 
@@ -121,6 +165,8 @@ public partial class EqualizerView : UserControl
 
         UpdateResetButtonState(eq.Low, eq.Mid, eq.High, canControl && isCustom);
         UpdateCustomSectionVisibility(isCustom, animate: animate);
+        _spectrumService.UpdateTargetDevice(state.ContainerId, state.FriendlyName);
+        UpdateSpectrumCaptureState();
     }
 
     private void UpdateCustomSectionVisibility(bool visible, bool animate)
@@ -258,17 +304,5 @@ public partial class EqualizerView : UserControl
         await _manager.ToggleNowPlayingAsync();
         await Task.Delay(180);
         await RefreshNowPlayingAsync();
-    }
-
-    private void OnModeRowEnter(object sender, MouseEventArgs e)
-    {
-        if (sender is Border b && b.IsEnabled)
-            b.Background = (Brush)Application.Current.Resources["ControlHoverBrush"];
-    }
-
-    private void OnModeRowLeave(object sender, MouseEventArgs e)
-    {
-        if (sender is Border b)
-            b.Background = Brushes.Transparent;
     }
 }
