@@ -1188,8 +1188,8 @@ public partial class MainWindow : Window
                     Opacity = hostOpacity,
                     TintRgb = quietCardTint,
                     Material = isDark
-                        ? GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.16f : 0.42f }
-                        : GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.56f : 0.78f }
+                        ? GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.14f : 0.34f }
+                        : GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.56f : 0.82f }
                 };
             }
 
@@ -1215,6 +1215,16 @@ public partial class MainWindow : Window
 
                 if (modeGlass.HasCapsule)
                 {
+                    // Authentic iOS 26 interactive Liquid Glass: crisp tinted pill at rest,
+                    // becomes dynamically clearer & more optically fluid during press/slide motion!
+                    float motionFluidity = Math.Clamp((modeGlass.StretchX - 1.0f) * 6.5f + modeGlass.PressDepth * 0.75f, 0f, 1f);
+                    var capMat = GlassMaterialParameters.ModeCapsule with
+                    {
+                        TintOpacity = 0.80f - motionFluidity * 0.34f,
+                        MaxRefractionOffsetDip = 3.2f + motionFluidity * 2.6f,
+                        ReflectionStrength = 0.82f + motionFluidity * 0.22f
+                    };
+
                     _gpuElements[count++] = new GlassElementDescriptor
                     {
                         X = (float)modeGlass.CapsuleRect.X + slideX,
@@ -1227,7 +1237,7 @@ public partial class MainWindow : Window
                         Opacity = hostOpacity * modeGlass.Opacity * modeGlass.TrackOpacity,
                         PressDepth = modeGlass.PressDepth,
                         TintRgb = accentVec,
-                        Material = GlassMaterialParameters.ModeCapsule
+                        Material = capMat
                     };
                 }
             }
@@ -1262,10 +1272,11 @@ public partial class MainWindow : Window
                         SquashY = volDrag ? 0.985f : 1.0f,
                         Opacity = hostOpacity * volAlpha,
                         PressDepth = volDrag ? 0.65f : 0f,
-                        TintRgb = isDark ? new Vector3(0.95f, 0.96f, 0.99f) : new Vector3(0.99f, 0.99f, 1.00f),
+                        TintRgb = isDark ? new Vector3(0.96f, 0.97f, 0.99f) : new Vector3(0.99f, 0.99f, 1.00f),
                         Material = GlassMaterialParameters.VolumeFill with
                         {
-                            TintOpacity = volDrag ? 0.78f : 0.86f
+                            TintOpacity = volDrag ? 0.80f : 0.95f,
+                            ReflectionStrength = volDrag ? 0.65f : 0.32f
                         }
                     };
                 }

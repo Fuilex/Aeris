@@ -153,11 +153,14 @@ public sealed class LiquidGlassToggleAdapter
             float thumbX = tx + 2.5f + travel * slide;
             float thumbY = ty + (th - squashH) * 0.5f;
 
-            // Thumb gets clearer/more refractive while pressed so underlying green shows through its curved bevel!
+            // Authentic iOS 26 UISwitch behavior: crisp glossy white pill at rest,
+            // morphs into crystal-clear Liquid Glass refracting the green track while pressed/sliding!
+            float transitActivity = MathF.Max(press, MathF.Min(1.0f, MathF.Abs((float)_slideSpring.Velocity) * 0.18f));
             var mat = GlassMaterialParameters.ToggleThumb with
             {
-                TintOpacity = 0.72f - press * 0.28f,
-                MaxRefractionOffsetDip = 3.2f + press * 1.4f
+                TintOpacity = 0.96f - transitActivity * 0.56f,
+                MaxRefractionOffsetDip = 1.6f + transitActivity * 2.8f,
+                ReflectionStrength = 0.38f + transitActivity * 0.52f
             };
 
             thumbGlass = new GlassElementDescriptor

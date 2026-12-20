@@ -144,12 +144,14 @@ float4 PSMain(VSOut input) : SV_TARGET
     float bgAlpha = max(refracted.a, 0.001);
     float3 transmitted = refracted.rgb / bgAlpha;
 
-    // 4. Compute glass tint & transmission absorption
-    float tintAlpha = saturate(g_TintColor.a);
-    float3 glassBody = lerp(transmitted, g_TintColor.rgb, tintAlpha);
-
-    // 5. Compute Fresnel, directional + cursor specular, anisotropic rim, and inner bounce
+    // 4. Compute glass tint & subtle Apple iOS 26 vertical depth luminance
     float2 localNorm = clamp(localDip / halfSize, -1.0, 1.0);
+    float tintAlpha = saturate(g_TintColor.a);
+    float verticalShade = lerp(1.06, 0.92, saturate(localNorm.y * 0.5 + 0.5));
+    float3 shadedTint = saturate(g_TintColor.rgb * verticalShade);
+    float3 glassBody = lerp(transmitted, shadedTint, tintAlpha);
+
+    // 5. Compute Fresnel, edge specular, iOS 26 dual-diagonal hairline rim, and subtle inner bounce
     GlassLightResult light = ComputeGlassLighting(
         normal,
         signedDist,
@@ -162,22 +164,22 @@ float4 PSMain(VSOut input) : SV_TARGET
         g_AmbientLight.w,
         g_AmbientLight.rgb);
 
-    // Fresnel gently lifts reflectivity near steep curved edges
-    float3 fresnelTint = lerp(float3(1.0, 1.0, 1.0), g_AmbientLight.rgb, 0.35);
-    float fresnelWeight = saturate(light.Fresnel * 0.65 * g_OpticalC.x);
-    float3 color = lerp(glassBody, fresnelTint, fresnelWeight * 0.32);
+    // Whisper-subtle Fresnel lift strictly near grazing edges (no milky border!)
+    float3 fresnelTint = lerp(float3(1.0, 1.0, 1.0), g_AmbientLight.rgb, 0.25);
+    float fresnelWeight = saturate(light.Fresnel * 0.35 * g_OpticalC.x);
+    float3 color = lerp(glassBody, fresnelTint, fresnelWeight * 0.14);
 
-    // Add specular, anisotropic outer rim, and subtle inner reflection
+    // Add specular, hairline rim, and whisper inner reflection
     color += light.Specular + light.Rim + light.InnerBounce;
 
-    // Subtle press darkening/tightening feedback
-    color *= (1.0 - g_CursorState.w * 0.04);
+    // Gentle press tightening/brightening (iOS 26 interactive glass feedback)
+    color = saturate(color + float3(0.035, 0.04, 0.045) * g_CursorState.w * g_OpticalC.x);
 
     // 6. Static deterministic grain to prevent 8-bit gradient banding
     float grain = StaticInterleavedGrain(input.Pos.xy) * g_MotionState.w;
     color = saturate(color + grain);
 
     // Preserve window backdrop transparency (Level A Acrylic) while keeping glass tint & rim crisp
-    float outAlpha = saturate(max(refracted.a, tintAlpha + length(light.Rim) * 0.65)) * coverage * opacity;
+    float outAlpha = saturate(max(refracted.a, tintAlpha + length(light.Rim) * 0.55)) * coverage * opacity;
     return float4(color * outAlpha, outAlpha);
 }
