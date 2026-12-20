@@ -174,13 +174,21 @@ public partial class MainWindow : Window
         // Disable full-window tiled noise texture while luminous aura is shown so WPF skips extra alpha pass
         NoiseOverlay.Visibility = Visibility.Collapsed;
 
-        byte c1Center = isDark ? (byte)0x5C : (byte)0x30;
-        byte c1Mid = isDark ? (byte)0x20 : (byte)0x12;
-        byte c2Center = isDark ? (byte)0x4A : (byte)0x28;
-        byte c2Mid = isDark ? (byte)0x1A : (byte)0x0E;
+        byte c1Center = isDark ? (byte)0x8C : (byte)0x38;
+        byte c1Mid = isDark ? (byte)0x38 : (byte)0x16;
+        byte c2Center = isDark ? (byte)0x7A : (byte)0x30;
+        byte c2Mid = isDark ? (byte)0x2E : (byte)0x12;
+        byte c3Center = isDark ? (byte)0x5C : (byte)0x22;
+        byte c3Mid = isDark ? (byte)0x20 : (byte)0x0C;
+
+        Color orb3Color = Color.FromRgb(
+            (byte)Math.Min(255, (palette.Orb1.R + palette.Orb2.R) / 2 + 24),
+            (byte)Math.Min(255, (palette.Orb1.G + palette.Orb2.G) / 2 + 24),
+            (byte)Math.Min(255, (palette.Orb1.B + palette.Orb2.B) / 2 + 24));
 
         AuraOrb1.Fill = CreateAuraOrbBrush(palette.Orb1, c1Center, c1Mid);
         AuraOrb2.Fill = CreateAuraOrbBrush(palette.Orb2, c2Center, c2Mid);
+        AuraOrb3.Fill = CreateAuraOrbBrush(orb3Color, c3Center, c3Mid);
         AmbientAuraCanvas.Visibility = Visibility.Visible;
 
         bool shouldAnimate = IsVisible
@@ -190,11 +198,20 @@ public partial class MainWindow : Window
 
         if (!shouldAnimate)
         {
-            // Balanced studio lighting rest position when animation is off
-            AuraOrb1Move.X = 18;
-            AuraOrb1Move.Y = 10;
-            AuraOrb2Move.X = -14;
-            AuraOrb2Move.Y = -12;
+            AuraOrb1Move.X = 24;
+            AuraOrb1Move.Y = 18;
+            AuraOrb1Scale.ScaleX = 1.0;
+            AuraOrb1Scale.ScaleY = 1.0;
+
+            AuraOrb2Move.X = -20;
+            AuraOrb2Move.Y = -18;
+            AuraOrb2Scale.ScaleX = 1.0;
+            AuraOrb2Scale.ScaleY = 1.0;
+
+            AuraOrb3Move.X = 0;
+            AuraOrb3Move.Y = 0;
+            AuraOrb3Scale.ScaleX = 1.0;
+            AuraOrb3Scale.ScaleY = 1.0;
         }
     }
 
@@ -229,11 +246,25 @@ public partial class MainWindow : Window
             return;
 
         double t = _auraClock.Elapsed.TotalSeconds;
-        AuraOrb1Move.X = Math.Sin(t * 0.34) * 52.0 + 14.0;
-        AuraOrb1Move.Y = Math.Cos(t * 0.25) * 34.0 + 8.0;
 
-        AuraOrb2Move.X = Math.Cos(t * 0.28) * 46.0 - 12.0;
-        AuraOrb2Move.Y = Math.Sin(t * 0.32) * 42.0 - 10.0;
+        // Smooth, clearly visible flowing Sapphire / Aura light drift + gentle breathing
+        AuraOrb1Move.X = Math.Sin(t * 0.52) * 96.0 + 26.0;
+        AuraOrb1Move.Y = Math.Cos(t * 0.39) * 76.0 + 18.0;
+        double s1 = 1.0 + Math.Sin(t * 0.46) * 0.14;
+        AuraOrb1Scale.ScaleX = s1;
+        AuraOrb1Scale.ScaleY = s1;
+
+        AuraOrb2Move.X = Math.Cos(t * 0.45) * 92.0 - 22.0;
+        AuraOrb2Move.Y = Math.Sin(t * 0.56) * 86.0 - 16.0;
+        double s2 = 1.0 + Math.Cos(t * 0.41) * 0.13;
+        AuraOrb2Scale.ScaleX = s2;
+        AuraOrb2Scale.ScaleY = s2;
+
+        AuraOrb3Move.X = Math.Sin(t * 0.36 + 1.1) * 112.0;
+        AuraOrb3Move.Y = Math.Sin(t * 0.72) * 74.0;
+        double s3 = 1.0 + Math.Sin(t * 0.58 + 0.7) * 0.18;
+        AuraOrb3Scale.ScaleX = s3;
+        AuraOrb3Scale.ScaleY = s3;
     }
 
     public void ShowFromTrayAnimated()

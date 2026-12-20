@@ -189,9 +189,6 @@
                             <Border.RenderTransform>
                                 <TranslateTransform x:Name="ThumbSlide" X="0" />
                             </Border.RenderTransform>
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="5" ShadowDepth="1" Opacity="0.24" Color="#000000" />
-                            </Border.Effect>
                         </Border>
                     </Border>
                     <ControlTemplate.Triggers>

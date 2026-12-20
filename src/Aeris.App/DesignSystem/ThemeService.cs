@@ -69,13 +69,13 @@ public static class ThemeService
                 accent,
                 ShowOrbs: false),
 
-            // Default: Sapphire Studio Aura (deep obsidian-navy + accent-driven primary glow + teal counter-glow)
+            // Default: Pure Sapphire Blue (deep midnight sapphire + electric blue & royal blue, zero green/teal)
             _ => new AuraPalette(
-                BlendColors(Color.FromRgb(0x0C, 0x12, 0x20), accent, 0.08),
-                BlendColors(Color.FromRgb(0x0F, 0x16, 0x27), accent, 0.10),
-                BlendColors(Color.FromRgb(0x09, 0x0D, 0x17), accent, 0.06),
-                accent,
-                BlendColors(Color.FromRgb(0x2E, 0xC4, 0xB6), accent, 0.28),
+                Color.FromRgb(0x08, 0x10, 0x22),
+                Color.FromRgb(0x0B, 0x16, 0x2E),
+                Color.FromRgb(0x06, 0x0B, 0x18),
+                Color.FromRgb(0x0A, 0x84, 0xFF),
+                Color.FromRgb(0x1D, 0x4E, 0xD8),
                 ShowOrbs: true)
         };
     }

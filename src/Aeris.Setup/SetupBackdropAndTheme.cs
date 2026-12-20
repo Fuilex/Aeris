@@ -58,73 +58,81 @@ public static class SetupBackdropAndTheme
 
         if (isDark)
         {
-            res["AccentBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x0A, 0x84, 0xFF));
-            res["ToggleOnBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x30, 0xD1, 0x58));
-            res["SuccessBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x30, 0xD1, 0x58));
-            res["DangerBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0x45, 0x3A));
+            SetBrush(res, "AccentBrush", Color.FromRgb(0x0A, 0x84, 0xFF));
+            SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x30, 0xD1, 0x58));
+            SetBrush(res, "SuccessBrush", Color.FromRgb(0x30, 0xD1, 0x58));
+            SetBrush(res, "DangerBrush", Color.FromRgb(0xFF, 0x45, 0x3A));
 
-            res["WindowTintBrush"] = new LinearGradientBrush(
+            var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(System.Windows.Media.Color.FromArgb(useAcrylic ? (byte)112 : (byte)255, 0x13, 0x14, 0x1A), 0.0),
-                    new(System.Windows.Media.Color.FromArgb(useAcrylic ? (byte)128 : (byte)255, 0x16, 0x17, 0x1D), 0.50),
-                    new(System.Windows.Media.Color.FromArgb(useAcrylic ? (byte)146 : (byte)255, 0x11, 0x12, 0x17), 1.0)
+                    new(Color.FromArgb(useAcrylic ? (byte)150 : (byte)255, 0x08, 0x10, 0x22), 0.0),
+                    new(Color.FromArgb(useAcrylic ? (byte)166 : (byte)255, 0x0B, 0x16, 0x2E), 0.50),
+                    new(Color.FromArgb(useAcrylic ? (byte)184 : (byte)255, 0x06, 0x0B, 0x18), 1.0)
                 },
-                new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
+                new Point(0, 0), new Point(0, 1));
+            tint.Freeze();
+            res["WindowTintBrush"] = tint;
 
-            res["TopGlassSheenBrush"] = new LinearGradientBrush(
+            var sheen = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(System.Windows.Media.Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF), 0.0),
-                    new(System.Windows.Media.Color.FromArgb(0x0A, 0xFF, 0xFF, 0xFF), 0.24),
-                    new(System.Windows.Media.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.60)
+                    new(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF), 0.0),
+                    new(Color.FromArgb(0x09, 0xFF, 0xFF, 0xFF), 0.24),
+                    new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.60)
                 },
-                new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
+                new Point(0, 0), new Point(0, 1));
+            sheen.Freeze();
+            res["TopGlassSheenBrush"] = sheen;
 
-            res["SurfaceBrush"] = new SolidColorBrush(useAcrylic ? System.Windows.Media.Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF) : System.Windows.Media.Color.FromRgb(0x23, 0x23, 0x28));
-            res["SurfaceMutedBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
-            res["ControlHoverBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-            res["ControlPressedBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF));
-            res["PrimaryTextBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0xF5, 0xF7));
-            res["SecondaryTextBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xA4, 0xA4, 0xAC));
-            res["TertiaryTextBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x74, 0x74, 0x7C));
-            res["DividerBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-            res["TrackBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF) : Color.FromRgb(0x1C, 0x23, 0x34));
+            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x15, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0xF5, 0xF5, 0xF7));
+            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0xA4, 0xA8, 0xB8));
+            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x74, 0x7A, 0x8C));
+            SetBrush(res, "DividerBrush", Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "TrackBrush", Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
             res["GlassRimBrush"] = MakeRim(0x44, 0x14, 0x24);
         }
         else
         {
-            res["AccentBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x00, 0x7A, 0xFF));
-            res["ToggleOnBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x34, 0xC7, 0x59));
-            res["SuccessBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x34, 0xC7, 0x59));
-            res["DangerBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0x3B, 0x30));
+            SetBrush(res, "AccentBrush", Color.FromRgb(0x00, 0x7A, 0xFF));
+            SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x34, 0xC7, 0x59));
+            SetBrush(res, "SuccessBrush", Color.FromRgb(0x34, 0xC7, 0x59));
+            SetBrush(res, "DangerBrush", Color.FromRgb(0xFF, 0x3B, 0x30));
 
-            res["WindowTintBrush"] = new LinearGradientBrush(
+            var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(System.Windows.Media.Color.FromArgb(useAcrylic ? (byte)188 : (byte)255, 0xF6, 0xF6, 0xFA), 0.0),
-                    new(System.Windows.Media.Color.FromArgb(useAcrylic ? (byte)210 : (byte)255, 0xEE, 0xEF, 0xF4), 1.0)
+                    new(Color.FromArgb(useAcrylic ? (byte)190 : (byte)255, 0xF2, 0xF6, 0xFD), 0.0),
+                    new(Color.FromArgb(useAcrylic ? (byte)214 : (byte)255, 0xE8, 0xEE, 0xFA), 1.0)
                 },
-                new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
+                new Point(0, 0), new Point(0, 1));
+            tint.Freeze();
+            res["WindowTintBrush"] = tint;
 
-            res["TopGlassSheenBrush"] = new LinearGradientBrush(
+            var sheen = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(System.Windows.Media.Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF), 0.0),
-                    new(System.Windows.Media.Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0.28),
-                    new(System.Windows.Media.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.62)
+                    new(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF), 0.0),
+                    new(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0.28),
+                    new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.62)
                 },
-                new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
+                new Point(0, 0), new Point(0, 1));
+            sheen.Freeze();
+            res["TopGlassSheenBrush"] = sheen;
 
-            res["SurfaceBrush"] = new SolidColorBrush(useAcrylic ? System.Windows.Media.Color.FromArgb(0x9E, 0xFF, 0xFF, 0xFF) : Colors.White);
-            res["SurfaceMutedBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x10, 0x00, 0x00, 0x00));
-            res["ControlHoverBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x18, 0x00, 0x00, 0x00));
-            res["ControlPressedBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x24, 0x00, 0x00, 0x00));
-            res["PrimaryTextBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x1D, 0x1D, 0x1F));
-            res["SecondaryTextBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x6E, 0x6E, 0x73));
-            res["TertiaryTextBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8E, 0x8E, 0x93));
-            res["DividerBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x14, 0x00, 0x00, 0x00));
-            res["TrackBrush"] = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+            SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0xA4, 0xFF, 0xFF, 0xFF) : Colors.White);
+            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x10, 0x00, 0x00, 0x00));
+            SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+            SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x24, 0x00, 0x00, 0x00));
+            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0x1D, 0x1D, 0x1F));
+            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x5E, 0x62, 0x70));
+            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x88, 0x8D, 0x9B));
+            SetBrush(res, "DividerBrush", Color.FromArgb(0x14, 0x00, 0x00, 0x00));
+            SetBrush(res, "TrackBrush", Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
             res["GlassRimBrush"] = MakeRim(0xCC, 0x42, 0x48);
         }
 
@@ -150,14 +158,26 @@ public static class SetupBackdropAndTheme
         DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
     }
 
-    private static LinearGradientBrush MakeRim(byte a0, byte a1, byte a2) => new(
-        new GradientStopCollection
-        {
-            new(System.Windows.Media.Color.FromArgb(a0, 255, 255, 255), 0.0),
-            new(System.Windows.Media.Color.FromArgb(a1, 255, 255, 255), 0.48),
-            new(System.Windows.Media.Color.FromArgb(a2, 255, 255, 255), 1.0)
-        },
-        new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
+    private static void SetBrush(ResourceDictionary res, string key, Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        res[key] = b;
+    }
+
+    private static LinearGradientBrush MakeRim(byte a0, byte a1, byte a2)
+    {
+        var g = new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new(Color.FromArgb(a0, 255, 255, 255), 0.0),
+                new(Color.FromArgb(a1, 255, 255, 255), 0.48),
+                new(Color.FromArgb(a2, 255, 255, 255), 1.0)
+            },
+            new Point(0, 0), new Point(0, 1));
+        g.Freeze();
+        return g;
+    }
 }
 
 public sealed class SpringValue
@@ -251,6 +271,7 @@ public static class SpringTicker
     private static readonly List<SpringValue> Active = [];
     private static readonly object Gate = new();
     private static bool _hooked;
+    private static TimeSpan _lastRenderTime = TimeSpan.MinValue;
     private static long _lastTicks;
 
     public static bool ReduceMotion => !SystemParameters.ClientAreaAnimation;
@@ -265,6 +286,7 @@ public static class SpringTicker
             if (!_hooked)
             {
                 _hooked = true;
+                _lastRenderTime = TimeSpan.MinValue;
                 _lastTicks = Stopwatch.GetTimestamp();
                 CompositionTarget.Rendering += OnRender;
             }
@@ -273,11 +295,29 @@ public static class SpringTicker
 
     private static void OnRender(object? sender, EventArgs e)
     {
-        long now = Stopwatch.GetTimestamp();
-        double dt = (now - _lastTicks) / (double)Stopwatch.Frequency;
-        _lastTicks = now;
-        if (dt <= 0) return;
-        if (dt > 0.05) dt = 0.016667;
+        double dt;
+        if (e is RenderingEventArgs rea)
+        {
+            if (rea.RenderingTime == _lastRenderTime)
+                return;
+            if (_lastRenderTime == TimeSpan.MinValue)
+            {
+                _lastRenderTime = rea.RenderingTime;
+                _lastTicks = Stopwatch.GetTimestamp();
+                return;
+            }
+            dt = (rea.RenderingTime - _lastRenderTime).TotalSeconds;
+            _lastRenderTime = rea.RenderingTime;
+            _lastTicks = Stopwatch.GetTimestamp();
+        }
+        else
+        {
+            long now = Stopwatch.GetTimestamp();
+            dt = (now - _lastTicks) / (double)Stopwatch.Frequency;
+            _lastTicks = now;
+        }
+        if (dt <= 0.0005) return;
+        if (dt > 0.033) dt = 0.016667;
 
         List<SpringValue> snap;
         lock (Gate) { snap = [.. Active]; }
@@ -289,6 +329,7 @@ public static class SpringTicker
             if (Active.Count == 0 && _hooked)
             {
                 _hooked = false;
+                _lastRenderTime = TimeSpan.MinValue;
                 CompositionTarget.Rendering -= OnRender;
             }
         }

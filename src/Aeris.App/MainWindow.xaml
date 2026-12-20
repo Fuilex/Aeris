@@ -24,24 +24,45 @@
             ClipToBounds="True">
 
         <Grid>
-            <!-- Ambient GPU-composited luminous studio Aura layer (BitmapCache textures, throttled 30fps, zero BlurEffect) -->
+            <!-- Ambient GPU-composited luminous Aura layer (BitmapCache textures, Background timer, zero BlurEffect) -->
             <Canvas x:Name="AmbientAuraCanvas" IsHitTestVisible="False" ClipToBounds="True">
                 <Ellipse x:Name="AuraOrb1"
-                         Width="400" Height="400"
-                         Canvas.Left="-95" Canvas.Top="-120"
+                         Width="460" Height="460"
+                         Canvas.Left="-120" Canvas.Top="-140"
                          CacheMode="BitmapCache"
+                         RenderTransformOrigin="0.5,0.5"
                          IsHitTestVisible="False">
                     <Ellipse.RenderTransform>
-                        <TranslateTransform x:Name="AuraOrb1Move" X="0" Y="0" />
+                        <TransformGroup>
+                            <ScaleTransform x:Name="AuraOrb1Scale" ScaleX="1" ScaleY="1" />
+                            <TranslateTransform x:Name="AuraOrb1Move" X="0" Y="0" />
+                        </TransformGroup>
                     </Ellipse.RenderTransform>
                 </Ellipse>
                 <Ellipse x:Name="AuraOrb2"
-                         Width="360" Height="360"
-                         Canvas.Left="155" Canvas.Top="410"
+                         Width="420" Height="420"
+                         Canvas.Left="110" Canvas.Top="370"
                          CacheMode="BitmapCache"
+                         RenderTransformOrigin="0.5,0.5"
                          IsHitTestVisible="False">
                     <Ellipse.RenderTransform>
-                        <TranslateTransform x:Name="AuraOrb2Move" X="0" Y="0" />
+                        <TransformGroup>
+                            <ScaleTransform x:Name="AuraOrb2Scale" ScaleX="1" ScaleY="1" />
+                            <TranslateTransform x:Name="AuraOrb2Move" X="0" Y="0" />
+                        </TransformGroup>
+                    </Ellipse.RenderTransform>
+                </Ellipse>
+                <Ellipse x:Name="AuraOrb3"
+                         Width="340" Height="340"
+                         Canvas.Left="50" Canvas.Top="170"
+                         CacheMode="BitmapCache"
+                         RenderTransformOrigin="0.5,0.5"
+                         IsHitTestVisible="False">
+                    <Ellipse.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="AuraOrb3Scale" ScaleX="1" ScaleY="1" />
+                            <TranslateTransform x:Name="AuraOrb3Move" X="0" Y="0" />
+                        </TransformGroup>
                     </Ellipse.RenderTransform>
                 </Ellipse>
             </Canvas>
