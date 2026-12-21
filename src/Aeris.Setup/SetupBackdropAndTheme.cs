@@ -53,87 +53,73 @@ public static class SetupBackdropAndTheme
 
     public static void Apply(Window window, bool isDark)
     {
-        bool useAcrylic = IsSystemTransparencyEnabled();
         var res = System.Windows.Application.Current.Resources;
 
         if (isDark)
         {
+            // Pure Apple Obsidian dark aesthetic matching Aeris default theme (zero muddy blue wash, zero top white glare)
             SetBrush(res, "AccentBrush", Color.FromRgb(0x0A, 0x84, 0xFF));
+            SetBrush(res, "AccentSoftBrush", Color.FromArgb(0x22, 0x0A, 0x84, 0xFF));
+            SetBrush(res, "ActivePillBrush", Color.FromRgb(0x0A, 0x84, 0xFF));
             SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x30, 0xD1, 0x58));
             SetBrush(res, "SuccessBrush", Color.FromRgb(0x30, 0xD1, 0x58));
+            SetBrush(res, "SuccessSoftBrush", Color.FromArgb(0x20, 0x30, 0xD1, 0x58));
             SetBrush(res, "DangerBrush", Color.FromRgb(0xFF, 0x45, 0x3A));
 
             var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromArgb(useAcrylic ? (byte)150 : (byte)255, 0x08, 0x10, 0x22), 0.0),
-                    new(Color.FromArgb(useAcrylic ? (byte)166 : (byte)255, 0x0B, 0x16, 0x2E), 0.50),
-                    new(Color.FromArgb(useAcrylic ? (byte)184 : (byte)255, 0x06, 0x0B, 0x18), 1.0)
+                    new(Color.FromRgb(0x0B, 0x0C, 0x10), 0.0),
+                    new(Color.FromRgb(0x08, 0x09, 0x0D), 0.55),
+                    new(Color.FromRgb(0x06, 0x07, 0x0A), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
             tint.Freeze();
             res["WindowTintBrush"] = tint;
 
-            var sheen = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF), 0.0),
-                    new(Color.FromArgb(0x09, 0xFF, 0xFF, 0xFF), 0.24),
-                    new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.60)
-                },
-                new Point(0, 0), new Point(0, 1));
-            sheen.Freeze();
-            res["TopGlassSheenBrush"] = sheen;
-
-            SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF) : Color.FromRgb(0x1C, 0x23, 0x34));
-            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x15, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "SurfaceBrush", Color.FromArgb(0x0E, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "SurfaceElevatedBrush", Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x11, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0xF5, 0xF5, 0xF7));
-            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0xA4, 0xA8, 0xB8));
-            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x74, 0x7A, 0x8C));
-            SetBrush(res, "DividerBrush", Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "TrackBrush", Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
-            res["GlassRimBrush"] = MakeRim(0x44, 0x14, 0x24);
+            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x9A, 0x9A, 0xA4));
+            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x68, 0x68, 0x72));
+            SetBrush(res, "DividerBrush", Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "TrackBrush", Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
+            res["GlassRimBrush"] = MakeDiagonalRim(0x3C, 0x0D, 0x26, Colors.White);
         }
         else
         {
             SetBrush(res, "AccentBrush", Color.FromRgb(0x00, 0x7A, 0xFF));
+            SetBrush(res, "AccentSoftBrush", Color.FromArgb(0x1A, 0x00, 0x7A, 0xFF));
+            SetBrush(res, "ActivePillBrush", Color.FromRgb(0x00, 0x7A, 0xFF));
             SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x34, 0xC7, 0x59));
             SetBrush(res, "SuccessBrush", Color.FromRgb(0x34, 0xC7, 0x59));
+            SetBrush(res, "SuccessSoftBrush", Color.FromArgb(0x1C, 0x34, 0xC7, 0x59));
             SetBrush(res, "DangerBrush", Color.FromRgb(0xFF, 0x3B, 0x30));
 
             var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromArgb(useAcrylic ? (byte)190 : (byte)255, 0xF2, 0xF6, 0xFD), 0.0),
-                    new(Color.FromArgb(useAcrylic ? (byte)214 : (byte)255, 0xE8, 0xEE, 0xFA), 1.0)
+                    new(Color.FromRgb(0xF7, 0xF8, 0xFA), 0.0),
+                    new(Color.FromRgb(0xF0, 0xF2, 0xF6), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
             tint.Freeze();
             res["WindowTintBrush"] = tint;
 
-            var sheen = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF), 0.0),
-                    new(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF), 0.28),
-                    new(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.62)
-                },
-                new Point(0, 0), new Point(0, 1));
-            sheen.Freeze();
-            res["TopGlassSheenBrush"] = sheen;
-
-            SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0xA4, 0xFF, 0xFF, 0xFF) : Colors.White);
-            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x10, 0x00, 0x00, 0x00));
-            SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x18, 0x00, 0x00, 0x00));
-            SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x24, 0x00, 0x00, 0x00));
-            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0x1D, 0x1D, 0x1F));
-            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x5E, 0x62, 0x70));
-            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x88, 0x8D, 0x9B));
-            SetBrush(res, "DividerBrush", Color.FromArgb(0x14, 0x00, 0x00, 0x00));
-            SetBrush(res, "TrackBrush", Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
-            res["GlassRimBrush"] = MakeRim(0xCC, 0x42, 0x48);
+            SetBrush(res, "SurfaceBrush", Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "SurfaceElevatedBrush", Colors.White);
+            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x0D, 0x00, 0x00, 0x00));
+            SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x16, 0x00, 0x00, 0x00));
+            SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x22, 0x00, 0x00, 0x00));
+            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0x14, 0x15, 0x19));
+            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x63, 0x66, 0x72));
+            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x8C, 0x90, 0x9D));
+            SetBrush(res, "DividerBrush", Color.FromArgb(0x12, 0x00, 0x00, 0x00));
+            SetBrush(res, "TrackBrush", Color.FromArgb(0x16, 0x00, 0x00, 0x00));
+            res["GlassRimBrush"] = MakeDiagonalRim(0x22, 0x0C, 0x1A, Colors.Black);
         }
 
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
@@ -148,13 +134,13 @@ public static class SetupBackdropAndTheme
         int corner = DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
 
-        int borderColor = isDark ? 0x0044403C : 0x00DFD8D5;
+        int borderColor = isDark ? 0x0034363C : 0x00D8DCE4;
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
 
         int dark = isDark ? 1 : 0;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
 
-        int backdrop = useAcrylic ? DWMSBT_TRANSIENTWINDOW : DWMSBT_NONE;
+        int backdrop = DWMSBT_NONE;
         DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
     }
 
@@ -165,16 +151,16 @@ public static class SetupBackdropAndTheme
         res[key] = b;
     }
 
-    private static LinearGradientBrush MakeRim(byte a0, byte a1, byte a2)
+    private static LinearGradientBrush MakeDiagonalRim(byte a0, byte a1, byte a2, Color c)
     {
         var g = new LinearGradientBrush(
             new GradientStopCollection
             {
-                new(Color.FromArgb(a0, 255, 255, 255), 0.0),
-                new(Color.FromArgb(a1, 255, 255, 255), 0.48),
-                new(Color.FromArgb(a2, 255, 255, 255), 1.0)
+                new(Color.FromArgb(a0, c.R, c.G, c.B), 0.0),
+                new(Color.FromArgb(a1, c.R, c.G, c.B), 0.48),
+                new(Color.FromArgb(a2, c.R, c.G, c.B), 1.0)
             },
-            new Point(0, 0), new Point(0, 1));
+            new Point(0, 0), new Point(1, 1));
         g.Freeze();
         return g;
     }

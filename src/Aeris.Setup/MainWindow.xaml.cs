@@ -142,6 +142,7 @@ public partial class MainWindow : Window
             {
                 _lastPercentShown = rounded;
                 TxtProgPercent.Text = $"{rounded}%";
+                UpdateInstallStageIndicators(rounded);
             }
 
             if (_isUninstallMode)
@@ -164,10 +165,42 @@ public partial class MainWindow : Window
     private void ApplyTheme()
     {
         SetupBackdropAndTheme.Apply(this, _isDark);
-        BackdropGlowTop.Opacity = _isDark ? 0.42 : 0.16;
-        BackdropGlowBot.Opacity = _isDark ? 0.24 : 0.10;
+        BackdropGlowTop.Opacity = _isDark ? 0.16 : 0.08;
         ThemeToggleIcon.Data = (Geometry)Application.Current.Resources[_isDark ? "IconSun" : "IconMoon"];
         UpdateDotBrushes();
+        UpdateInstallStageIndicators(Math.Max(0, _lastPercentShown));
+    }
+
+    private void UpdateInstallStageIndicators(int percent)
+    {
+        var accent = (Brush)Application.Current.Resources["AccentBrush"];
+        var success = (Brush)Application.Current.Resources["SuccessBrush"];
+        var track = (Brush)Application.Current.Resources["TrackBrush"];
+        var primary = (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        var tertiary = (Brush)Application.Current.Resources["TertiaryTextBrush"];
+
+        int activeStage = percent >= 96 ? 3 : percent >= 65 ? 2 : percent >= 30 ? 1 : 0;
+        var dots = new[] { StageDot0, StageDot1, StageDot2, StageDot3 };
+        var lbls = new[] { StageLbl0, StageLbl1, StageLbl2, StageLbl3 };
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (i < activeStage || (percent >= 100 && i == 3))
+            {
+                dots[i].Fill = success;
+                lbls[i].Foreground = primary;
+            }
+            else if (i == activeStage)
+            {
+                dots[i].Fill = accent;
+                lbls[i].Foreground = primary;
+            }
+            else
+            {
+                dots[i].Fill = track;
+                lbls[i].Foreground = tertiary;
+            }
+        }
     }
 
     private void GoToStep(int step)
@@ -300,6 +333,10 @@ public partial class MainWindow : Window
         TxtOptLicenseNote.Text = T("Aeris распространяется под открытой лицензией GNU GPL-3.0.", "Aeris is open-source software licensed under GNU GPL-3.0.");
 
         TxtProgTitle.Text = T("Установка Aeris", "Installing Aeris");
+        StageLbl0.Text = T("Файлы", "Files");
+        StageLbl1.Text = T("Драйвер", "Driver");
+        StageLbl2.Text = T("Служба", "Service");
+        StageLbl3.Text = T("Готово", "Done");
         TxtUninstTitle.Text = T("Удаление Aeris", "Uninstall Aeris");
         TxtUninstBody.Text = T(
             "Служба AerisService будет остановлена и удалена, а Bluetooth-адаптер вернётся на штатный драйвер Windows.",
