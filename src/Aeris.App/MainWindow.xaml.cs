@@ -136,6 +136,7 @@ public partial class MainWindow : Window
 
         EqualizerPanel.Bind(_manager);
         EqualizerPanel.BackRequested += (_, _) => NavigateToEqualizer(false);
+        EqualizerPanel.VisualStateChanged += (_, _) => RequestGpuFrame();
 
         _manager.StateChanged += (_, state) => Dispatcher.BeginInvoke(() => RenderDeviceState(state));
         _manager.VolumeChanged += (_, vol) => Dispatcher.BeginInvoke(() => VolumeSlider.SetState(vol.Level, vol.IsMuted, vol.IsAvailable));
@@ -1070,6 +1071,7 @@ public partial class MainWindow : Window
             _modeVisualizer.IsAnimating ||
             ModeBar.IsAnimating ||
             VolumeSlider.IsAnimating ||
+            EqualizerPanel.IsAnimating ||
             GlassViewport.Lighting.IsAnimating ||
             _toggleConvAdapter.IsAnimating ||
             _togglePersAdapter.IsAnimating ||
@@ -1350,6 +1352,37 @@ public partial class MainWindow : Window
                     _gpuElements[count++] = t2;
                     _gpuElements[count++] = g2;
                 }
+            }
+        }
+
+        // Render active/hovered Equalizer Liquid Glass grab lenses directly through the D3D11 HLSL refraction engine!
+        if (EqualizerContainer.Visibility == Visibility.Visible && EqualizerContainer.Opacity > 0.02)
+        {
+            float eqOpacity = (float)Math.Clamp(EqualizerContainer.Opacity, 0.0, 1.0);
+            Span<EqGlassHandleDescriptor> eqHandles = stackalloc EqGlassHandleDescriptor[3];
+            int eqCount = EqualizerPanel.TryGetGlassHandles(WindowRootGrid, eqHandles);
+            var lensMat = GlassMaterialParameters.CircularButton with
+            {
+                TintOpacity = Math.Clamp(0.14f * glassSurfaceScale, 0.06f, 0.22f),
+                MaxRefractionOffsetDip = 3.2f
+            };
+            for (int i = 0; i < eqCount && count < _gpuElements.Length; i++)
+            {
+                var h = eqHandles[i];
+                _gpuElements[count++] = new GlassElementDescriptor
+                {
+                    X = (float)h.BoundsDip.X,
+                    Y = (float)h.BoundsDip.Y,
+                    Width = (float)h.BoundsDip.Width,
+                    Height = (float)h.BoundsDip.Height,
+                    CornerRadius = (float)(h.BoundsDip.Height * 0.5),
+                    StretchX = h.StretchX,
+                    SquashY = h.SquashY,
+                    Opacity = eqOpacity * h.Opacity,
+                    PressDepth = h.PressDepth,
+                    TintRgb = h.TintRgb,
+                    Material = lensMat
+                };
             }
         }
 

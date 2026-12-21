@@ -19,7 +19,6 @@ public partial class SettingsView : UserControl
     private readonly DispatcherTimer _aapSliderDebounce;
     private int? _pendingAdaptiveLevel;
     private int? _pendingToneVolume;
-    private bool _pendingBalanceSave;
     private bool _isRecordingHotkey;
     private bool _isLoading;
 
@@ -49,11 +48,6 @@ public partial class SettingsView : UserControl
             {
                 _pendingToneVolume = null;
                 await _manager.SetChimeVolumeAsync(v);
-            }
-            if (_pendingBalanceSave)
-            {
-                _pendingBalanceSave = false;
-                _manager.SaveSettings();
             }
         };
     }
@@ -108,7 +102,6 @@ public partial class SettingsView : UserControl
                 UpdateHotkeyButtonVisual(s.Hotkeys.CycleListeningMode);
 
             HdrAudioFindMy.Text = loc.SectionAudioFindMy;
-            LblAudioBalance.Text = loc.AudioBalanceLabel;
             LblFindMyTitle.Text = loc.FindMyTitle;
             UpdateFindMyButtons();
             BtnRenameSave.Content = loc.RenameSaveButton;
@@ -149,10 +142,6 @@ public partial class SettingsView : UserControl
             TxtThresholdVal.Text = $"{s.LowBatteryThreshold}%";
 
             ComboLanguage.SelectedIndex = s.Language == "en" ? 1 : 0;
-
-            float bal = _manager.GetAudioBalance();
-            SliderAudioBalance.Value = Math.Round(bal * 100.0);
-            TxtAudioBalanceVal.Text = FormatBalanceText(bal);
 
             RefreshAboutSection(_manager.CurrentState);
         }
@@ -204,7 +193,6 @@ public partial class SettingsView : UserControl
             SliderToneVolume.IsEnabled = canAap;
             TxtToneVolumeVal.Text = $"{Math.Clamp(state.ChimeVolume, 15, 100)}%";
 
-            SliderAudioBalance.IsEnabled = state.IsConnected;
             BtnFindLeft.IsEnabled = state.IsConnected;
             BtnFindRight.IsEnabled = state.IsConnected;
             BtnFindBoth.IsEnabled = state.IsConnected;
@@ -352,20 +340,6 @@ public partial class SettingsView : UserControl
         int val = (int)Math.Round(e.NewValue);
         TxtToneVolumeVal.Text = $"{val}%";
         _pendingToneVolume = val;
-        _aapSliderDebounce.Stop();
-        _aapSliderDebounce.Start();
-    }
-
-    private void OnAudioBalanceChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_isLoading || _manager is null) return;
-        double raw = e.NewValue;
-        // Soft center detent around 0 (matches iOS Accessibility Audio Balance)
-        if (Math.Abs(raw) < 6.0) raw = 0.0;
-        float bal = (float)(raw / 100.0);
-        TxtAudioBalanceVal.Text = FormatBalanceText(bal);
-        _manager.SetAudioBalance(bal);
-        _pendingBalanceSave = true;
         _aapSliderDebounce.Stop();
         _aapSliderDebounce.Start();
     }
@@ -526,14 +500,6 @@ public partial class SettingsView : UserControl
         Key.Oem5 => "\\",
         _ => null
     };
-
-    private static string FormatBalanceText(float bal)
-    {
-        if (Math.Abs(bal) < 0.04f) return Loc.Current.AudioBalanceCenter;
-        int pct = (int)Math.Round(Math.Abs(bal) * 100f);
-        bool en = Loc.Current.Language == "en";
-        return bal < 0 ? $"{(en ? "L" : "Л")} {pct}%" : $"{(en ? "R" : "П")} {pct}%";
-    }
 
     private void UpdateFindMyButtons()
     {

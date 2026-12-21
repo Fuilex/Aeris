@@ -37,7 +37,6 @@ public sealed class AppSettings
     public bool AutoPauseOnEarRemove { get; set; } = true;
     public bool AutoResumeOnEarInsert { get; set; } = true;
     public bool AllowOffModeInBar { get; set; } = true;
-    public double AudioBalance { get; set; } = 0.0;
 
     public bool NotifyOnConnect { get; set; } = true;
     public bool NotifyOnDisconnect { get; set; } = true;

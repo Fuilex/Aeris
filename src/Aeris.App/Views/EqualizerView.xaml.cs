@@ -30,6 +30,12 @@ public partial class EqualizerView : UserControl
     private string? _lastTrackKey;
 
     public event EventHandler? BackRequested;
+    public event EventHandler? VisualStateChanged;
+
+    public bool IsAnimating => EqGraph.IsAnimating;
+
+    public int TryGetGlassHandles(Visual viewportRoot, Span<Aeris.App.Controls.EqGlassHandleDescriptor> destination) =>
+        EqGraph.TryGetGlassHandles(viewportRoot, destination);
 
     public EqualizerView()
     {
@@ -49,6 +55,7 @@ public partial class EqualizerView : UserControl
         _customRevealY.Updated = (y, _) => CustomSectionY.Y = y;
 
         EqGraph.BandsChanged += OnGraphBandsChanged;
+        EqGraph.VisualStateChanged += (_, _) => VisualStateChanged?.Invoke(this, EventArgs.Empty);
 
         _mediaPollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _mediaPollTimer.Tick += async (_, _) => await RefreshNowPlayingAsync();
@@ -189,6 +196,7 @@ public partial class EqualizerView : UserControl
             CustomSectionY.Y = 0.0;
             EqGraph.SetBands(low, mid, high, animate: false);
             EqGraph.SnapSpectrumForPreview(spectrum);
+            EqGraph.SnapPreviewGrabForDocs(2);
             TxtMediaTitle.Text = "Midnight City";
             TxtMediaArtist.Text = "M83";
             MediaPlayPauseIcon.Data = (Geometry)Application.Current.Resources["IconPause"];

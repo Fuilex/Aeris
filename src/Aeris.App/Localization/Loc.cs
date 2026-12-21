@@ -149,11 +149,9 @@ public sealed class Loc : INotifyPropertyChanged
     public string HotkeyHint => T("Esc — отмена • Backspace — отключить", "Esc to cancel • Backspace to clear");
     public string HotkeyConflictHint => T("Комбинация занята другой программой", "Shortcut is already in use by another app");
 
-    // Audio & Find My (real iPhone AirPods tools)
-    public string SectionAudioFindMy => T("АУДИО И ПОИСК", "AUDIO & FIND MY");
-    public string AudioBalanceLabel => T("Баланс звука (Л ↔ П)", "Audio Balance (L ↔ R)");
-    public string AudioBalanceCenter => T("Центр", "Center");
-    public string FindMyTitle => T("Найти AirPods — звук", "Find My — Play Sound");
+    // Find My (real iPhone AirPods locator)
+    public string SectionAudioFindMy => T("ПОИСК AIRPODS", "FIND MY AIRPODS");
+    public string FindMyTitle => T("Воспроизвести звук", "Play Sound");
     public string FindMyLeft => T("Левый", "Left");
     public string FindMyRight => T("Правый", "Right");
     public string FindMyBoth => T("Оба", "Both");

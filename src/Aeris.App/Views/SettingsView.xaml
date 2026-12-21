@@ -241,53 +241,35 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 2.5. AUDIO & FIND MY (real iPhone Accessibility & Locator tools) -->
-                <TextBlock x:Name="HdrAudioFindMy" Text="АУДИО И ПОИСК" FontSize="11.5" FontWeight="SemiBold"
+                <!-- 2.5. FIND MY AIRPODS -->
+                <TextBlock x:Name="HdrAudioFindMy" Text="ПОИСК AIRPODS" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
-                    <StackPanel>
-                        <!-- Stereo Audio Balance (L <-> R) via Windows Core Audio -->
-                        <Grid Height="48">
-                            <TextBlock x:Name="LblAudioBalance" Text="Баланс звука (Л ↔ П)" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Slider x:Name="SliderAudioBalance" Width="104" Minimum="-100" Maximum="100"
-                                        Value="0" VerticalAlignment="Center"
-                                        ValueChanged="OnAudioBalanceChanged" />
-                                <TextBlock x:Name="TxtAudioBalanceVal" Text="Центр" Width="46" TextAlignment="Right"
-                                           VerticalAlignment="Center" FontSize="12"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" />
-                            </StackPanel>
+                    <StackPanel Margin="0,6,0,8">
+                        <TextBlock x:Name="LblFindMyTitle" Text="Воспроизвести звук"
+                                   FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                   Margin="0,0,0,9" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="7" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="7" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="BtnFindLeft" Grid.Column="0"
+                                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                                    Content="Левый" FontSize="12" Padding="8,7"
+                                    Click="OnFindLeftClick" />
+                            <Button x:Name="BtnFindRight" Grid.Column="2"
+                                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                                    Content="Правый" FontSize="12" Padding="8,7"
+                                    Click="OnFindRightClick" />
+                            <Button x:Name="BtnFindBoth" Grid.Column="4"
+                                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                                    Content="Оба" FontSize="12" Padding="8,7"
+                                    Click="OnFindBothClick" />
                         </Grid>
-                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
-
-                        <!-- Find My: Play escalating locator chime in Left / Right / Both AirPods -->
-                        <StackPanel Margin="0,10,0,8">
-                            <TextBlock x:Name="LblFindMyTitle" Text="Найти AirPods — звук"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
-                                       Margin="0,0,0,9" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="7" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="7" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="BtnFindLeft" Grid.Column="0"
-                                        Style="{StaticResource AppleSecondaryButtonStyle}"
-                                        Content="Левый" FontSize="12" Padding="8,7"
-                                        Click="OnFindLeftClick" />
-                                <Button x:Name="BtnFindRight" Grid.Column="2"
-                                        Style="{StaticResource AppleSecondaryButtonStyle}"
-                                        Content="Правый" FontSize="12" Padding="8,7"
-                                        Click="OnFindRightClick" />
-                                <Button x:Name="BtnFindBoth" Grid.Column="4"
-                                        Style="{StaticResource AppleSecondaryButtonStyle}"
-                                        Content="Оба" FontSize="12" Padding="8,7"
-                                        Click="OnFindBothClick" />
-                            </Grid>
-                        </StackPanel>
                     </StackPanel>
                 </Border>
 
@@ -352,28 +334,33 @@
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
                     <StackPanel>
-                        <Grid MinHeight="42">
+                        <Grid MinHeight="44">
                             <TextBlock x:Name="LblAboutName" Text="Имя" VerticalAlignment="Center"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <TextBox x:Name="TxtRenameInput"
-                                         Width="172"
-                                         FontSize="12.5"
-                                         Padding="8,4"
-                                         VerticalContentAlignment="Center"
-                                         Foreground="{DynamicResource PrimaryTextBrush}"
-                                         Background="{DynamicResource SurfaceMutedBrush}"
-                                         BorderBrush="{DynamicResource GlassRimBrush}"
-                                         BorderThickness="0.7"
-                                         CaretBrush="{DynamicResource AccentBrush}"
-                                         MaxLength="40"
-                                         KeyDown="OnRenameKeyDown" />
+                                <Border CornerRadius="14"
+                                        Height="29"
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        BorderBrush="{DynamicResource GlassRimBrush}"
+                                        BorderThickness="0.8"
+                                        Padding="10,0">
+                                    <TextBox x:Name="TxtRenameInput"
+                                             Width="156"
+                                             FontSize="12.5"
+                                             VerticalContentAlignment="Center"
+                                             Foreground="{DynamicResource PrimaryTextBrush}"
+                                             Background="Transparent"
+                                             BorderThickness="0"
+                                             CaretBrush="{DynamicResource AccentBrush}"
+                                             MaxLength="40"
+                                             KeyDown="OnRenameKeyDown" />
+                                </Border>
                                 <Button x:Name="BtnRenameSave"
                                         Style="{StaticResource AppleSecondaryButtonStyle}"
                                         Content="Сохранить"
                                         FontSize="11.5"
-                                        Padding="10,5"
-                                        Margin="6,0,0,0"
+                                        Padding="11,5.5"
+                                        Margin="7,0,0,0"
                                         Click="OnRenameSaveClick" />
                             </StackPanel>
                         </Grid>
