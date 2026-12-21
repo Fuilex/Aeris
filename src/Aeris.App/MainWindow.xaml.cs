@@ -1396,8 +1396,14 @@ public partial class MainWindow : Window
             return false;
         try
         {
-            Point p = element.TransformToAncestor(WindowRootGrid).Transform(new Point(0, 0));
-            rect = new Rect(p.X + slideOffsetX, p.Y, element.ActualWidth, element.ActualHeight);
+            GeneralTransform tx = element.TransformToAncestor(WindowRootGrid);
+            Point p0 = tx.Transform(new Point(0, 0));
+            Point p1 = tx.Transform(new Point(element.ActualWidth, element.ActualHeight));
+            rect = new Rect(
+                p0.X + slideOffsetX,
+                p0.Y,
+                Math.Max(1.0, p1.X - p0.X),
+                Math.Max(1.0, p1.Y - p0.Y));
             return true;
         }
         catch

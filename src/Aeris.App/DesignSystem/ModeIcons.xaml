@@ -30,7 +30,8 @@
     <Geometry x:Key="IconBluetooth">M7,7.5 L17,16.5 L12,21 L12,3 L17,7.5 L7,16.5</Geometry>
     <Geometry x:Key="IconInfoCircle">M12,3 A9,9 0 1,1 11.99,3 Z M12,10.5 L12,16.5 M12,7.2 L12,7.5</Geometry>
     <Geometry x:Key="IconCheckmark">M5.2,12.5 L9.8,17.2 L18.8,7.2</Geometry>
-    <Geometry x:Key="IconPlay">M8.5,5.6 L18.8,12 L8.5,18.4 Z</Geometry>
-    <Geometry x:Key="IconPause">M7.5,5.5 H10.5 V18.5 H7.5 Z M13.5,5.5 H16.5 V18.5 H13.5 Z</Geometry>
+    <!-- Authentic Apple SF Symbols rounded play.fill & pause.fill (24x24 optical box) -->
+    <Geometry x:Key="IconPlay">M7.8,5.65 C7.8,4.68 8.86,4.08 9.69,4.57 L19.15,10.92 C19.95,11.41 19.95,12.59 19.15,13.08 L9.69,19.43 C8.86,19.92 7.8,19.32 7.8,18.35 Z</Geometry>
+    <Geometry x:Key="IconPause">M6.8,4.8 C6.8,4.14 7.34,3.6 8.0,3.6 H9.6 C10.26,3.6 10.8,4.14 10.8,4.8 V19.2 C10.8,19.86 10.26,20.4 9.6,20.4 H8.0 C7.34,20.4 6.8,19.86 6.8,19.2 Z M13.2,4.8 C13.2,4.14 13.74,3.6 14.4,3.6 H16.0 C16.66,3.6 17.2,4.14 17.2,4.8 V19.2 C17.2,19.86 16.66,20.4 16.0,20.4 H14.4 C13.74,20.4 13.2,19.86 13.2,19.2 Z</Geometry>
     <Geometry x:Key="IconMusicNote">M10,17.5 A2.5,2.5 0 1,1 7.5,15 C8.3,15 9,15.35 9.5,15.9 V7.2 L18.5,5.2 V14.5 A2.5,2.5 0 1,1 16,12 C16.8,12 17.5,12.35 18,12.9 V7.6 L11,9.1 V17.5 Z</Geometry>
 </ResourceDictionary>
