@@ -208,6 +208,25 @@ public partial class EqualizerView : UserControl
         }
     }
 
+    internal void StepDocsEqualizerFrame(double tSec, int low, int mid, int high, int grabbedBand)
+    {
+        float[] bars = new float[48];
+        for (int i = 0; i < 48; i++)
+        {
+            double x = i / 47.0;
+            double beat = 0.68 + 0.32 * Math.Sin(tSec * 7.2 + x * 2.1);
+            double bass = Math.Exp(-Math.Pow((x - 0.14) / 0.14, 2)) * 0.84 * beat;
+            double midP = Math.Exp(-Math.Pow((x - 0.48) / 0.18, 2)) * 0.58 * (0.72 + 0.28 * Math.Cos(tSec * 5.6 - x * 3.0));
+            double hiP = Math.Exp(-Math.Pow((x - 0.80) / 0.15, 2)) * 0.66 * (0.65 + 0.35 * Math.Sin(tSec * 9.4 + i * 0.6));
+            double ripple = 0.10 * Math.Sin(i * 1.35 + tSec * 6.0);
+            bars[i] = (float)Math.Clamp(bass + midP + hiP + ripple, 0.06, 0.94);
+        }
+        EqGraph.SetBands(low, mid, high, animate: true);
+        EqGraph.SnapSpectrumForPreview(bars);
+        if (grabbedBand >= 0)
+            EqGraph.SnapPreviewGrabForDocs(grabbedBand);
+    }
+
     public void RefreshUI(AirPodsDeviceState state, bool animate = true)
     {
         if (_manager is null) return;

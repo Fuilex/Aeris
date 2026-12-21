@@ -68,6 +68,15 @@ public partial class App : Application
             return;
         }
 
+        int vidIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--export-docs-video", StringComparison.OrdinalIgnoreCase));
+        if (vidIdx >= 0 && vidIdx + 1 < e.Args.Length)
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            DocsShowcaseExporter.ExportVideoFrames(e.Args[vidIdx + 1]);
+            Shutdown(0);
+            return;
+        }
+
         bool isDemo = e.Args.Any(a => string.Equals(a, "--demo", StringComparison.OrdinalIgnoreCase));
         bool startMinimizedArg = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase));
         bool forceWelcomeArg = e.Args.Any(a =>

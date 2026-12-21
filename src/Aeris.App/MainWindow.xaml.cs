@@ -1525,12 +1525,60 @@ public partial class MainWindow : Window
             RenderGpuGlassFrame(0.016);
     }
 
-    internal BitmapSource CaptureCompositeWindowForDocs()
+    internal void SetModeAnimatedForDocs(ListeningMode mode)
+    {
+        var next = _manager.CurrentState with
+        {
+            ConfirmedListeningMode = mode,
+            PendingListeningMode = null
+        };
+        RenderDeviceState(next);
+    }
+
+    internal void SetVolumeAnimatedForDocs(float level01)
+    {
+        VolumeSlider.SetState(level01, isMuted: level01 <= 0.005f, isAvailable: true);
+    }
+
+    internal void NavigateAnimatedForDocs(string view)
+    {
+        switch (view)
+        {
+            case "equalizer":
+                NavigateToEqualizer(true, fromSettings: false);
+                break;
+            case "settings":
+                if (_isEqualizerOpen) NavigateToEqualizer(false);
+                if (_isStyleOpen) NavigateToStyle(false);
+                NavigateToSettings(true);
+                break;
+            case "style":
+                NavigateToStyle(true);
+                break;
+            default:
+                if (_isEqualizerOpen) NavigateToEqualizer(false);
+                if (_isStyleOpen) NavigateToStyle(false);
+                if (_isSettingsOpen) NavigateToSettings(false);
+                break;
+        }
+    }
+
+    internal void StepAnimationForDocs(double dt)
+    {
+        // Step in two 60Hz sub-steps for exact 30fps video smoothness
+        SpringScheduler.StepManualForDocs(dt * 0.5);
+        SpringScheduler.StepManualForDocs(dt * 0.5);
+        UpdateLayout();
+        RenderGpuGlassFrame(dt);
+    }
+
+    internal BitmapSource CaptureCompositeWindowForDocs(bool stepGpu = true)
     {
         GlassViewport.EnsureInitialized();
         UpdateHardwareGlassBindings();
         UpdateLayout();
-        RenderGpuGlassFrame(0.016);
+        if (stepGpu)
+            RenderGpuGlassFrame(0.016);
 
         var dpi = VisualTreeHelper.GetDpi(WindowSurface);
         double wDip = WindowSurface.ActualWidth > 10 ? WindowSurface.ActualWidth : Width;

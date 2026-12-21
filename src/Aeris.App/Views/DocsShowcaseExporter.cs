@@ -29,6 +29,139 @@ internal static class DocsShowcaseExporter
         ExportStyleAndPopupShowcase(Path.Combine(outputDir, "settings-popup.png"));
     }
 
+    /// <summary>
+    /// Renders a deterministic 30 FPS animated product tour (all signature Aeris animations:
+    /// Listening Modes + GPU waves, Spring Volume Slider, Hardware iOS 27 Equalizer + Liquid Glass
+    /// grab lens + live spectrum, Settings/Style slide & live themes) as numbered PNG frames.
+    /// </summary>
+    public static void ExportVideoFrames(string framesDir)
+    {
+        Directory.CreateDirectory(framesDir);
+        SpringScheduler.ReduceMotionOverride = false;
+
+        using var mgr = new AirPodsManager(isDemoMode: true);
+        mgr.Settings.Language = "en";
+        mgr.Settings.Theme = AppThemePreference.Dark;
+        mgr.Settings.BackgroundStyle = ThemeService.StyleObsidian;
+        mgr.Settings.EnableTransparency = false;
+        mgr.Settings.AccentColorHex = "#0A84FF";
+        mgr.Settings.ReduceMotion = false;
+        Loc.Current.Language = "en";
+        mgr.SelectDemoPreset(0);
+
+        var win = new MainWindow(mgr, () => null, () => { })
+        {
+            ShowInTaskbar = false,
+            Left = -2400,
+            Top = 80
+        };
+        win.SetAllowRealClose();
+        win.HideDemoChromeForPreview();
+        win.Show();
+        FlushDispatcher();
+        win.ApplyCurrentThemeAndBackdrop();
+        win.SetModeAnimatedForDocs(ListeningMode.Off);
+        win.SetVolumeAnimatedForDocs(0.45f);
+        for (int i = 0; i < 12; i++) win.StepAnimationForDocs(1.0 / 30.0);
+
+        const int fps = 30;
+        const double dt = 1.0 / fps;
+        const int totalFrames = 300; // 10.0 seconds seamless tour
+        const int outW = 640;
+        const int outH = 820;
+
+        var captionTypeface = new Typeface(
+            new FontFamily("SF Pro Display, Inter, Segoe UI Variable Display, Segoe UI"),
+            FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+
+        for (int f = 0; f < totalFrames; f++)
+        {
+            double t = f * dt;
+            string caption;
+
+            // Scene 1 (0.0 - 3.8s): Listening Modes + GPU Acoustic Waves + Elastic Capsule
+            if (f == 8) win.SetModeAnimatedForDocs(ListeningMode.Transparency);
+            else if (f == 42) win.SetModeAnimatedForDocs(ListeningMode.Adaptive);
+            else if (f == 80) win.SetModeAnimatedForDocs(ListeningMode.NoiseCancellation);
+
+            // Scene 2 (3.8 - 5.6s): Spring Volume Slider + 3-Wave SF Icon
+            if (f == 114) win.SetVolumeAnimatedForDocs(1.00f);
+            else if (f == 134) win.SetVolumeAnimatedForDocs(0.18f);
+            else if (f == 152) win.SetVolumeAnimatedForDocs(0.74f);
+
+            // Scene 3 (5.6 - 8.4s): Hardware iOS 27 Equalizer + Live Spectrum + Liquid Glass Grab Lens
+            if (f == 168)
+            {
+                win.EqualizerPanel.PrepareDocsPreview(true, 50, 50, 50, ReadOnlySpan<float>.Empty);
+                win.NavigateAnimatedForDocs("equalizer");
+            }
+            if (f is >= 174 and < 252)
+            {
+                double eqT = (f - 174) * dt;
+                int low = (int)Math.Round(50 + 26 * Math.Sin(eqT * 2.1));
+                int mid = (int)Math.Round(50 - 16 * Math.Sin(eqT * 1.6));
+                int high = (int)Math.Round(50 + 24 * Math.Cos(eqT * 1.9 - 0.7));
+                int grab = eqT < 1.25 ? 0 : 2;
+                win.EqualizerPanel.StepDocsEqualizerFrame(eqT, low, mid, high, grab);
+            }
+
+            // Scene 4 (8.4 - 10.0s): Return & Live Style / Theme Switching
+            if (f == 252) win.NavigateAnimatedForDocs("main");
+            if (f == 266)
+            {
+                mgr.Settings.BackgroundStyle = ThemeService.StyleAuroraBlue;
+                win.ApplyCurrentThemeAndBackdrop();
+                win.SetModeAnimatedForDocs(ListeningMode.Adaptive);
+            }
+            if (f == 284)
+            {
+                mgr.Settings.BackgroundStyle = ThemeService.StyleObsidian;
+                win.ApplyCurrentThemeAndBackdrop();
+                win.SetModeAnimatedForDocs(ListeningMode.Off);
+            }
+
+            if (f < 114) caption = "Listening Modes & GPU Acoustic Waves";
+            else if (f < 168) caption = "Spring Volume Control (60–240 Hz)";
+            else if (f < 252) caption = "Hardware iOS 27 Equalizer & Liquid Glass";
+            else caption = "Obsidian, Sapphire & Liquid Glass Themes";
+
+            win.StepAnimationForDocs(dt);
+            BitmapSource shot = win.CaptureCompositeWindowForDocs(stepGpu: false);
+
+            string framePath = Path.Combine(framesDir, $"frame_{f:D4}.png");
+            RenderStudioCanvas(outW, outH, framePath, dc =>
+            {
+                const double cardW = 416.0;
+                const double cardH = 714.0;
+                double cardX = (outW - cardW) * 0.5;
+                double cardY = 28.0;
+                DrawFramedCard(dc, shot, new Rect(cardX, cardY, cardW, cardH), 12, elevated: true);
+
+                // Minimalist chapter caption pill below the window
+                var ft = new FormattedText(
+                    caption,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    captionTypeface,
+                    13.5,
+                    new SolidColorBrush(Color.FromRgb(0xE8, 0xEA, 0xF0)),
+                    1.0);
+                double pillW = ft.Width + 28.0;
+                double pillH = 28.0;
+                double pillX = (outW - pillW) * 0.5;
+                double pillY = cardY + cardH + 24.0;
+                dc.DrawRoundedRectangle(
+                    new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
+                    new Pen(new SolidColorBrush(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)), 0.8),
+                    new Rect(pillX, pillY, pillW, pillH), 14, 14);
+                dc.DrawText(ft, new Point(pillX + 14.0, pillY + (pillH - ft.Height) * 0.5));
+            });
+        }
+
+        win.Close();
+        FlushDispatcher();
+    }
+
     private static void FlushDispatcher()
     {
         var frame = new DispatcherFrame();

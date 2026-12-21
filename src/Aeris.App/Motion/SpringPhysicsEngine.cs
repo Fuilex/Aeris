@@ -193,6 +193,23 @@ public static class SpringScheduler
             }
         }
     }
+
+    internal static void StepManualForDocs(double dt)
+    {
+        List<SpringValue> snapshot;
+        lock (Gate)
+        {
+            snapshot = [.. Active];
+        }
+        foreach (var s in snapshot)
+        {
+            s.Step(dt);
+        }
+        lock (Gate)
+        {
+            Active.RemoveAll(s => s.IsSettled);
+        }
+    }
 }
 
 /// <summary>

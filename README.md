@@ -25,6 +25,7 @@
 
 <p align="center">
   <a href="https://github.com/Fuilex/Aeris/releases/latest">Download</a> &middot;
+  <a href="#demo">Demo</a> &middot;
   <a href="#screenshots">Screenshots</a> &middot;
   <a href="#features">Features</a> &middot;
   <a href="#supported-models">Models</a> &middot;
@@ -34,6 +35,14 @@
 
 <p align="center">
   <img src="docs/images/hero-showcase.png" width="100%" alt="Aeris main window in light and dark themes" />
+</p>
+
+## Demo
+
+<p align="center">
+  <img src="docs/images/aeris-showcase.webp" width="460" alt="Aeris animated showcase: listening modes, GPU waves, spring volume slider, hardware EQ, and themes" />
+  <br />
+  <sub>Live capture of listening mode GPU animations, spring volume control, hardware iOS 27 equalizer with Liquid Glass handles, and theme switching.</sub>
 </p>
 
 ## Screenshots
@@ -67,7 +76,7 @@
 - **iPhone AirPods controls**: Conversation Awareness, Personalized Volume, Noise Cancellation with One AirPod (`0x1B`), Adaptive Audio noise level (`0x2E`), Microphone routing (`0x01`), System Tone Volume (`0x1F`), hardware device renaming (`0x1A`), Automatic Ear Detection (auto-pause/auto-resume), and Find My Play Sound (Left, Right, or Both earbuds via WASAPI).
 - **Liquid Glass & themes**: Direct3D 11 + HLSL SM5.0 Liquid Glass surfaces, dedicated Style gallery with Light/Dark/System themes, Obsidian default, Liquid Glass (`Clear` and `Tinted` modes with adjustable transparency), 4 animated aura styles (Sapphire, Ocean, Midnight, Rose), and accent colors.
 - **Tray and notifications**: unified Liquid Glass tray menu, bottom-right connection popup with live battery updates, and a one-click prompt to pull AirPods from a nearby iPhone/iPad back to your PC.
-- **System integration**: spring-animated Core Audio volume slider, Russian and English UI, customizable global listening-mode shortcut in Settings, and a single-file installer (`Aeris-Setup.exe`).
+- **System integration**: spring-animated Core Audio volume slider, 60–240 Hz smooth scrolling (toggleable in Settings), Russian and English UI, customizable global listening-mode shortcut, built-in GitHub update check, and a single-file installer (`Aeris-Setup.exe`).
 
 ## Supported Models
 
