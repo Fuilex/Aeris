@@ -6,6 +6,7 @@
         <Setter Property="Width" Value="34" />
         <Setter Property="Height" Value="34" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}" />
@@ -22,12 +23,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
+                            <Setter TargetName="Pill" Property="Background" Value="#14FFFFFF" />
                             <Setter TargetName="Glyph" Property="Opacity" Value="1.0" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlPressedBrush}" />
-                            <Setter TargetName="Glyph" Property="Opacity" Value="0.72" />
+                            <Setter TargetName="Pill" Property="Background" Value="#22FFFFFF" />
+                            <Setter TargetName="Glyph" Property="Opacity" Value="0.76" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -38,6 +39,7 @@
     <!-- Apple primary pill button -->
     <Style x:Key="ApplePrimaryButtonStyle" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
         <Setter Property="FontSize" Value="13.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -74,6 +76,7 @@
     <!-- Apple secondary glass pill button -->
     <Style x:Key="AppleSecondaryButtonStyle" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
@@ -109,6 +112,7 @@
         <Setter Property="Width" Value="44" />
         <Setter Property="Height" Value="26" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
@@ -288,6 +292,7 @@
     <!-- Clean Apple-style horizontal Slider (Blur Intensity, Threshold) -->
     <Style TargetType="Slider">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
@@ -349,6 +354,37 @@
                             </Track.Thumb>
                         </Track>
                     </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Sleek macOS / iOS 26 dark/light pill ToolTip (replaces default white Windows box) -->
+    <Style TargetType="ToolTip">
+        <Setter Property="HasDropShadow" Value="False" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalOffset" Value="6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToolTip">
+                    <Border CornerRadius="9"
+                            Background="#EA1A1C22"
+                            BorderBrush="{DynamicResource GlassRimBrush}"
+                            BorderThickness="0.8"
+                            Padding="10,5">
+                        <ContentPresenter>
+                            <ContentPresenter.Resources>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
+                                    <Setter Property="FontSize" Value="11.5" />
+                                    <Setter Property="FontWeight" Value="Medium" />
+                                    <Setter Property="Foreground" Value="#F5F5F7" />
+                                </Style>
+                            </ContentPresenter.Resources>
+                        </ContentPresenter>
+                    </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
