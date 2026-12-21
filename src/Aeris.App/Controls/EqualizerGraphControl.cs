@@ -410,7 +410,8 @@ public sealed class EqualizerGraphControl : FrameworkElement
 
         // 1. Soft vertical luminous column highlight (centered on MID or smoothly following active band)
         double colW = w / 3.0;
-        double focusCenterX = cols[0] + _focusColumnSpring.Value * (cols[1] - cols[0]);
+        // Keep vertical highlight band anchored permanently to the center (MID) column like iOS 27 Equalizer
+        double focusCenterX = cols[1];
         dc.DrawRectangle(_cachedColumnGlow, null, new Rect(focusCenterX - colW * 0.44, topY - 12, colW * 0.88, spanY + 24));
 
         // 2. Vertical fading dashed rails at LOW / MID / HIGH columns
@@ -642,7 +643,6 @@ public sealed class EqualizerGraphControl : FrameworkElement
         }
 
         _draggedBand = col;
-        _focusColumnSpring.SetTarget(col);
         _haloSprings[col].SetTarget(1.0);
         CaptureMouse();
 
@@ -675,7 +675,6 @@ public sealed class EqualizerGraphControl : FrameworkElement
             if (_hoveredBand >= 0)
             {
                 _haloSprings[_hoveredBand].SetTarget(0.38);
-                _focusColumnSpring.SetTarget(_hoveredBand);
             }
             InvalidateVisual();
         }
@@ -714,7 +713,6 @@ public sealed class EqualizerGraphControl : FrameworkElement
         if (col < 0) return;
 
         int step = e.Delta > 0 ? 3 : -3;
-        _focusColumnSpring.SetTarget(col);
         ApplyBandValue(col, _logicalValues[col] + step, immediateSnap: false, sendNow: true);
         e.Handled = true;
     }

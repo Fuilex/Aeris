@@ -34,14 +34,14 @@ public partial class AppleVolumeSlider : UserControl
         {
             TrackBorder.Background = Brushes.Transparent;
             TrackBorder.BorderBrush = Brushes.Transparent;
-            FillBar.Opacity = 0.0;
         }
         else
         {
             TrackBorder.SetResourceReference(Border.BackgroundProperty, "VolumeTrackBrush");
             TrackBorder.SetResourceReference(Border.BorderBrushProperty, "GlassRimBrush");
-            FillBar.Opacity = 1.0;
         }
+        // Keep the crisp flat white fill bar visible with a straight vertical right edge inside the pill clip!
+        FillBar.Opacity = 1.0;
         VisualStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -57,7 +57,7 @@ public partial class AppleVolumeSlider : UserControl
             Point origin = TrackBorder.TransformToAncestor(viewportRoot).Transform(new Point(0, 0));
             trackRect = new Rect(origin.X, origin.Y, TrackBorder.ActualWidth, TrackBorder.ActualHeight);
             double effective = _isMuted ? 0.0 : _level;
-            fillWidthDip = effective <= 0.005 ? 0 : Math.Max(38.0, trackRect.Width * effective);
+            fillWidthDip = effective <= 0.005 ? 0 : trackRect.Width * effective;
             return true;
         }
         catch
@@ -84,11 +84,15 @@ public partial class AppleVolumeSlider : UserControl
     private void UpdateVisuals()
     {
         double trackW = TrackBorder.ActualWidth;
-        if (trackW < 10) return;
+        double trackH = TrackBorder.ActualHeight;
+        if (trackW < 10 || trackH < 10) return;
+
+        // Exact rounded-pill clip so the left edge follows the capsule curve while the right edge stays crisp & straight!
+        double radius = trackH * 0.5;
+        ClipHost.Clip = new RectangleGeometry(new Rect(0, 0, trackW, trackH), radius, radius);
 
         double effective = _isMuted ? 0.0 : _level;
-        // Minimum visible capsule so the speaker glyph always sits cleanly on a pill
-        double fillW = effective <= 0.005 ? 0 : Math.Max(38, trackW * effective);
+        double fillW = effective <= 0.005 ? 0 : Math.Clamp(trackW * effective, 0, trackW);
         FillBar.Width = fillW;
 
         bool iconOnWhiteFill = fillW >= 34;
@@ -99,32 +103,38 @@ public partial class AppleVolumeSlider : UserControl
         SpeakerBase.Fill = iconBrush;
         Wave1.Stroke = iconBrush;
         Wave2.Stroke = iconBrush;
+        Wave3.Stroke = iconBrush;
         MuteX.Stroke = iconBrush;
 
         if (_isMuted || _level <= 0.005)
         {
             Wave1.Visibility = Visibility.Collapsed;
             Wave2.Visibility = Visibility.Collapsed;
+            Wave3.Visibility = Visibility.Collapsed;
             MuteX.Visibility = Visibility.Visible;
         }
-        else if (_level < 0.45)
+        else if (_level < 0.33)
         {
             Wave1.Visibility = Visibility.Visible;
             Wave2.Visibility = Visibility.Collapsed;
+            Wave3.Visibility = Visibility.Collapsed;
+            MuteX.Visibility = Visibility.Collapsed;
+        }
+        else if (_level < 0.66)
+        {
+            Wave1.Visibility = Visibility.Visible;
+            Wave2.Visibility = Visibility.Visible;
+            Wave3.Visibility = Visibility.Collapsed;
             MuteX.Visibility = Visibility.Collapsed;
         }
         else
         {
             Wave1.Visibility = Visibility.Visible;
             Wave2.Visibility = Visibility.Visible;
+            Wave3.Visibility = Visibility.Visible;
             MuteX.Visibility = Visibility.Collapsed;
         }
 
-        PercentLabel.Text = _isMuted ? "0%" : $"{(int)Math.Round(_level * 100)}%";
-        // Keep readout legible against white fill when volume > 86%
-        PercentLabel.Foreground = effective > 0.86
-            ? (Brush)Application.Current.Resources["VolumeIconBrush"]
-            : (Brush)Application.Current.Resources["SecondaryTextBrush"];
         VisualStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -179,7 +189,6 @@ public partial class AppleVolumeSlider : UserControl
     {
         double w = TrackBorder.ActualWidth;
         if (w <= 1) return;
-        // 1:1 immediate pointer tracking with zero animation lag!
         double next = Math.Clamp(x / w, 0.0, 1.0);
         _level = next;
         if (_isMuted && next > 0.01) _isMuted = false;

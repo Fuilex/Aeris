@@ -1265,9 +1265,9 @@ public partial class MainWindow : Window
                 }
             }
 
-            // 4 & 5. AppleVolumeSlider: flat translucent housing + clean white fill
+            // 4. AppleVolumeSlider: flat Liquid Glass translucent housing (white fill with crisp vertical right edge rendered in AppleVolumeSlider)
             if (ConnectedPanel.Visibility == Visibility.Visible &&
-                VolumeSlider.TryGetGlassState(WindowRootGrid, out Rect volRect, out double fillW, out bool volDrag, out float volAlpha))
+                VolumeSlider.TryGetGlassState(WindowRootGrid, out Rect volRect, out _, out bool volDrag, out float volAlpha))
             {
                 _gpuElements[count++] = new GlassElementDescriptor
                 {
@@ -1284,28 +1284,6 @@ public partial class MainWindow : Window
                         TintOpacity = Math.Clamp(0.20f * glassSurfaceScale, 0.09f, 0.30f)
                     }
                 };
-
-                if (fillW >= 24.0)
-                {
-                    _gpuElements[count++] = new GlassElementDescriptor
-                    {
-                        X = (float)volRect.X + slideX,
-                        Y = (float)volRect.Y,
-                        Width = (float)Math.Min(fillW, volRect.Width),
-                        Height = (float)volRect.Height,
-                        CornerRadius = (float)(volRect.Height * 0.5),
-                        StretchX = volDrag ? 1.015f : 1.0f,
-                        SquashY = volDrag ? 0.985f : 1.0f,
-                        Opacity = hostOpacity * volAlpha,
-                        PressDepth = volDrag ? 0.65f : 0f,
-                        TintRgb = effectiveDark ? new Vector3(0.96f, 0.97f, 0.99f) : new Vector3(0.99f, 0.99f, 1.00f),
-                        Material = GlassMaterialParameters.VolumeFill with
-                        {
-                            TintOpacity = volDrag ? 0.80f : 0.95f,
-                            ReflectionStrength = volDrag ? 0.65f : 0.32f
-                        }
-                    };
-                }
             }
 
             // 6 & 7. Flat circular iOS 26 glass buttons for Settings & Close (matching reference circles!)
