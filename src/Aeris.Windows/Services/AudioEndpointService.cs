@@ -3,6 +3,13 @@ using Aeris.Windows.Interop;
 
 namespace Aeris.Windows.Services;
 
+public enum FindMyChannel
+{
+    Both = 0,
+    Left = 1,
+    Right = 2
+}
+
 public sealed record VolumeState(float Level, bool IsMuted, bool IsAvailable, string? EndpointName);
 
 /// <summary>
@@ -20,7 +27,10 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
     private string? _targetDeviceName;
     private string? _activeEndpointName;
     private readonly object _gate = new();
+    private CancellationTokenSource? _findMyCts;
     private bool _disposed;
+
+    public bool IsFindMyPlaying => _findMyCts is { IsCancellationRequested: false };
 
     public event EventHandler<VolumeState>? VolumeChanged;
     public event EventHandler? EndpointTopologyChanged;
@@ -284,6 +294,271 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
     public bool ToggleMute()
     {
         return SetMute(!CurrentState.IsMuted);
+    }
+
+    /// <summary>
+    /// Reads current Left-Right stereo channel balance on the connected AirPods endpoint (-1.0 = Left, 0.0 = Center, +1.0 = Right).
+    /// </summary>
+    public float GetStereoBalance()
+    {
+        lock (_gate)
+        {
+            if (_activeVolume is null) return 0f;
+            try
+            {
+                if (_activeVolume.GetChannelCount(out uint ch) != 0 || ch < 2) return 0f;
+                if (_activeVolume.GetChannelVolumeLevelScalar(0, out float l) != 0 ||
+                    _activeVolume.GetChannelVolumeLevelScalar(1, out float r) != 0)
+                    return 0f;
+
+                float max = MathF.Max(l, r);
+                if (max <= 0.001f) return 0f;
+                return Math.Clamp((r - l) / max, -1f, 1f);
+            }
+            catch
+            {
+                return 0f;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sets Left-Right stereo audio balance on the connected AirPods endpoint (-1.0 = Left, 0.0 = Center, +1.0 = Right),
+    /// preserving the active master volume ceiling (matching iOS Accessibility -> Audio Balance).
+    /// </summary>
+    public bool SetStereoBalance(float balance)
+    {
+        float b = Math.Clamp(balance, -1f, 1f);
+        lock (_gate)
+        {
+            if (_activeVolume is null) return false;
+            try
+            {
+                if (_activeVolume.GetChannelCount(out uint ch) != 0 || ch < 2) return false;
+                _activeVolume.GetMasterVolumeLevelScalar(out float master);
+                float ceiling = Math.Clamp(master, 0.05f, 1f);
+                float leftScalar = b > 0f ? ceiling * (1f - b) : ceiling;
+                float rightScalar = b < 0f ? ceiling * (1f + b) : ceiling;
+                Guid ctx = AerisVolumeContext;
+                _activeVolume.SetChannelVolumeLevelScalar(0, Math.Clamp(leftScalar, 0f, 1f), ref ctx);
+                _activeVolume.SetChannelVolumeLevelScalar(1, Math.Clamp(rightScalar, 0f, 1f), ref ctx);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+    }
+
+    public void StopFindMyChime()
+    {
+        CancellationTokenSource? cts;
+        lock (_gate)
+        {
+            cts = _findMyCts;
+            _findMyCts = null;
+        }
+        try { cts?.Cancel(); } catch { }
+        try { cts?.Dispose(); } catch { }
+    }
+
+    /// <summary>
+    /// Plays an escalating Apple Find My AirPods locator chime directly through the connected AirPods
+    /// WASAPI render endpoint, panned strictly to Left, Right, or Both earbuds.
+    /// </summary>
+    public async Task PlayFindMyChimeAsync(FindMyChannel channel, int durationSeconds = 12)
+    {
+        StopFindMyChime();
+
+        var cts = new CancellationTokenSource();
+        Guid containerId;
+        string? fallbackName;
+        lock (_gate)
+        {
+            if (_disposed || _enumerator is null) { cts.Dispose(); return; }
+            _findMyCts = cts;
+            containerId = _targetContainerId;
+            fallbackName = _targetDeviceName;
+        }
+
+        try
+        {
+            await Task.Run(() => RenderFindMyChimeBlocking(containerId, fallbackName, channel, durationSeconds, cts.Token), cts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            lock (_gate)
+            {
+                if (ReferenceEquals(_findMyCts, cts))
+                    _findMyCts = null;
+            }
+            cts.Dispose();
+        }
+    }
+
+    private void RenderFindMyChimeBlocking(
+        Guid containerId,
+        string? fallbackName,
+        FindMyChannel channel,
+        int durationSeconds,
+        CancellationToken ct)
+    {
+        CoreAudioInterop.IMMDevice? device = null;
+        CoreAudioInterop.IAudioClient? audioClient = null;
+        CoreAudioInterop.IAudioRenderClient? renderClient = null;
+        IntPtr formatPtr = IntPtr.Zero;
+
+        try
+        {
+            var enumerator = (CoreAudioInterop.IMMDeviceEnumerator)new CoreAudioInterop.MMDeviceEnumeratorComObject();
+            try
+            {
+                device = containerId != Guid.Empty
+                    ? FindRenderEndpointByContainer(enumerator, containerId, out _)
+                    : null;
+                if (device is null && !string.IsNullOrWhiteSpace(fallbackName))
+                    device = FindRenderEndpointByName(enumerator, fallbackName, out _);
+                if (device is null) return;
+
+                Guid iidClient = CoreAudioInterop.IID_IAudioClient;
+                if (device.Activate(ref iidClient, CoreAudioInterop.CLSCTX_ALL, IntPtr.Zero, out object clientObj) != 0 ||
+                    clientObj is not CoreAudioInterop.IAudioClient ac)
+                    return;
+                audioClient = ac;
+
+                if (audioClient.GetMixFormat(out formatPtr) != 0 || formatPtr == IntPtr.Zero)
+                    return;
+
+                var wfx = Marshal.PtrToStructure<CoreAudioInterop.WAVEFORMATEX>(formatPtr);
+                bool isFloat = wfx.wFormatTag == CoreAudioInterop.WAVE_FORMAT_IEEE_FLOAT;
+                if (wfx.wFormatTag == CoreAudioInterop.WAVE_FORMAT_EXTENSIBLE)
+                {
+                    var ext = Marshal.PtrToStructure<CoreAudioInterop.WAVEFORMATEXTENSIBLE>(formatPtr);
+                    isFloat = ext.SubFormat == CoreAudioInterop.KSDATAFORMAT_SUBTYPE_IEEE_FLOAT;
+                }
+                int channels = Math.Max(1, (int)wfx.nChannels);
+                int sampleRate = Math.Max(8000, (int)wfx.nSamplesPerSec);
+
+                // 200ms shared buffer
+                const long hns200Ms = 2_000_000;
+                if (audioClient.Initialize(CoreAudioInterop.AUDCLNT_SHAREMODE_SHARED, 0, hns200Ms, 0, formatPtr, IntPtr.Zero) != 0)
+                    return;
+
+                if (audioClient.GetBufferSize(out uint bufferFrames) != 0 || bufferFrames == 0)
+                    return;
+
+                Guid iidRender = CoreAudioInterop.IID_IAudioRenderClient;
+                if (audioClient.GetService(ref iidRender, out object renderObj) != 0 ||
+                    renderObj is not CoreAudioInterop.IAudioRenderClient rc)
+                    return;
+                renderClient = rc;
+
+                audioClient.Start();
+
+                long totalFrames = (long)sampleRate * Math.Clamp(durationSeconds, 2, 20);
+                long frameCursor = 0;
+                float leftGain = channel == FindMyChannel.Right ? 0f : 1f;
+                float rightGain = channel == FindMyChannel.Left ? 0f : 1f;
+
+                while (!ct.IsCancellationRequested && frameCursor < totalFrames)
+                {
+                    if (audioClient.GetCurrentPadding(out uint padding) != 0) break;
+                    uint available = bufferFrames > padding ? bufferFrames - padding : 0;
+                    if (available < 128)
+                    {
+                        Thread.Sleep(12);
+                        continue;
+                    }
+
+                    uint toWrite = (uint)Math.Min(available, totalFrames - frameCursor);
+                    if (renderClient.GetBuffer(toWrite, out IntPtr dataPtr) != 0) break;
+
+                    unsafe
+                    {
+                        if (isFloat && wfx.wBitsPerSample == 32)
+                        {
+                            float* dst = (float*)dataPtr;
+                            for (uint i = 0; i < toWrite; i++)
+                            {
+                                float sample = SynthesizeFindMySample(frameCursor + i, sampleRate, totalFrames);
+                                int baseIdx = (int)i * channels;
+                                dst[baseIdx] = sample * leftGain;
+                                if (channels > 1) dst[baseIdx + 1] = sample * rightGain;
+                                for (int c = 2; c < channels; c++) dst[baseIdx + c] = 0f;
+                            }
+                        }
+                        else if (wfx.wBitsPerSample == 16)
+                        {
+                            short* dst = (short*)dataPtr;
+                            for (uint i = 0; i < toWrite; i++)
+                            {
+                                float sample = SynthesizeFindMySample(frameCursor + i, sampleRate, totalFrames);
+                                int baseIdx = (int)i * channels;
+                                dst[baseIdx] = (short)Math.Clamp(sample * leftGain * 32000f, -32767f, 32767f);
+                                if (channels > 1) dst[baseIdx + 1] = (short)Math.Clamp(sample * rightGain * 32000f, -32767f, 32767f);
+                                for (int c = 2; c < channels; c++) dst[baseIdx + c] = 0;
+                            }
+                        }
+                    }
+
+                    renderClient.ReleaseBuffer(toWrite, 0);
+                    frameCursor += toWrite;
+                }
+
+                // Short drain so last chirp finishes cleanly
+                if (!ct.IsCancellationRequested)
+                    Thread.Sleep(140);
+                audioClient.Stop();
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(enumerator);
+            }
+        }
+        catch { }
+        finally
+        {
+            if (formatPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(formatPtr);
+            if (renderClient is not null) Marshal.ReleaseComObject(renderClient);
+            if (audioClient is not null) Marshal.ReleaseComObject(audioClient);
+            if (device is not null) Marshal.ReleaseComObject(device);
+        }
+    }
+
+    private static float SynthesizeFindMySample(long frameIndex, int sampleRate, long totalFrames)
+    {
+        double t = (double)frameIndex / sampleRate;
+        // Gently escalating Apple Find My locator ping: 3 crisp high-clarity chirps every 0.85s
+        double cycle = t % 0.85;
+        double ramp = 0.25 + 0.65 * Math.Min(1.0, (double)frameIndex / Math.Max(1.0, totalFrames * 0.55));
+
+        double env = 0.0;
+        double freq = 2960.0; // F#7 acoustic locator frequency
+        if (cycle is >= 0.00 and < 0.09)
+        {
+            double u = cycle / 0.09;
+            env = Math.Sin(Math.PI * u);
+            freq = 2960.0;
+        }
+        else if (cycle is >= 0.13 and < 0.22)
+        {
+            double u = (cycle - 0.13) / 0.09;
+            env = Math.Sin(Math.PI * u);
+            freq = 3322.0; // G#7
+        }
+        else if (cycle is >= 0.26 and < 0.37)
+        {
+            double u = (cycle - 0.26) / 0.11;
+            env = Math.Sin(Math.PI * u);
+            freq = 3951.0; // B7
+        }
+
+        if (env <= 0.0001) return 0f;
+        double wave = Math.Sin(2.0 * Math.PI * freq * t) * 0.78 +
+                      Math.Sin(2.0 * Math.PI * (freq * 1.5) * t) * 0.22;
+        return (float)(wave * env * ramp * 0.65);
     }
 
     public bool TryGetActiveEndpointName(Guid containerId, out string? friendlyName) =>

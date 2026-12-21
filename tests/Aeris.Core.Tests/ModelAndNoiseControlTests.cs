@@ -153,4 +153,57 @@ public class ModelAndNoiseControlTests
         Assert.True(agg.ShouldFireLowBatteryAlert(20, false));
         Assert.False(agg.ShouldFireLowBatteryAlert(20, false));
     }
+
+    [Fact]
+    public void LiveAacpOnePercentBatteryIsNeverDowngradedByCoarseBleOrHfp()
+    {
+        var agg = new BatteryAggregator();
+        var t0 = DateTimeOffset.UtcNow;
+
+        // Receive authoritative 1% AACP battery reading (39% / 41%)
+        var aacp = agg.ApplyAacpReading(39, 41, null, null, false, false, false, false, t0);
+        Assert.Equal(39, aacp.LeftPercent);
+        Assert.Equal(41, aacp.RightPercent);
+        Assert.Equal(1, aacp.PrecisionStep);
+        Assert.Equal(BatteryDataSource.Aacp, aacp.Source);
+
+        // 5 minutes later, BLE Continuity reports coarse 20%/40% nibbles while AAP channel is still live
+        var afterBle = agg.ApplyBleContinuityReading(20, 40, 80, false, false, false, isOverEar: false, t0.AddMinutes(5), isAacpChannelLive: true);
+        Assert.Equal(39, afterBle.LeftPercent);
+        Assert.Equal(41, afterBle.RightPercent);
+        Assert.Equal(80, afterBle.LastKnownCasePercent);
+        Assert.Equal(BatteryDataSource.Aacp, afterBle.Source);
+        Assert.Equal(1, afterBle.PrecisionStep);
+
+        // Windows HFP fallback reports coarse 20% while AAP channel is live -> must NOT downgrade
+        var afterHfp = agg.ApplyWindowsHfpFallback(20, isOverEar: false, t0.AddMinutes(6), isAacpChannelLive: true);
+        Assert.Equal(39, afterHfp.LeftPercent);
+        Assert.Equal(41, afterHfp.RightPercent);
+        Assert.Equal(BatteryDataSource.Aacp, afterHfp.Source);
+    }
+
+    [Fact]
+    public void NewHardwareAacpCommandsBuildAndParseCleanly()
+    {
+        byte[] ancStr = Aeris.Core.Protocol.AacpPacketBuilder.BuildSetAdaptiveNoiseStrength(73);
+        Assert.True(Aeris.Core.Protocol.AacpPacketParser.TryParse(ancStr, out var ev1));
+        var parsedAnc = Assert.IsType<Aeris.Core.Protocol.AacpParsedEvent.AdaptiveNoiseStrengthChanged>(ev1);
+        Assert.Equal(73, parsedAnc.Level);
+
+        byte[] chime = Aeris.Core.Protocol.AacpPacketBuilder.BuildSetChimeVolume(65);
+        Assert.True(Aeris.Core.Protocol.AacpPacketParser.TryParse(chime, out var ev2));
+        var parsedChime = Assert.IsType<Aeris.Core.Protocol.AacpParsedEvent.ChimeVolumeChanged>(ev2);
+        Assert.Equal(65, parsedChime.Level);
+
+        byte[] oneBud = Aeris.Core.Protocol.AacpPacketBuilder.BuildSetOneBudAnc(true);
+        Assert.True(Aeris.Core.Protocol.AacpPacketParser.TryParse(oneBud, out var ev3));
+        var parsedOneBud = Assert.IsType<Aeris.Core.Protocol.AacpParsedEvent.OneBudAncChanged>(ev3);
+        Assert.True(parsedOneBud.Enabled);
+
+        byte[] rename = Aeris.Core.Protocol.AacpPacketBuilder.BuildRenameDevice("AirPods Pro");
+        Assert.Equal(0x1A, rename[4]);
+        Assert.Equal(0x00, rename[5]);
+        Assert.Equal(0x01, rename[6]);
+        Assert.Equal(11, rename[7]);
+    }
 }

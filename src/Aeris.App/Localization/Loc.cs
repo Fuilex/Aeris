@@ -134,7 +134,28 @@ public sealed class Loc : INotifyPropertyChanged
     // Headphones Settings
     public string AutoPauseLabel => T("Автопауза при снятии", "Auto-Pause on Remove");
     public string AutoResumeLabel => T("Автовоспроизведение", "Auto-Resume on Insert");
+    public string OneBudAncLabel => T("Шумоподавление в одном наушнике", "Noise Cancellation with One AirPod");
+    public string MicrophoneLabel => T("Микрофон", "Microphone");
+    public string MicAutomatic => T("Автоматически", "Automatic");
+    public string MicAlwaysLeft => T("Всегда левый", "Always Left");
+    public string MicAlwaysRight => T("Всегда правый", "Always Right");
+    public string AdaptiveStrengthLabel => T("Адаптивное аудио", "Adaptive Audio");
+    public string AdaptiveLessNoise => T("Тише", "Less");
+    public string AdaptiveMoreNoise => T("Громче", "More");
+    public string ToneVolumeLabel => T("Громкость системных звуков", "Tone Volume");
     public string HotkeysLabel => T("Горячая клавиша режима", "Mode Cycle Hotkey");
+
+    // Audio & Find My (real iPhone AirPods tools)
+    public string SectionAudioFindMy => T("АУДИО И ПОИСК", "AUDIO & FIND MY");
+    public string AudioBalanceLabel => T("Баланс звука (Л ↔ П)", "Audio Balance (L ↔ R)");
+    public string AudioBalanceCenter => T("Центр", "Center");
+    public string FindMyTitle => T("Найти AirPods — звук", "Find My — Play Sound");
+    public string FindMyLeft => T("Левый", "Left");
+    public string FindMyRight => T("Правый", "Right");
+    public string FindMyBoth => T("Оба", "Both");
+    public string FindMyStop => T("Стоп", "Stop");
+    public string RenameSaveButton => T("Сохранить", "Save");
+    public string RenameSavedHint => T("Имя записано в AirPods", "Saved to AirPods");
 
     // Notifications Settings
     public string NotifyConnect => T("При подключении", "On Connect");

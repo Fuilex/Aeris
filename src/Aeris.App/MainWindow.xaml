@@ -94,15 +94,31 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- 1. Minimalist draggable custom top bar (clean wordmark, no blue dot) -->
-                <Grid Grid.Row="0" Height="46" Background="Transparent" MouseLeftButtonDown="OnTitleBarDrag">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="22,6,0,0">
+                <!-- 1. Symmetrical iOS 26 / macOS Tahoe sheet header (Settings left, wordmark center, Close right) -->
+                <Grid Grid.Row="0" Height="50" Background="Transparent" MouseLeftButtonDown="OnTitleBarDrag">
+                    <Button x:Name="SettingsButton"
+                            Style="{StaticResource HeaderIconButtonStyle}"
+                            ToolTip="Настройки"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Margin="18,8,0,0"
+                            Click="OnSettingsClick">
+                        <Path Data="{StaticResource IconSettingsOutline}"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.5"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round"
+                              Width="15.5" Height="15.5" Stretch="Uniform" />
+                    </Button>
+
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,8,0,0">
                         <TextBlock Text="Aeris"
                                    FontFamily="{DynamicResource AerisDisplayFont}"
                                    FontSize="13.5"
-                                   FontWeight="Medium"
+                                   FontWeight="SemiBold"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
-                                   Opacity="0.82"
+                                   Opacity="0.84"
                                    VerticalAlignment="Center" />
                         <Border x:Name="DemoBadge"
                                 Visibility="Collapsed"
@@ -111,35 +127,27 @@
                                 BorderBrush="{DynamicResource GlassRimBrush}"
                                 BorderThickness="0.7"
                                 Padding="6,1.5"
-                                Margin="8,0,0,0"
+                                Margin="7,0,0,0"
                                 VerticalAlignment="Center">
                             <TextBlock Text="DEMO" FontSize="9.5" FontWeight="SemiBold"
                                        Foreground="{DynamicResource AccentBrush}" />
                         </Border>
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,16,0">
-                        <Button x:Name="SettingsButton"
-                                Style="{StaticResource HeaderIconButtonStyle}"
-                                ToolTip="Настройки"
-                                Margin="0,0,8,0"
-                                Click="OnSettingsClick">
-                            <Path Data="{StaticResource IconSettings}"
-                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Width="14.5" Height="14.5" Stretch="Uniform" />
-                        </Button>
-                        <Button x:Name="CloseButton"
-                                Style="{StaticResource HeaderIconButtonStyle}"
-                                ToolTip="Закрыть в трей"
-                                Click="OnCloseClick">
-                            <Path Data="{StaticResource IconClose}"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.9"
-                                  StrokeStartLineCap="Round"
-                                  StrokeEndLineCap="Round"
-                                  Width="10.5" Height="10.5" Stretch="Uniform" />
-                        </Button>
-                    </StackPanel>
+                    <Button x:Name="CloseButton"
+                            Style="{StaticResource HeaderIconButtonStyle}"
+                            ToolTip="Закрыть в трей"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Margin="0,8,18,0"
+                            Click="OnCloseClick">
+                        <Path Data="{StaticResource IconClose}"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.6"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              Width="10.5" Height="10.5" Stretch="Uniform" />
+                    </Button>
                 </Grid>
 
                 <!-- 2. Main balanced vertical composition (zero scrolling required) -->

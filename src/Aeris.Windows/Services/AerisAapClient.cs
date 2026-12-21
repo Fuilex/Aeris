@@ -203,6 +203,15 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
     public Task<bool> SendOneBudAncAsync(bool enabled, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetOneBudAnc(enabled), ct);
 
+    public Task<bool> SendAdaptiveNoiseStrengthAsync(int level0To100, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetAdaptiveNoiseStrength(level0To100), ct);
+
+    public Task<bool> SendChimeVolumeAsync(int level0To100, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetChimeVolume(level0To100), ct);
+
+    public Task<bool> SendRenameDeviceAsync(string newName, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildRenameDevice(newName), ct);
+
     public Task<bool> SendCustomEqAsync(CustomEqSettings settings, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetCustomEq(settings), ct);
 

@@ -106,6 +106,9 @@ public sealed record AirPodsDeviceState
 
     public bool? ConversationAwarenessEnabled { get; init; }
     public bool? PersonalizedVolumeEnabled { get; init; }
+    public bool OneBudAncEnabled { get; init; }
+    public int AdaptiveNoiseStrength { get; init; } = 50;
+    public int ChimeVolume { get; init; } = 100;
     public bool AllowOffListeningMode { get; init; } = true;
     public MicrophoneMode MicrophoneMode { get; init; } = MicrophoneMode.Automatic;
     public PressHoldAction PressHoldLeft { get; init; } = PressHoldAction.NoiseControl;

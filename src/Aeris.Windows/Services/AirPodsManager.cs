@@ -231,7 +231,11 @@ public sealed class AirPodsManager : IDisposable
 
         if (isConnected && primary.BatteryPercent.HasValue)
         {
-            _batteryAggregator.ApplyWindowsHfpFallback(primary.BatteryPercent.Value, caps.IsOverEarSingleBattery, DateTimeOffset.UtcNow);
+            _batteryAggregator.ApplyWindowsHfpFallback(
+                primary.BatteryPercent.Value,
+                caps.IsOverEarSingleBattery,
+                DateTimeOffset.UtcNow,
+                isAacpChannelLive: _aapClient.IsConnected);
         }
 
         bool justConnected = isConnected && !_wasConnected;
@@ -461,7 +465,8 @@ public sealed class AirPodsManager : IDisposable
         var bat = _batteryAggregator.ApplyBleContinuityReading(
             d.LeftBatteryPercent, d.RightBatteryPercent, d.CaseBatteryPercent,
             d.IsLeftCharging, d.IsRightCharging, d.IsCaseCharging,
-            caps.IsOverEarSingleBattery, e.ReceivedAt);
+            caps.IsOverEarSingleBattery, e.ReceivedAt,
+            isAacpChannelLive: _aapClient.IsConnected);
 
         var earL = d.IsLeftInCase ? EarDetectionState.InCase : d.IsLeftInEar ? EarDetectionState.InEar : EarDetectionState.OutOfEar;
         var earR = d.IsRightInCase ? EarDetectionState.InCase : d.IsRightInEar ? EarDetectionState.InEar : EarDetectionState.OutOfEar;
@@ -536,6 +541,7 @@ public sealed class AirPodsManager : IDisposable
             {
                 int? left = null, right = null, casePct = null, single = null;
                 bool lChg = false, rChg = false, cChg = false, sChg = false;
+                bool hasLeft = false, hasRight = false, hasCase = false, hasSingle = false;
                 bool? firstPodIsLeft = null;
                 foreach (var entry in batRep.Entries)
                 {
@@ -543,19 +549,27 @@ public sealed class AirPodsManager : IDisposable
                     bool chg = AacpPacketParser.IsChargingStatus(entry.ChargingState);
                     switch (entry.ComponentType)
                     {
-                        case AacpPacketParser.ComponentSingle: single = pct; sChg = chg; break;
+                        case AacpPacketParser.ComponentSingle:
+                            hasSingle = true; single = pct; sChg = chg;
+                            break;
                         case AacpPacketParser.ComponentLeft:
-                            left = pct; lChg = chg;
+                            hasLeft = true; left = pct; lChg = chg;
                             firstPodIsLeft ??= true;
                             break;
                         case AacpPacketParser.ComponentRight:
-                            right = pct; rChg = chg;
+                            hasRight = true; right = pct; rChg = chg;
                             firstPodIsLeft ??= false;
                             break;
-                        case AacpPacketParser.ComponentCase: casePct = pct; cChg = chg; break;
+                        case AacpPacketParser.ComponentCase:
+                            hasCase = true; casePct = pct; cChg = chg;
+                            break;
                     }
                 }
-                var updated = _batteryAggregator.ApplyAacpReading(left, right, casePct, single, lChg, rChg, cChg, sChg, DateTimeOffset.UtcNow);
+                var updated = _batteryAggregator.ApplyAacpReading(
+                    left, right, casePct, single,
+                    lChg, rChg, cChg, sChg,
+                    DateTimeOffset.UtcNow,
+                    hasLeft, hasRight, hasCase, hasSingle);
                 UpdateState(_state with
                 {
                     Battery = updated,
@@ -595,6 +609,15 @@ public sealed class AirPodsManager : IDisposable
                 break;
             case AacpParsedEvent.PersonalizedVolumeChanged pv:
                 UpdateState(_state with { PersonalizedVolumeEnabled = pv.Enabled });
+                break;
+            case AacpParsedEvent.OneBudAncChanged oneBud:
+                UpdateState(_state with { OneBudAncEnabled = oneBud.Enabled });
+                break;
+            case AacpParsedEvent.AdaptiveNoiseStrengthChanged ancStr:
+                UpdateState(_state with { AdaptiveNoiseStrength = ancStr.Level });
+                break;
+            case AacpParsedEvent.ChimeVolumeChanged chimeVol:
+                UpdateState(_state with { ChimeVolume = chimeVol.Level });
                 break;
             case AacpParsedEvent.MicrophoneModeChanged mic:
                 UpdateState(_state with { MicrophoneMode = mic.Mode });
@@ -759,6 +782,78 @@ public sealed class AirPodsManager : IDisposable
             UpdateState(_state with { MicrophoneMode = mode });
         }
     }
+
+    public async Task<bool> SetOneBudAncAsync(bool enabled)
+    {
+        if (IsDemoMode)
+        {
+            UpdateState(_state with { OneBudAncEnabled = enabled });
+            return true;
+        }
+        if (_aapClient.IsConnected && await _aapClient.SendOneBudAncAsync(enabled).ConfigureAwait(false))
+        {
+            UpdateState(_state with { OneBudAncEnabled = enabled });
+            return true;
+        }
+        return false;
+    }
+
+    public async Task<bool> SetAdaptiveNoiseStrengthAsync(int level0To100)
+    {
+        int clamped = Math.Clamp(level0To100, 0, 100);
+        if (IsDemoMode)
+        {
+            UpdateState(_state with { AdaptiveNoiseStrength = clamped });
+            return true;
+        }
+        if (_aapClient.IsConnected && await _aapClient.SendAdaptiveNoiseStrengthAsync(clamped).ConfigureAwait(false))
+        {
+            UpdateState(_state with { AdaptiveNoiseStrength = clamped });
+            return true;
+        }
+        return false;
+    }
+
+    public async Task<bool> SetChimeVolumeAsync(int level0To100)
+    {
+        int clamped = Math.Clamp(level0To100, 0, 100);
+        if (IsDemoMode)
+        {
+            UpdateState(_state with { ChimeVolume = clamped });
+            return true;
+        }
+        if (_aapClient.IsConnected && await _aapClient.SendChimeVolumeAsync(clamped).ConfigureAwait(false))
+        {
+            UpdateState(_state with { ChimeVolume = clamped });
+            return true;
+        }
+        return false;
+    }
+
+    public async Task<bool> RenameDeviceAsync(string newName)
+    {
+        string trimmed = (newName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(trimmed)) return false;
+
+        if (IsDemoMode)
+        {
+            UpdateState(_state with { FriendlyName = trimmed });
+            return true;
+        }
+        if (_aapClient.IsConnected && await _aapClient.SendRenameDeviceAsync(trimmed).ConfigureAwait(false))
+        {
+            UpdateState(_state with { FriendlyName = trimmed });
+            return true;
+        }
+        return false;
+    }
+
+    public float GetAudioBalance() => IsDemoMode ? 0f : _audioService.GetStereoBalance();
+    public bool SetAudioBalance(float balance) => IsDemoMode || _audioService.SetStereoBalance(balance);
+    public bool IsFindMyPlaying => _audioService.IsFindMyPlaying;
+    public Task StartFindMySoundAsync(FindMyChannel channel) =>
+        IsDemoMode ? Task.CompletedTask : _audioService.PlayFindMyChimeAsync(channel);
+    public void StopFindMySound() => _audioService.StopFindMyChime();
 
     public CustomEqSupportStatus GetCustomEqSupportStatus() =>
         DeviceCapabilitiesService.EvaluateCustomEqSupport(

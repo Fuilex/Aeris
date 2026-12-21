@@ -140,6 +140,62 @@
                                           HorizontalAlignment="Right" VerticalAlignment="Center"
                                           Click="OnAllowOffToggled" />
                         </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Noise Cancellation with One AirPod (AACP 0x1B) -->
+                        <Grid x:Name="RowOneBudAnc" Height="44">
+                            <TextBlock x:Name="LblOneBudAnc" Text="Шумоподавление в одном наушнике" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       MaxWidth="260" TextTrimming="CharacterEllipsis" />
+                            <ToggleButton x:Name="ToggleOneBudAnc" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnOneBudAncToggled" />
+                        </Grid>
+                        <Border x:Name="DivOneBudAnc" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Microphone Selection (AACP 0x01) -->
+                        <Grid x:Name="RowMicrophone" Height="44">
+                            <TextBlock x:Name="LblMicrophone" Text="Микрофон" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboMicrophone" Width="148" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnMicrophoneChanged">
+                                <ComboBoxItem Tag="0" Content="Автоматически" />
+                                <ComboBoxItem Tag="1" Content="Всегда левый" />
+                                <ComboBoxItem Tag="2" Content="Всегда правый" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivAdaptiveStrength" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Adaptive Audio Noise Control Strength (AACP 0x2E) -->
+                        <Grid x:Name="RowAdaptiveStrength" Height="48">
+                            <TextBlock x:Name="LblAdaptiveStrength" Text="Адаптивное аудио" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Slider x:Name="SliderAdaptiveStrength" Width="108" Minimum="0" Maximum="100"
+                                        TickFrequency="5" IsSnapToTickEnabled="False" VerticalAlignment="Center"
+                                        ValueChanged="OnAdaptiveStrengthChanged" />
+                                <TextBlock x:Name="TxtAdaptiveStrengthVal" Text="50%" Width="38" TextAlignment="Right"
+                                           VerticalAlignment="Center" FontSize="12.5"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- System Chime / Tone Volume (AACP 0x1F) -->
+                        <Grid x:Name="RowToneVolume" Height="48">
+                            <TextBlock x:Name="LblToneVolume" Text="Громкость системных звуков" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       MaxWidth="190" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Slider x:Name="SliderToneVolume" Width="100" Minimum="15" Maximum="100"
+                                        TickFrequency="5" VerticalAlignment="Center"
+                                        ValueChanged="OnToneVolumeChanged" />
+                                <TextBlock x:Name="TxtToneVolumeVal" Text="100%" Width="38" TextAlignment="Right"
+                                           VerticalAlignment="Center" FontSize="12.5"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </Grid>
                         <Border x:Name="DivSettingsEqualizer" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid x:Name="RowSettingsEqualizer" Height="44" Background="Transparent" Cursor="Hand"
@@ -164,6 +220,56 @@
                                        HorizontalAlignment="Right" FontSize="12.5" FontWeight="Medium"
                                        Foreground="{DynamicResource SecondaryTextBrush}" />
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2.5. AUDIO & FIND MY (real iPhone Accessibility & Locator tools) -->
+                <TextBlock x:Name="HdrAudioFindMy" Text="АУДИО И ПОИСК" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
+                <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
+                    <StackPanel>
+                        <!-- Stereo Audio Balance (L <-> R) via Windows Core Audio -->
+                        <Grid Height="48">
+                            <TextBlock x:Name="LblAudioBalance" Text="Баланс звука (Л ↔ П)" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Slider x:Name="SliderAudioBalance" Width="104" Minimum="-100" Maximum="100"
+                                        Value="0" VerticalAlignment="Center"
+                                        ValueChanged="OnAudioBalanceChanged" />
+                                <TextBlock x:Name="TxtAudioBalanceVal" Text="Центр" Width="46" TextAlignment="Right"
+                                           VerticalAlignment="Center" FontSize="12"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Find My: Play escalating locator chime in Left / Right / Both AirPods -->
+                        <StackPanel Margin="0,10,0,8">
+                            <TextBlock x:Name="LblFindMyTitle" Text="Найти AirPods — звук"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       Margin="0,0,0,9" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="7" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="7" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnFindLeft" Grid.Column="0"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Левый" FontSize="12" Padding="8,7"
+                                        Click="OnFindLeftClick" />
+                                <Button x:Name="BtnFindRight" Grid.Column="2"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Правый" FontSize="12" Padding="8,7"
+                                        Click="OnFindRightClick" />
+                                <Button x:Name="BtnFindBoth" Grid.Column="4"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Оба" FontSize="12" Padding="8,7"
+                                        Click="OnFindBothClick" />
+                            </Grid>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
@@ -228,13 +334,38 @@
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
                     <StackPanel>
-                        <Grid MinHeight="38">
+                        <Grid MinHeight="42">
                             <TextBlock x:Name="LblAboutName" Text="Имя" VerticalAlignment="Center"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <TextBlock x:Name="ValAboutName" Text="—" VerticalAlignment="Center"
-                                       HorizontalAlignment="Right" FontSize="13" FontWeight="Medium"
-                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBox x:Name="TxtRenameInput"
+                                         Width="172"
+                                         FontSize="12.5"
+                                         Padding="8,4"
+                                         VerticalContentAlignment="Center"
+                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                         Background="{DynamicResource SurfaceMutedBrush}"
+                                         BorderBrush="{DynamicResource GlassRimBrush}"
+                                         BorderThickness="0.7"
+                                         CaretBrush="{DynamicResource AccentBrush}"
+                                         MaxLength="40"
+                                         KeyDown="OnRenameKeyDown" />
+                                <Button x:Name="BtnRenameSave"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Сохранить"
+                                        FontSize="11.5"
+                                        Padding="10,5"
+                                        Margin="6,0,0,0"
+                                        Click="OnRenameSaveClick" />
+                            </StackPanel>
                         </Grid>
+                        <TextBlock x:Name="TxtRenameStatus"
+                                   Text=""
+                                   FontSize="11"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Right"
+                                   Margin="0,0,2,4"
+                                   Visibility="Collapsed" />
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid MinHeight="38">

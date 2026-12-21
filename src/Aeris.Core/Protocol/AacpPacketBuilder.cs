@@ -1,3 +1,4 @@
+using System.Text;
 using Aeris.Core.Models;
 
 namespace Aeris.Core.Protocol;
@@ -15,6 +16,7 @@ public static class AacpPacketBuilder
     public const ushort OpcodeBudRole = 0x0008;
     public const ushort OpcodeControlCommand = 0x0009;
     public const ushort OpcodeRequestNotifications = 0x000F;
+    public const ushort OpcodeRename = 0x001A;
     public const ushort OpcodeMetadata = 0x001D;
     public const ushort OpcodeEqFeatureEnable = 0x0029;
     public const ushort OpcodeFeatureFlags = 0x004D;
@@ -26,8 +28,10 @@ public static class AacpPacketBuilder
     public const byte CmdPressHoldMode = 0x16;
     public const byte CmdStemModes = 0x1A;
     public const byte CmdOneBudAnc = 0x1B;
+    public const byte CmdChimeVolume = 0x1F;
     public const byte CmdPersonalizedVolume = 0x26;
     public const byte CmdConversationAwareness = 0x28;
+    public const byte CmdAutoAncStrength = 0x2E;
     public const byte CmdAllowOffOption = 0x34;
 
     public static byte[] BuildHandshake() =>
@@ -81,6 +85,36 @@ public static class AacpPacketBuilder
 
     public static byte[] BuildSetOneBudAnc(bool enabled) =>
         BuildControlCommand(CmdOneBudAnc, enabled ? (byte)0x01 : (byte)0x02);
+
+    /// <summary>Adaptive Audio noise control level (0 = Less Noise, 50 = Default, 100 = More Noise).</summary>
+    public static byte[] BuildSetAdaptiveNoiseStrength(int level0To100) =>
+        BuildControlCommand(CmdAutoAncStrength, (byte)Math.Clamp(level0To100, 0, 100));
+
+    /// <summary>AirPods system chimes / tone volume (0..100).</summary>
+    public static byte[] BuildSetChimeVolume(int level0To100) =>
+        BuildControlCommand(CmdChimeVolume, (byte)Math.Clamp(level0To100, 0, 100));
+
+    /// <summary>Writes a new UTF-8 device name directly to AirPods memory (AACP opcode 0x001A).</summary>
+    public static byte[] BuildRenameDevice(string newName)
+    {
+        string trimmed = (newName ?? string.Empty).Trim();
+        byte[] nameBytes = Encoding.UTF8.GetBytes(trimmed);
+        if (nameBytes.Length > 64)
+            nameBytes = nameBytes[..64];
+
+        var packet = new byte[9 + nameBytes.Length];
+        packet[0] = 0x04;
+        packet[1] = 0x00;
+        packet[2] = 0x04;
+        packet[3] = 0x00;
+        packet[4] = (byte)(OpcodeRename & 0xFF);
+        packet[5] = (byte)((OpcodeRename >> 8) & 0xFF);
+        packet[6] = 0x01;
+        packet[7] = (byte)nameBytes.Length;
+        packet[8] = 0x00;
+        Buffer.BlockCopy(nameBytes, 0, packet, 9, nameBytes.Length);
+        return packet;
+    }
 
     /// <summary>
     /// Enables hardware Custom EQ writes on AirPods (raw AACP opcode 0x29).

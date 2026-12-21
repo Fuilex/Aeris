@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Aeris.App.DesignSystem;
 using Aeris.App.Localization;
 using Aeris.App.Motion;
@@ -15,6 +16,9 @@ namespace Aeris.App.Views;
 public partial class SettingsView : UserControl
 {
     private AirPodsManager? _manager;
+    private readonly DispatcherTimer _aapSliderDebounce;
+    private int? _pendingAdaptiveLevel;
+    private int? _pendingToneVolume;
     private bool _isLoading;
 
     public event EventHandler? BackRequested;
@@ -27,6 +31,23 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         SpringInteraction.AttachPressScale(BackButton, 0.96);
+
+        _aapSliderDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
+        _aapSliderDebounce.Tick += async (_, _) =>
+        {
+            _aapSliderDebounce.Stop();
+            if (_manager is null) return;
+            if (_pendingAdaptiveLevel is int a)
+            {
+                _pendingAdaptiveLevel = null;
+                await _manager.SetAdaptiveNoiseStrengthAsync(a);
+            }
+            if (_pendingToneVolume is int v)
+            {
+                _pendingToneVolume = null;
+                await _manager.SetChimeVolumeAsync(v);
+            }
+        };
     }
 
     public void Bind(AirPodsManager manager)
@@ -63,9 +84,25 @@ public partial class SettingsView : UserControl
             LblAutoPause.Text = loc.AutoPauseLabel;
             LblAutoResume.Text = loc.AutoResumeLabel;
             LblAllowOff.Text = loc.AllowOffModeTitle;
+            LblOneBudAnc.Text = loc.OneBudAncLabel;
+            LblMicrophone.Text = loc.MicrophoneLabel;
+            if (ComboMicrophone.Items.Count >= 3)
+            {
+                ((ComboBoxItem)ComboMicrophone.Items[0]).Content = loc.MicAutomatic;
+                ((ComboBoxItem)ComboMicrophone.Items[1]).Content = loc.MicAlwaysLeft;
+                ((ComboBoxItem)ComboMicrophone.Items[2]).Content = loc.MicAlwaysRight;
+            }
+            LblAdaptiveStrength.Text = loc.AdaptiveStrengthLabel;
+            LblToneVolume.Text = loc.ToneVolumeLabel;
             LblSettingsEqualizer.Text = loc.EqualizerTitle;
             LblHotkey.Text = loc.HotkeysLabel;
             TxtHotkeyValue.Text = s.Hotkeys.CycleListeningMode;
+
+            HdrAudioFindMy.Text = loc.SectionAudioFindMy;
+            LblAudioBalance.Text = loc.AudioBalanceLabel;
+            LblFindMyTitle.Text = loc.FindMyTitle;
+            UpdateFindMyButtons();
+            BtnRenameSave.Content = loc.RenameSaveButton;
 
             LblPopup.Text = loc.ConnectionPopupLabel;
             LblNotifyConnect.Text = loc.NotifyConnect;
@@ -104,6 +141,10 @@ public partial class SettingsView : UserControl
 
             ComboLanguage.SelectedIndex = s.Language == "en" ? 1 : 0;
 
+            float bal = _manager.GetAudioBalance();
+            SliderAudioBalance.Value = Math.Round(bal * 100.0);
+            TxtAudioBalanceVal.Text = FormatBalanceText(bal);
+
             RefreshAboutSection(_manager.CurrentState);
         }
         finally
@@ -127,11 +168,47 @@ public partial class SettingsView : UserControl
     {
         var loc = Loc.Current;
         var caps = Aeris.Core.Services.DeviceCapabilitiesService.GetCapabilities(state.ResolvedModel);
+        bool canAap = state.IsAdvancedControlAvailable;
+
         RowSettingsEqualizer.Visibility = caps.SupportsCustomEq ? Visibility.Visible : Visibility.Collapsed;
         DivSettingsEqualizer.Visibility = caps.SupportsCustomEq ? Visibility.Visible : Visibility.Collapsed;
         ValSettingsEqualizer.Text = state.CustomEq.IsCustom ? loc.EqualizerCustom : loc.EqualizerRecommended;
 
-        ValAboutName.Text = state.FriendlyName;
+        RowOneBudAnc.Visibility = caps.SupportsNoiseCancellation && !caps.IsOverEarSingleBattery ? Visibility.Visible : Visibility.Collapsed;
+        DivOneBudAnc.Visibility = RowOneBudAnc.Visibility;
+        RowAdaptiveStrength.Visibility = caps.SupportsAdaptive ? Visibility.Visible : Visibility.Collapsed;
+        DivAdaptiveStrength.Visibility = RowAdaptiveStrength.Visibility;
+        RowMicrophone.Visibility = caps.SupportsMicrophoneSelection ? Visibility.Visible : Visibility.Collapsed;
+
+        bool prevLoading = _isLoading;
+        _isLoading = true;
+        try
+        {
+            ToggleOneBudAnc.IsChecked = state.OneBudAncEnabled;
+            ToggleOneBudAnc.IsEnabled = canAap;
+            ComboMicrophone.SelectedIndex = (int)state.MicrophoneMode;
+            ComboMicrophone.IsEnabled = canAap;
+            SliderAdaptiveStrength.Value = state.AdaptiveNoiseStrength;
+            SliderAdaptiveStrength.IsEnabled = canAap;
+            TxtAdaptiveStrengthVal.Text = $"{state.AdaptiveNoiseStrength}%";
+            SliderToneVolume.Value = Math.Clamp(state.ChimeVolume, 15, 100);
+            SliderToneVolume.IsEnabled = canAap;
+            TxtToneVolumeVal.Text = $"{Math.Clamp(state.ChimeVolume, 15, 100)}%";
+
+            SliderAudioBalance.IsEnabled = state.IsConnected;
+            BtnFindLeft.IsEnabled = state.IsConnected;
+            BtnFindRight.IsEnabled = state.IsConnected;
+            BtnFindBoth.IsEnabled = state.IsConnected;
+
+            if (!TxtRenameInput.IsFocused)
+                TxtRenameInput.Text = state.FriendlyName;
+            TxtRenameInput.IsEnabled = canAap;
+            BtnRenameSave.IsEnabled = canAap;
+        }
+        finally
+        {
+            _isLoading = prevLoading;
+        }
         string modelText = AirPodsModelCatalog.GetInfo(state.ResolvedModel).DisplayName;
         if (!string.IsNullOrWhiteSpace(state.AppleModelNumber))
             modelText = $"{modelText} ({state.AppleModelNumber})";
@@ -233,6 +310,118 @@ public partial class SettingsView : UserControl
     {
         if (_isLoading || _manager is null) return;
         _ = _manager.SetAllowOffModeAsync(ToggleAllowOff.IsChecked == true);
+    }
+
+    private void OnOneBudAncToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _ = _manager.SetOneBudAncAsync(ToggleOneBudAnc.IsChecked == true);
+    }
+
+    private void OnMicrophoneChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboMicrophone.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag?.ToString(), out int val))
+        {
+            _ = _manager.SetMicrophoneModeAsync((MicrophoneMode)Math.Clamp(val, 0, 2));
+        }
+    }
+
+    private void OnAdaptiveStrengthChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isLoading || _manager is null) return;
+        int val = (int)Math.Round(e.NewValue);
+        TxtAdaptiveStrengthVal.Text = $"{val}%";
+        _pendingAdaptiveLevel = val;
+        _aapSliderDebounce.Stop();
+        _aapSliderDebounce.Start();
+    }
+
+    private void OnToneVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isLoading || _manager is null) return;
+        int val = (int)Math.Round(e.NewValue);
+        TxtToneVolumeVal.Text = $"{val}%";
+        _pendingToneVolume = val;
+        _aapSliderDebounce.Stop();
+        _aapSliderDebounce.Start();
+    }
+
+    private void OnAudioBalanceChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isLoading || _manager is null) return;
+        double raw = e.NewValue;
+        // Soft center detent around 0 (matches iOS Accessibility Audio Balance)
+        if (Math.Abs(raw) < 6.0) raw = 0.0;
+        float bal = (float)(raw / 100.0);
+        TxtAudioBalanceVal.Text = FormatBalanceText(bal);
+        _manager.SetAudioBalance(bal);
+    }
+
+    private static string FormatBalanceText(float bal)
+    {
+        if (Math.Abs(bal) < 0.04f) return Loc.Current.AudioBalanceCenter;
+        int pct = (int)Math.Round(Math.Abs(bal) * 100f);
+        bool en = Loc.Current.Language == "en";
+        return bal < 0 ? $"{(en ? "L" : "Л")} {pct}%" : $"{(en ? "R" : "П")} {pct}%";
+    }
+
+    private void UpdateFindMyButtons()
+    {
+        var loc = Loc.Current;
+        bool playing = _manager?.IsFindMyPlaying == true;
+        BtnFindLeft.Content = playing ? loc.FindMyStop : loc.FindMyLeft;
+        BtnFindRight.Content = playing ? loc.FindMyStop : loc.FindMyRight;
+        BtnFindBoth.Content = playing ? loc.FindMyStop : loc.FindMyBoth;
+    }
+
+    private async Task TriggerFindMyChannelAsync(FindMyChannel channel)
+    {
+        if (_manager is null) return;
+        if (_manager.IsFindMyPlaying)
+        {
+            _manager.StopFindMySound();
+            UpdateFindMyButtons();
+            return;
+        }
+        var task = _manager.StartFindMySoundAsync(channel);
+        UpdateFindMyButtons();
+        await task;
+        UpdateFindMyButtons();
+    }
+
+    private void OnFindLeftClick(object sender, RoutedEventArgs e) => _ = TriggerFindMyChannelAsync(FindMyChannel.Left);
+    private void OnFindRightClick(object sender, RoutedEventArgs e) => _ = TriggerFindMyChannelAsync(FindMyChannel.Right);
+    private void OnFindBothClick(object sender, RoutedEventArgs e) => _ = TriggerFindMyChannelAsync(FindMyChannel.Both);
+
+    private void OnRenameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            OnRenameSaveClick(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private async void OnRenameSaveClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        string name = (TxtRenameInput.Text ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(name)) return;
+        BtnRenameSave.IsEnabled = false;
+        try
+        {
+            bool ok = await _manager.RenameDeviceAsync(name);
+            if (ok)
+            {
+                TxtRenameStatus.Text = Loc.Current.RenameSavedHint;
+                TxtRenameStatus.Visibility = Visibility.Visible;
+            }
+        }
+        finally
+        {
+            BtnRenameSave.IsEnabled = _manager.CurrentState.IsAdvancedControlAvailable;
+        }
     }
 
     private void OnNotifyConnectToggled(object sender, RoutedEventArgs e)

@@ -14,6 +14,9 @@ public abstract record AacpParsedEvent
     public sealed record AllowOffChanged(bool Allowed) : AacpParsedEvent;
     public sealed record ConversationAwarenessChanged(bool Enabled) : AacpParsedEvent;
     public sealed record PersonalizedVolumeChanged(bool Enabled) : AacpParsedEvent;
+    public sealed record OneBudAncChanged(bool Enabled) : AacpParsedEvent;
+    public sealed record AdaptiveNoiseStrengthChanged(int Level) : AacpParsedEvent;
+    public sealed record ChimeVolumeChanged(int Level) : AacpParsedEvent;
     public sealed record MicrophoneModeChanged(MicrophoneMode Mode) : AacpParsedEvent;
     public sealed record MetadataReceived(string? ModelName, string? FirmwareVersion, string? SerialNumber, string? DeviceName = null) : AacpParsedEvent;
     public sealed record CustomEqReceived(CustomEqSettings Settings) : AacpParsedEvent;
@@ -151,6 +154,26 @@ public static class AacpPacketParser
             case AacpPacketBuilder.CmdPersonalizedVolume:
                 parsed = new AacpParsedEvent.PersonalizedVolumeChanged(data1 == 0x01);
                 return true;
+
+            case AacpPacketBuilder.CmdOneBudAnc:
+                parsed = new AacpParsedEvent.OneBudAncChanged(data1 == 0x01);
+                return true;
+
+            case AacpPacketBuilder.CmdAutoAncStrength:
+                if (data1 <= 100)
+                {
+                    parsed = new AacpParsedEvent.AdaptiveNoiseStrengthChanged(data1);
+                    return true;
+                }
+                return false;
+
+            case AacpPacketBuilder.CmdChimeVolume:
+                if (data1 <= 100)
+                {
+                    parsed = new AacpParsedEvent.ChimeVolumeChanged(data1);
+                    return true;
+                }
+                return false;
 
             case AacpPacketBuilder.CmdMicMode:
                 if (data1 <= 2)

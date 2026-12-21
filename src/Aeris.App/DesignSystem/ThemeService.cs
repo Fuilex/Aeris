@@ -238,7 +238,7 @@ public static class ThemeService
             SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0xA4, 0xA4, 0xAC));
             SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x74, 0x74, 0x7C));
             SetBrush(res, "DividerBrush", Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "RingTrackBrush", Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "RingTrackBrush", Color.FromArgb(0x2C, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "VolumeTrackBrush", Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
             var volFill = new LinearGradientBrush(
                 new GradientStopCollection
