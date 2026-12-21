@@ -137,6 +137,97 @@
 
                         <StackPanel x:Name="BlurRowWrap">
                             <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
+
+                            <!-- Live iOS 26 Liquid Glass Preview (Clear vs Tinted) -->
+                            <Border Height="106" CornerRadius="16" Margin="0,12,0,10" ClipToBounds="True">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="#7EE8DA" Offset="0.0" />
+                                        <GradientStop Color="#8FB4F8" Offset="0.52" />
+                                        <GradientStop Color="#2554D7" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Grid>
+                                    <Ellipse Width="160" Height="160" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-30,-40,0,0" Opacity="0.75">
+                                        <Ellipse.Fill>
+                                            <RadialGradientBrush>
+                                                <GradientStop Color="#B8FFF4" Offset="0.0" />
+                                                <GradientStop Color="#00B8FFF4" Offset="1.0" />
+                                            </RadialGradientBrush>
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                    <Ellipse Width="150" Height="150" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-20,-35" Opacity="0.80">
+                                        <Ellipse.Fill>
+                                            <RadialGradientBrush>
+                                                <GradientStop Color="#1B3CB8" Offset="0.0" />
+                                                <GradientStop Color="#001B3CB8" Offset="1.0" />
+                                            </RadialGradientBrush>
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+
+                                    <!-- Floating preview glass pill that updates live for Clear/Tinted/Tone/Transparency -->
+                                    <Border x:Name="GlassPreviewPill"
+                                            Width="184" Height="44"
+                                            CornerRadius="22"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center"
+                                            BorderThickness="1.1">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Path x:Name="GlassPreviewIcon1" Data="{StaticResource IconModeTransparency}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,26,0" />
+                                            <Path x:Name="GlassPreviewIcon2" Data="{StaticResource IconModeAdaptive}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,26,0" />
+                                            <Path x:Name="GlassPreviewIcon3" Data="{StaticResource IconModeAnc}" Width="18" Height="18" Stretch="Uniform" />
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- Authentic iOS 26 Clear / Tinted two-row selector with blue checkmark -->
+                            <Border CornerRadius="14"
+                                    Background="{DynamicResource SurfaceMutedBrush}"
+                                    BorderBrush="{DynamicResource GlassRimBrush}"
+                                    BorderThickness="0.7"
+                                    Margin="0,0,0,8">
+                                <StackPanel>
+                                    <Grid x:Name="RowGlassClear" Height="42" Background="Transparent" Cursor="Hand"
+                                          MouseLeftButtonUp="OnGlassLookClearClick">
+                                        <TextBlock x:Name="LblGlassClear" Text="Прозрачный"
+                                                   FontSize="13.5" VerticalAlignment="Center" Margin="14,0,0,0"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <Path x:Name="CheckGlassClear"
+                                              Data="{StaticResource IconCheckmark}"
+                                              Stroke="{DynamicResource AccentBrush}"
+                                              StrokeThickness="2.2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="14" Height="14" Stretch="Uniform"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0" />
+                                    </Grid>
+                                    <Border Height="0.7" Background="{DynamicResource DividerBrush}" Margin="14,0" />
+                                    <Grid x:Name="RowGlassTinted" Height="42" Background="Transparent" Cursor="Hand"
+                                          MouseLeftButtonUp="OnGlassLookTintedClick">
+                                        <TextBlock x:Name="LblGlassTinted" Text="Тонированный"
+                                                   FontSize="13.5" VerticalAlignment="Center" Margin="14,0,0,0"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <Path x:Name="CheckGlassTinted"
+                                              Data="{StaticResource IconCheckmark}"
+                                              Stroke="{DynamicResource AccentBrush}"
+                                              StrokeThickness="2.2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Width="14" Height="14" Stretch="Uniform"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"
+                                              Visibility="Collapsed" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock x:Name="TxtGlassLookHint"
+                                       Text="Выберите внешний вид Liquid Glass. «Прозрачный» сильнее пропускает фон под окном. «Тонированный» повышает плотность и контраст."
+                                       FontSize="11.2"
+                                       LineHeight="15.5"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Margin="4,0,4,10" />
+
+                            <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
                             <Grid Height="48">
                                 <TextBlock x:Name="LblGlassTone" Text="Тон стекла" VerticalAlignment="Center"
                                            FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
@@ -187,7 +278,7 @@
                                 <TextBlock x:Name="LblBlur" Text="Прозрачность эффекта" VerticalAlignment="Center"
                                            FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <TextBlock x:Name="ValGlassOpacity" Text="55%"
+                                    <TextBlock x:Name="ValGlassOpacity" Text="65%"
                                                FontFamily="{DynamicResource AerisDisplayFont}"
                                                FontSize="12" FontWeight="SemiBold"
                                                Foreground="{DynamicResource SecondaryTextBrush}"

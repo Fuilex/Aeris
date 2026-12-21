@@ -111,6 +111,9 @@ public static class ThemeService
         };
     }
 
+    public static bool ResolveGlassLookIsClear(string? glassLook) =>
+        !string.Equals((glassLook ?? "clear").Trim(), "tinted", StringComparison.OrdinalIgnoreCase);
+
     public static void UpdateWindowOpacityOnly(
         AppThemePreference preference,
         bool enableTransparency,
@@ -118,10 +121,12 @@ public static class ThemeService
         string? backgroundTintHex,
         string? accentColorHex,
         string? backgroundStyle,
-        string? glassTone = null)
+        string? glassTone = null,
+        string? glassLook = null)
     {
         bool isDark = ResolveIsDark(preference);
         bool glassIsDark = ResolveGlassToneIsDark(preference, glassTone);
+        bool isClear = ResolveGlassLookIsClear(glassLook);
         bool systemTrans = SystemAppearanceReader.IsSystemTransparencyEnabled();
         bool useAcrylic = enableTransparency && systemTrans;
         var res = Application.Current.Resources;
@@ -130,14 +135,14 @@ public static class ThemeService
         bool hasCustomBg = !hasExplicitStyle && TryParseHexColor(backgroundTintHex, out Color customBg);
         if (!hasCustomBg) customBg = palette.BaseMid;
 
-        // glassTransparency: 0.0 = dense (opaque-like), 1.0 = ultra clear iOS 26 glass
+        // glassTransparency: 0.0 = dense, 1.0 = ultra clear
         double density = 1.0 - Math.Clamp(glassTransparency, 0.0, 1.0);
 
         if (glassIsDark)
         {
-            byte darkTop = useAcrylic ? (byte)Math.Clamp(34 + density * 176, 34, 215) : (byte)255;
-            byte darkMid = useAcrylic ? (byte)Math.Clamp(44 + density * 180, 44, 224) : (byte)255;
-            byte darkBot = useAcrylic ? (byte)Math.Clamp(54 + density * 180, 54, 234) : (byte)255;
+            byte darkTop = useAcrylic ? (byte)(isClear ? Math.Clamp(6 + density * 48, 6, 62) : Math.Clamp(70 + density * 145, 70, 220)) : (byte)255;
+            byte darkMid = useAcrylic ? (byte)(isClear ? Math.Clamp(10 + density * 52, 10, 68) : Math.Clamp(82 + density * 146, 82, 228)) : (byte)255;
+            byte darkBot = useAcrylic ? (byte)(isClear ? Math.Clamp(14 + density * 56, 14, 74) : Math.Clamp(94 + density * 146, 94, 236)) : (byte)255;
             Color bgTop = hasCustomBg ? ShiftBrightness(customBg, +0.04) : palette.BaseTop;
             Color bgMid = hasCustomBg ? customBg : palette.BaseMid;
             Color bgBot = hasCustomBg ? ShiftBrightness(customBg, -0.06) : palette.BaseBot;
@@ -154,8 +159,8 @@ public static class ThemeService
         }
         else
         {
-            byte lightTop = useAcrylic ? (byte)Math.Clamp(58 + density * 168, 58, 230) : (byte)255;
-            byte lightBot = useAcrylic ? (byte)Math.Clamp(72 + density * 164, 72, 238) : (byte)255;
+            byte lightTop = useAcrylic ? (byte)(isClear ? Math.Clamp(12 + density * 58, 12, 76) : Math.Clamp(115 + density * 116, 115, 232)) : (byte)255;
+            byte lightBot = useAcrylic ? (byte)(isClear ? Math.Clamp(18 + density * 64, 18, 86) : Math.Clamp(132 + density * 110, 132, 240)) : (byte)255;
             Color lTop = palette.ShowOrbs ? BlendLightTint(palette.Orb1, 0.92) : Color.FromRgb(0xF6, 0xF7, 0xFA);
             Color lBot = palette.ShowOrbs ? BlendLightTint(palette.Orb2, 0.90) : Color.FromRgb(0xEE, 0xF0, 0xF5);
             var tint = new LinearGradientBrush(
@@ -173,14 +178,16 @@ public static class ThemeService
     public static void Apply(
         AppThemePreference preference,
         bool enableTransparency,
-        double glassTransparency = 0.55,
+        double glassTransparency = 0.65,
         string? backgroundTintHex = null,
         string? accentColorHex = null,
         string? backgroundStyle = null,
-        string? glassTone = null)
+        string? glassTone = null,
+        string? glassLook = null)
     {
         bool isDark = ResolveIsDark(preference);
         bool glassIsDark = ResolveGlassToneIsDark(preference, glassTone);
+        bool isClear = ResolveGlassLookIsClear(glassLook);
         bool systemTrans = SystemAppearanceReader.IsSystemTransparencyEnabled();
         bool useAcrylic = enableTransparency && systemTrans;
 
@@ -199,12 +206,12 @@ public static class ThemeService
         Color accentDark = ShiftBrightness(accent, -0.18);
 
         double density = 1.0 - Math.Clamp(glassTransparency, 0.0, 1.0);
-        byte darkTop = useAcrylic ? (byte)Math.Clamp(34 + density * 176, 34, 215) : (byte)255;
-        byte darkMid = useAcrylic ? (byte)Math.Clamp(44 + density * 180, 44, 224) : (byte)255;
-        byte darkBot = useAcrylic ? (byte)Math.Clamp(54 + density * 180, 54, 234) : (byte)255;
+        byte darkTop = useAcrylic ? (byte)(isClear ? Math.Clamp(6 + density * 48, 6, 62) : Math.Clamp(70 + density * 145, 70, 220)) : (byte)255;
+        byte darkMid = useAcrylic ? (byte)(isClear ? Math.Clamp(10 + density * 52, 10, 68) : Math.Clamp(82 + density * 146, 82, 228)) : (byte)255;
+        byte darkBot = useAcrylic ? (byte)(isClear ? Math.Clamp(14 + density * 56, 14, 74) : Math.Clamp(94 + density * 146, 94, 236)) : (byte)255;
 
-        byte lightTop = useAcrylic ? (byte)Math.Clamp(58 + density * 168, 58, 230) : (byte)255;
-        byte lightBot = useAcrylic ? (byte)Math.Clamp(72 + density * 164, 72, 238) : (byte)255;
+        byte lightTop = useAcrylic ? (byte)(isClear ? Math.Clamp(12 + density * 58, 12, 76) : Math.Clamp(115 + density * 116, 115, 232)) : (byte)255;
+        byte lightBot = useAcrylic ? (byte)(isClear ? Math.Clamp(18 + density * 64, 18, 86) : Math.Clamp(132 + density * 110, 132, 240)) : (byte)255;
 
         // When Liquid Glass backdrop is active with an explicit tone override (Dark/Light),
         // adapt text contrast & glass surfaces to match the glass tone cleanly.

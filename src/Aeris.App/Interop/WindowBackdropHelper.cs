@@ -16,7 +16,31 @@ public static class WindowBackdropHelper
 
     private const int DWMWCP_ROUND = 2;
     private const int DWMSBT_NONE = 1;
-    private const int DWMSBT_TRANSIENTWINDOW = 3; // Desktop Acrylic!
+    private const int DWMSBT_TRANSIENTWINDOW = 3; // Desktop Acrylic (tinted)
+
+    private const int WCA_ACCENT_POLICY = 19;
+    private const int ACCENT_DISABLED = 0;
+    private const int ACCENT_ENABLE_ACRYLICBLURBEHIND = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ACCENT_POLICY
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public uint GradientColor; // 0xAABBGGRR (AA must be >= 0x06 or DWM turns opaque!)
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WINDOWCOMPOSITIONATTRIBDATA
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WINDOWCOMPOSITIONATTRIBDATA data);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MARGINS
@@ -85,16 +109,35 @@ public static class WindowBackdropHelper
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
 
-    private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic)> BackdropCache = new();
+    private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic, bool IsClear, byte AccentAlpha)> BackdropCache = new();
 
-    public static void ApplyWindows11Acrylic(Window window, bool isDark, bool enableAcrylic)
+    public static void ApplyWindows11Acrylic(
+        Window window,
+        bool isDark,
+        bool enableAcrylic,
+        bool isClearLook = false,
+        double glassTransparency = 0.65)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        if (BackdropCache.TryGetValue(hwnd, out var prev) && prev.IsDark == isDark && prev.EnableAcrylic == enableAcrylic)
+        // Compute accent tint alpha (0x06 .. 0xC8).
+        // In Clear mode we bypass Windows 11's heavy ~75% tinted DWMSBT_TRANSIENTWINDOW and use
+        // ACCENT_ENABLE_ACRYLICBLURBEHIND with ultra-low alpha (0x06..0x2C) so content behind truly shines through!
+        double density = 1.0 - Math.Clamp(glassTransparency, 0.0, 1.0);
+        byte accentAlpha = isClearLook
+            ? (byte)Math.Clamp(6 + density * 46, 6, 56)
+            : (byte)Math.Clamp(72 + density * 126, 72, 204);
+
+        if (BackdropCache.TryGetValue(hwnd, out var prev) &&
+            prev.IsDark == isDark &&
+            prev.EnableAcrylic == enableAcrylic &&
+            prev.IsClear == isClearLook &&
+            prev.AccentAlpha == accentAlpha)
+        {
             return;
-        BackdropCache[hwnd] = (isDark, enableAcrylic);
+        }
+        BackdropCache[hwnd] = (isDark, enableAcrylic, isClearLook, accentAlpha);
 
         // Keep WPF HwndSource background fully transparent so real DWM Acrylic shows through
         if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
@@ -110,16 +153,67 @@ public static class WindowBackdropHelper
         int cornerPref = DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
-        int borderColor = isDark ? 0x0044403C : 0x00DFD8D5;
+        int borderColor = isDark ? 0x004A4846 : 0x00E4E2E0;
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
 
         // Dark/light window chrome hint
         int dark = isDark ? 1 : 0;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
 
-        // Real Desktop Acrylic (DWMSBT_TRANSIENTWINDOW) or opaque fallback
-        int backdrop = enableAcrylic ? DWMSBT_TRANSIENTWINDOW : DWMSBT_NONE;
-        DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
+        if (!enableAcrylic)
+        {
+            SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
+            int none = DWMSBT_NONE;
+            DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref none, sizeof(int));
+            return;
+        }
+
+        if (isClearLook)
+        {
+            // Clear Liquid Glass: disable heavy system tinted backdrop and apply crystal-clear custom Acrylic blur
+            int none = DWMSBT_NONE;
+            DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref none, sizeof(int));
+
+            // 0xAABBGGRR: subtle cool-white for Light tone, subtle deep slate for Dark tone
+            uint bgr = isDark ? 0x00161412u : 0x00FCF9F7u;
+            uint abgr = ((uint)accentAlpha << 24) | bgr;
+            SetAccentPolicy(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, abgr);
+        }
+        else
+        {
+            // Tinted Liquid Glass: higher opacity & contrast
+            SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
+            int backdrop = DWMSBT_TRANSIENTWINDOW;
+            DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
+        }
+    }
+
+    private static void SetAccentPolicy(IntPtr hwnd, int accentState, uint gradientColorAbgr)
+    {
+        var accent = new ACCENT_POLICY
+        {
+            AccentState = accentState,
+            AccentFlags = accentState == ACCENT_ENABLE_ACRYLICBLURBEHIND ? 2 : 0,
+            GradientColor = gradientColorAbgr,
+            AnimationId = 0
+        };
+        int size = Marshal.SizeOf<ACCENT_POLICY>();
+        IntPtr ptr = Marshal.AllocHGlobal(size);
+        try
+        {
+            Marshal.StructureToPtr(accent, ptr, false);
+            var data = new WINDOWCOMPOSITIONATTRIBDATA
+            {
+                Attribute = WCA_ACCENT_POLICY,
+                Data = ptr,
+                SizeOfData = size
+            };
+            SetWindowCompositionAttribute(hwnd, ref data);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(ptr);
+        }
     }
 
     public static void SetCloaked(Window window, bool cloaked)

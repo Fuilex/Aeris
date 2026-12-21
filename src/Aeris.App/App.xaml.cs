@@ -107,7 +107,8 @@ public partial class App : Application
             _manager.Settings.BackgroundTintHex,
             _manager.Settings.AccentColorHex,
             _manager.Settings.BackgroundStyle,
-            _manager.Settings.GlassTone);
+            _manager.Settings.GlassTone,
+            _manager.Settings.GlassLook);
 
         _tray = new TrayIconManager();
         _hotkeys = new GlobalHotkeyService();

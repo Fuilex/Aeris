@@ -121,7 +121,14 @@ public partial class MainWindow : Window
             ApplyCurrentThemeAndBackdrop();
             SettingsPanel.RefreshUI();
         };
-        StylePanel.OpacityChanged += (_, _) => RequestGpuFrame();
+        StylePanel.OpacityChanged += (_, _) =>
+        {
+            bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
+            bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
+            bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
+            WindowBackdropHelper.ApplyWindows11Acrylic(this, glassIsDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
+            RequestGpuFrame();
+        };
 
         EqualizerPanel.Bind(_manager);
         EqualizerPanel.BackRequested += (_, _) => NavigateToEqualizer(false);
@@ -170,6 +177,7 @@ public partial class MainWindow : Window
     {
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
         bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
+        bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         bool effectiveDark = useAcrylic ? glassIsDark : isDark;
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
@@ -181,8 +189,9 @@ public partial class MainWindow : Window
             _manager.Settings.BackgroundTintHex,
             _manager.Settings.AccentColorHex,
             _manager.Settings.BackgroundStyle,
-            _manager.Settings.GlassTone);
-        WindowBackdropHelper.ApplyWindows11Acrylic(this, glassIsDark, useAcrylic);
+            _manager.Settings.GlassTone,
+            _manager.Settings.GlassLook);
+        WindowBackdropHelper.ApplyWindows11Acrylic(this, glassIsDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
         UpdateHardwareGlassBindings();
         UpdateAmbientAura(effectiveDark, useAcrylic);
         ModeBar.RefreshTheme();
@@ -1081,6 +1090,7 @@ public partial class MainWindow : Window
 
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
         bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
+        bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         bool effectiveDark = useAcrylic ? glassIsDark : isDark;
         double glassTransparency = Math.Clamp(_manager.Settings.GlassOpacity, 0.0, 1.0);
@@ -1094,21 +1104,23 @@ public partial class MainWindow : Window
         GlassViewport.Lighting.Step(dt);
         _modeVisualizer.Step(dt);
 
-        // Compute base gradient matching ThemeService exactly (with Level A Windows 11 Acrylic alpha & GlassTone/GlassOpacity!)
+        // Compute base gradient matching Clear vs Tinted Liquid Glass exactly!
+        // In Clear mode, alpha stays ultra-low (0.02..0.24) so the desktop content beneath shines cleanly through!
+        // In Tinted mode, alpha is higher (0.28..0.88) for increased opacity and contrast.
         Vector4 baseTop, baseMid, baseBot;
         if (effectiveDark)
         {
-            float aTop = useAcrylic ? (float)Math.Clamp((34 + density * 176) / 255.0, 0.13, 0.85) : 1.0f;
-            float aMid = useAcrylic ? (float)Math.Clamp((44 + density * 180) / 255.0, 0.17, 0.88) : 1.0f;
-            float aBot = useAcrylic ? (float)Math.Clamp((54 + density * 180) / 255.0, 0.21, 0.92) : 1.0f;
+            float aTop = useAcrylic ? (float)(isClear ? Math.Clamp((6 + density * 48) / 255.0, 0.02, 0.24) : Math.Clamp((70 + density * 145) / 255.0, 0.27, 0.86)) : 1.0f;
+            float aMid = useAcrylic ? (float)(isClear ? Math.Clamp((10 + density * 52) / 255.0, 0.04, 0.27) : Math.Clamp((82 + density * 146) / 255.0, 0.32, 0.89)) : 1.0f;
+            float aBot = useAcrylic ? (float)(isClear ? Math.Clamp((14 + density * 56) / 255.0, 0.05, 0.29) : Math.Clamp((94 + density * 146) / 255.0, 0.37, 0.92)) : 1.0f;
             baseTop = new Vector4(palette.BaseTop.R / 255f, palette.BaseTop.G / 255f, palette.BaseTop.B / 255f, aTop);
             baseMid = new Vector4(palette.BaseMid.R / 255f, palette.BaseMid.G / 255f, palette.BaseMid.B / 255f, aMid);
             baseBot = new Vector4(palette.BaseBot.R / 255f, palette.BaseBot.G / 255f, palette.BaseBot.B / 255f, aBot);
         }
         else
         {
-            float aTop = useAcrylic ? (float)Math.Clamp((58 + density * 168) / 255.0, 0.22, 0.90) : 1.0f;
-            float aBot = useAcrylic ? (float)Math.Clamp((72 + density * 164) / 255.0, 0.28, 0.93) : 1.0f;
+            float aTop = useAcrylic ? (float)(isClear ? Math.Clamp((12 + density * 58) / 255.0, 0.04, 0.29) : Math.Clamp((115 + density * 116) / 255.0, 0.45, 0.91)) : 1.0f;
+            float aBot = useAcrylic ? (float)(isClear ? Math.Clamp((18 + density * 64) / 255.0, 0.07, 0.33) : Math.Clamp((132 + density * 110) / 255.0, 0.52, 0.94)) : 1.0f;
             Color lTop = palette.ShowOrbs ? BlendLightPreview(palette.Orb1, 0.92f) : Color.FromRgb(0xF6, 0xF7, 0xFA);
             Color lBot = palette.ShowOrbs ? BlendLightPreview(palette.Orb2, 0.90f) : Color.FromRgb(0xEE, 0xF0, 0xF5);
             baseTop = new Vector4(lTop.R / 255f, lTop.G / 255f, lTop.B / 255f, aTop);
@@ -1171,8 +1183,10 @@ public partial class MainWindow : Window
             _modeVisualizer.PopulateScene(ref scene, HeroImage, WindowRootGrid, effectiveDark, GlassViewport.Lighting);
         }
 
-        // Scale glass surface opacity smoothly with user's GlassOpacity slider when Liquid Glass backdrop is ON
-        float glassSurfaceScale = useAcrylic ? (float)(1.22 - glassTransparency * 0.62) : 1.0f;
+        // Scale glass surface opacity smoothly with Clear/Tinted look & user's GlassOpacity slider
+        float glassSurfaceScale = useAcrylic
+            ? (isClear ? (float)(0.82 - glassTransparency * 0.42) : (float)(1.25 - glassTransparency * 0.50))
+            : 1.0f;
 
         int count = 0;
         if (mainVisible)
