@@ -37,9 +37,14 @@ struct VSOut
 
 VSOut VSMain(uint vid : SV_VertexID)
 {
-    float pad = 2.0;
+    // Expand quad to match live elastic stretch/squash (g_MotionState.xy) plus AA padding
+    // so the stretched capsule edges are never clipped during rapid spring transitions!
+    float2 deform = max(float2(1.0, 1.0), float2(g_MotionState.x, g_MotionState.y));
+    float2 expandedSize = g_RectDip.zw * deform;
+    float2 center = g_RectDip.xy + g_RectDip.zw * 0.5;
+    float2 pad = float2(3.0, 3.0);
     float2 corner = float2((vid & 1) ? 1.0 : 0.0, (vid & 2) ? 1.0 : 0.0);
-    float2 dipPos = (g_RectDip.xy - pad) + corner * (g_RectDip.zw + pad * 2.0);
+    float2 dipPos = (center - expandedSize * 0.5 - pad) + corner * (expandedSize + pad * 2.0);
     float2 uv = dipPos * g_ViewportDip.zw;
 
     VSOut o;

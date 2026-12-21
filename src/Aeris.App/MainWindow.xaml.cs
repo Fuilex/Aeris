@@ -179,7 +179,6 @@ public partial class MainWindow : Window
         bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
         bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
-        bool effectiveDark = useAcrylic ? glassIsDark : isDark;
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
 
         ThemeService.Apply(
@@ -193,7 +192,7 @@ public partial class MainWindow : Window
             _manager.Settings.GlassLook);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, glassIsDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
         UpdateHardwareGlassBindings();
-        UpdateAmbientAura(effectiveDark, useAcrylic);
+        UpdateAmbientAura(isDark, useAcrylic);
         ModeBar.RefreshTheme();
         VolumeSlider.RefreshTheme();
         EqualizerPanel.RefreshTheme();
@@ -1188,13 +1187,15 @@ public partial class MainWindow : Window
             ? (isClear ? (float)(0.82 - glassTransparency * 0.42) : (float)(1.25 - glassTransparency * 0.50))
             : 1.0f;
 
+        // TransformToAncestor(WindowRootGrid) ALREADY includes MainSlide.X!
+        // Adding MainSlide.X a second time caused GPU glass controls to lag/fly in from the side when returning from Settings.
         int count = 0;
         if (mainVisible)
         {
             float hostOpacity = (float)Math.Clamp(MainViewContainer.Opacity, 0.0, 1.0);
-            float slideX = (float)MainSlide.X;
+            const float slideX = 0f;
             Vector3 neutralGlassTint = effectiveDark ? new Vector3(0.14f, 0.15f, 0.19f) : new Vector3(0.95f, 0.96f, 0.99f);
-            Vector3 quietCardTint = effectiveDark ? new Vector3(0.14f, 0.15f, 0.18f) : new Vector3(0.98f, 0.98f, 1.00f);
+            Vector3 quietCardTint = isDark ? new Vector3(0.14f, 0.15f, 0.18f) : new Vector3(0.98f, 0.98f, 1.00f);
             Vector3 accentVec = new(accent.R / 255f, accent.G / 255f, accent.B / 255f);
 
             // 1. Quiet grouped controls card (flat calm translucent iOS 26 card)

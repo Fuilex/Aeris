@@ -213,11 +213,9 @@ public static class ThemeService
         byte lightTop = useAcrylic ? (byte)(isClear ? Math.Clamp(12 + density * 58, 12, 76) : Math.Clamp(115 + density * 116, 115, 232)) : (byte)255;
         byte lightBot = useAcrylic ? (byte)(isClear ? Math.Clamp(18 + density * 64, 18, 86) : Math.Clamp(132 + density * 110, 132, 240)) : (byte)255;
 
-        // When Liquid Glass backdrop is active with an explicit tone override (Dark/Light),
-        // adapt text contrast & glass surfaces to match the glass tone cleanly.
-        bool effectiveDarkUi = useAcrylic ? glassIsDark : isDark;
-
-        if (effectiveDarkUi)
+        // App Theme (System/Dark/Light) controls UI text & contrast;
+        // GlassTone controls ONLY the glass backdrop tint (Dark/Light glass), never switching the app theme!
+        if (isDark)
         {
             SetBrush(res, "AccentBrush", accent);
             SetBrush(res, "AccentHoverBrush", accentHover);
@@ -238,6 +236,19 @@ public static class ThemeService
                     new(Color.FromArgb(darkBot, bgBot.R, bgBot.G, bgBot.B), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
+            if (useAcrylic && !glassIsDark)
+            {
+                // Light Glass Tone over Dark app theme: airy frosted silver-white glass tint
+                Color lTop = Color.FromRgb(0xF6, 0xF7, 0xFA);
+                Color lBot = Color.FromRgb(0xEE, 0xF0, 0xF5);
+                windowTint = new LinearGradientBrush(
+                    new GradientStopCollection
+                    {
+                        new(Color.FromArgb(lightTop, lTop.R, lTop.G, lTop.B), 0.0),
+                        new(Color.FromArgb(lightBot, lBot.R, lBot.G, lBot.B), 1.0)
+                    },
+                    new Point(0, 0), new Point(0, 1));
+            }
             windowTint.Freeze();
             res["WindowTintBrush"] = windowTint;
 
@@ -305,6 +316,18 @@ public static class ThemeService
                     new(Color.FromArgb(lightBot, lBot.R, lBot.G, lBot.B), 1.0)
                 },
                 new Point(0, 0), new Point(0, 1));
+            if (useAcrylic && glassIsDark)
+            {
+                // Dark Glass Tone over Light app theme: smoky dark glass tint while keeping Light UI theme
+                windowTint = new LinearGradientBrush(
+                    new GradientStopCollection
+                    {
+                        new(Color.FromArgb(darkTop, palette.BaseTop.R, palette.BaseTop.G, palette.BaseTop.B), 0.0),
+                        new(Color.FromArgb(darkMid, palette.BaseMid.R, palette.BaseMid.G, palette.BaseMid.B), 0.48),
+                        new(Color.FromArgb(darkBot, palette.BaseBot.R, palette.BaseBot.G, palette.BaseBot.B), 1.0)
+                    },
+                    new Point(0, 0), new Point(0, 1));
+            }
             windowTint.Freeze();
             res["WindowTintBrush"] = windowTint;
 
