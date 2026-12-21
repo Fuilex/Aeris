@@ -24,12 +24,6 @@
             MouseEnter="OnMouseEnter"
             MouseLeave="OnMouseLeave">
         <Grid>
-            <!-- Subtle glass specular top highlight -->
-            <Rectangle IsHitTestVisible="False"
-                       VerticalAlignment="Top"
-                       Height="76"
-                       Fill="{DynamicResource TopGlassSheenBrush}" />
-
             <!-- Top-right dismiss button -->
             <Button x:Name="BtnClosePopup"
                     Style="{StaticResource HeaderIconButtonStyle}"

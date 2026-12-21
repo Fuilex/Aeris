@@ -70,7 +70,8 @@ public partial class ConnectionPopupWindow : Window
         DeviceAssetManager assets,
         AppThemePreference theme,
         bool enableTransparency,
-        double blurIntensity)
+        double glassOpacity,
+        string? glassLook = null)
     {
         if (FullscreenDndDetector.ShouldSuppressPopup())
             return;
@@ -94,16 +95,26 @@ public partial class ConnectionPopupWindow : Window
 
         LoadHeroImage(state, assets);
         BuildBatteryPills(state);
-        PresentSlideIn(theme, enableTransparency);
+        PresentSlideIn(theme, enableTransparency, glassLook, glassOpacity);
 
         _dismissTimer.Start();
+    }
+
+    public void UpdateBatteryIfVisible(AirPodsDeviceState state)
+    {
+        if (!IsVisible || _isDismissing || _isOtherDeviceMode || !state.IsConnected)
+            return;
+        DeviceNameText.Text = state.FriendlyName;
+        BuildBatteryPills(state);
     }
 
     public void ShowConnectedToOtherDevice(
         AirPodsDeviceState state,
         DeviceAssetManager assets,
         AppThemePreference theme,
-        bool enableTransparency)
+        bool enableTransparency,
+        double glassOpacity = 0.65,
+        string? glassLook = null)
     {
         if (FullscreenDndDetector.ShouldSuppressPopup())
             return;
@@ -133,7 +144,7 @@ public partial class ConnectionPopupWindow : Window
         OtherDevicePanel.Visibility = Visibility.Visible;
 
         LoadHeroImage(state, assets);
-        PresentSlideIn(theme, enableTransparency);
+        PresentSlideIn(theme, enableTransparency, glassLook, glassOpacity);
 
         _dismissTimer.Start();
     }
@@ -166,7 +177,7 @@ public partial class ConnectionPopupWindow : Window
         _slideXSpring.SetTarget(_offscreenX);
     }
 
-    private void PresentSlideIn(AppThemePreference theme, bool enableTransparency)
+    private void PresentSlideIn(AppThemePreference theme, bool enableTransparency, string? glassLook, double glassOpacity)
     {
         bool wasVisible = IsVisible;
         new WindowInteropHelper(this).EnsureHandle();
@@ -176,6 +187,7 @@ public partial class ConnectionPopupWindow : Window
         _offscreenX = offscreenX;
 
         bool isDark = ThemeService.ResolveIsDark(theme);
+        bool isClear = ThemeService.ResolveGlassLookIsClear(glassLook);
         bool useAcrylic = enableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
 
         if (!wasVisible)
@@ -184,7 +196,7 @@ public partial class ConnectionPopupWindow : Window
             int startX = SpringScheduler.ShouldReduceMotion ? targetX : offscreenX;
             WindowBackdropHelper.MoveWindowPixels(this, startX, targetY);
             Show();
-            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
+            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, glassOpacity, forceReapply: true);
 
             if (SpringScheduler.ShouldReduceMotion)
             {
@@ -199,7 +211,7 @@ public partial class ConnectionPopupWindow : Window
         }
         else
         {
-            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
+            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, glassOpacity);
             if (SpringScheduler.ShouldReduceMotion)
             {
                 _slideXSpring.SnapTo(targetX);

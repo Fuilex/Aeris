@@ -229,18 +229,20 @@ public partial class WelcomeWindow : Window
     private void ApplyThemeAndBackdrop()
     {
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
 
         ThemeService.Apply(
             _manager.Settings.Theme,
             _manager.Settings.EnableTransparency,
-            _manager.Settings.BlurIntensity,
+            _manager.Settings.GlassOpacity,
             _manager.Settings.BackgroundTintHex,
             _manager.Settings.AccentColorHex,
-            _manager.Settings.BackgroundStyle);
-        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
-        NoiseOverlay.Visibility = useAcrylic ? Visibility.Visible : Visibility.Collapsed;
+            _manager.Settings.BackgroundStyle,
+            _manager.Settings.GlassLook);
+        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
+        NoiseOverlay.Visibility = Visibility.Collapsed;
 
         var palette = ThemeService.GetAuraPalette(
             _manager.Settings.BackgroundStyle,
@@ -307,6 +309,8 @@ public partial class WelcomeWindow : Window
                 {
                     _manager.Settings.BackgroundStyle = preset.Key;
                     _manager.Settings.BackgroundTintHex = string.Empty;
+                    if (string.Equals(preset.Key, ThemeService.StylePureGlass, StringComparison.OrdinalIgnoreCase))
+                        _manager.Settings.EnableTransparency = true;
                     _manager.SaveSettings();
                     ApplyThemeAndBackdrop();
                 },

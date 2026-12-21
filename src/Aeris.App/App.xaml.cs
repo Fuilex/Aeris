@@ -107,7 +107,6 @@ public partial class App : Application
             _manager.Settings.BackgroundTintHex,
             _manager.Settings.AccentColorHex,
             _manager.Settings.BackgroundStyle,
-            _manager.Settings.GlassTone,
             _manager.Settings.GlassLook);
 
         _tray = new TrayIconManager();
@@ -149,7 +148,9 @@ public partial class App : Application
             _trayMenuWindow?.ShowAtCursor(
                 BuildTrayMenuModel(),
                 _manager.Settings.Theme,
-                _manager.Settings.EnableTransparency);
+                _manager.Settings.EnableTransparency,
+                _manager.Settings.GlassLook,
+                _manager.Settings.GlassOpacity);
         });
         _tray.ModeSelected += async (_, mode) => await _manager.SetListeningModeAsync(mode);
         _tray.ConnectToggleRequested += async (_, _) => await _manager.ConnectOrOpenSettingsAsync();
@@ -162,7 +163,11 @@ public partial class App : Application
         _hotkeys.AttachWindow(hwnd);
         RegisterHotkeys();
 
-        _manager.StateChanged += (_, state) => Dispatcher.BeginInvoke(() => UpdateTrayVisuals(state));
+        _manager.StateChanged += (_, state) => Dispatcher.BeginInvoke(() =>
+        {
+            UpdateTrayVisuals(state);
+            _popupWindow?.UpdateBatteryIfVisible(state);
+        });
         _manager.DeviceConnected += (_, state) => Dispatcher.BeginInvoke(() =>
         {
             if (_manager.Settings.ShowConnectionPopup && _manager.Settings.NotifyOnConnect)
@@ -241,7 +246,8 @@ public partial class App : Application
             _manager.AssetManager,
             _manager.Settings.Theme,
             _manager.Settings.EnableTransparency,
-            _manager.Settings.BlurIntensity);
+            _manager.Settings.GlassOpacity,
+            _manager.Settings.GlassLook);
     }
 
     private void ShowOtherDevicePopup(AirPodsDeviceState state)
@@ -251,7 +257,9 @@ public partial class App : Application
             state,
             _manager.AssetManager,
             _manager.Settings.Theme,
-            _manager.Settings.EnableTransparency);
+            _manager.Settings.EnableTransparency,
+            _manager.Settings.GlassOpacity,
+            _manager.Settings.GlassLook);
     }
 
     private async Task HandleConnectFromOtherDeviceToastAsync()

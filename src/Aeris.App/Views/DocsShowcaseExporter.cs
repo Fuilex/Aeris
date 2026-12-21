@@ -309,9 +309,9 @@ internal static class DocsShowcaseExporter
             Top = 80
         };
         if (otherDevice)
-            popup.ShowConnectedToOtherDevice(mgr.CurrentState, mgr.AssetManager, AppThemePreference.Dark, false);
+            popup.ShowConnectedToOtherDevice(mgr.CurrentState, mgr.AssetManager, AppThemePreference.Dark, false, 0.65, "clear");
         else
-            popup.ShowForDevice(mgr.CurrentState, mgr.AssetManager, AppThemePreference.Dark, false, 0.85);
+            popup.ShowForDevice(mgr.CurrentState, mgr.AssetManager, AppThemePreference.Dark, false, 0.65, "clear");
 
         FlushDispatcher();
         popup.UpdateLayout();

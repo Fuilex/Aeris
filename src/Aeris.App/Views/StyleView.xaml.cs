@@ -88,10 +88,6 @@ public partial class StyleView : UserControl
             LblGlassClear.Text = loc.GlassLookClear;
             LblGlassTinted.Text = loc.GlassLookTinted;
             TxtGlassLookHint.Text = loc.GlassLookDescription;
-            LblGlassTone.Text = loc.GlassToneLabel;
-            BtnToneAuto.Content = loc.GlassToneAuto;
-            BtnToneDark.Content = loc.GlassToneDark;
-            BtnToneLight.Content = loc.GlassToneLight;
             LblBlur.Text = loc.BlurIntensityLabel;
             LblReduceMotion.Text = loc.ReduceMotionLabel;
 
@@ -108,7 +104,6 @@ public partial class StyleView : UserControl
             ToggleReduceMotion.IsChecked = s.ReduceMotion;
 
             UpdateThemeButtons(s.Theme);
-            UpdateGlassToneButtons(s.GlassTone);
             UpdateGlassLookPreview(s);
             BuildAppearanceSelectors(s, loc);
             PopulateDeviceOverrides(s, loc);
@@ -136,28 +131,10 @@ public partial class StyleView : UserControl
         StyleBtn(BtnThemeLight, active == AppThemePreference.Light);
     }
 
-    private void UpdateGlassToneButtons(string? tone)
-    {
-        var accent = (Brush)Application.Current.Resources["AccentBrush"];
-        var secondary = (Brush)Application.Current.Resources["SecondaryTextBrush"];
-        string norm = (tone ?? "auto").Trim().ToLowerInvariant();
-
-        void StyleBtn(Button b, bool isActive)
-        {
-            b.Background = isActive ? accent : Brushes.Transparent;
-            b.Foreground = isActive ? Brushes.White : secondary;
-            b.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium;
-        }
-
-        StyleBtn(BtnToneAuto, norm != "dark" && norm != "light");
-        StyleBtn(BtnToneDark, norm == "dark");
-        StyleBtn(BtnToneLight, norm == "light");
-    }
-
     private void UpdateGlassLookPreview(AppSettings s)
     {
         bool isClear = ThemeService.ResolveGlassLookIsClear(s.GlassLook);
-        bool glassIsDark = ThemeService.ResolveGlassToneIsDark(s.Theme, s.GlassTone);
+        bool isDark = ThemeService.ResolveIsDark(s.Theme);
         double density = 1.0 - Math.Clamp(s.GlassOpacity, 0.0, 1.0);
 
         CheckGlassClear.Visibility = isClear ? Visibility.Visible : Visibility.Collapsed;
@@ -166,7 +143,7 @@ public partial class StyleView : UserControl
         byte pillAlpha = isClear
             ? (byte)Math.Clamp(36 + density * 64, 36, 108)
             : (byte)Math.Clamp(155 + density * 78, 155, 236);
-        Color baseRgb = glassIsDark ? Color.FromRgb(0x16, 0x18, 0x1E) : Color.FromRgb(0xFA, 0xFC, 0xFF);
+        Color baseRgb = isDark ? Color.FromRgb(0x16, 0x18, 0x1E) : Color.FromRgb(0xFA, 0xFC, 0xFF);
         GlassPreviewPill.Background = new SolidColorBrush(Color.FromArgb(pillAlpha, baseRgb.R, baseRgb.G, baseRgb.B));
 
         // Signature iOS 26 dual-diagonal razor-thin specular rim on the preview pill
@@ -181,7 +158,7 @@ public partial class StyleView : UserControl
         rimBrush.Freeze();
         GlassPreviewPill.BorderBrush = rimBrush;
 
-        Brush iconFill = new SolidColorBrush(glassIsDark ? Color.FromRgb(0xF5, 0xF7, 0xFA) : Color.FromRgb(0x14, 0x16, 0x1C));
+        Brush iconFill = new SolidColorBrush(isDark ? Color.FromRgb(0xF5, 0xF7, 0xFA) : Color.FromRgb(0x14, 0x16, 0x1C));
         GlassPreviewIcon1.Fill = iconFill;
         GlassPreviewIcon2.Fill = iconFill;
         GlassPreviewIcon3.Fill = iconFill;
@@ -223,7 +200,7 @@ public partial class StyleView : UserControl
                 AppearanceChanged?.Invoke(this, EventArgs.Empty);
                 BuildAppearanceSelectors(_manager.Settings, Loc.Current);
                 UpdateThemeButtons(_manager.Settings.Theme);
-                UpdateGlassToneButtons(_manager.Settings.GlassTone);
+                UpdateGlassLookPreview(_manager.Settings);
             });
             BgStyleGrid.Children.Add(tile);
         }
@@ -572,20 +549,7 @@ public partial class StyleView : UserControl
         _manager.SaveSettings();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
         UpdateThemeButtons(_manager.Settings.Theme);
-        UpdateGlassToneButtons(_manager.Settings.GlassTone);
         UpdateGlassLookPreview(_manager.Settings);
-        BuildAppearanceSelectors(_manager.Settings, Loc.Current);
-    }
-
-    private void ApplyGlassToneChoice(string tone)
-    {
-        if (_isLoading || _manager is null) return;
-        _manager.Settings.GlassTone = tone;
-        _manager.SaveSettings();
-        AppearanceChanged?.Invoke(this, EventArgs.Empty);
-        UpdateGlassToneButtons(tone);
-        UpdateGlassLookPreview(_manager.Settings);
-        UpdateThemeButtons(_manager.Settings.Theme);
         BuildAppearanceSelectors(_manager.Settings, Loc.Current);
     }
 
@@ -601,10 +565,6 @@ public partial class StyleView : UserControl
     private void OnGlassLookClearClick(object sender, MouseButtonEventArgs e) => ApplyGlassLookChoice("clear");
     private void OnGlassLookTintedClick(object sender, MouseButtonEventArgs e) => ApplyGlassLookChoice("tinted");
 
-    private void OnGlassToneAutoClick(object sender, RoutedEventArgs e) => ApplyGlassToneChoice("auto");
-    private void OnGlassToneDarkClick(object sender, RoutedEventArgs e) => ApplyGlassToneChoice("dark");
-    private void OnGlassToneLightClick(object sender, RoutedEventArgs e) => ApplyGlassToneChoice("light");
-
     private void OnBlurChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (ValGlassOpacity is not null)
@@ -617,7 +577,7 @@ public partial class StyleView : UserControl
         UpdateGlassLookPreview(s);
         ThemeService.UpdateWindowOpacityOnly(
             s.Theme, s.EnableTransparency, s.GlassOpacity,
-            s.BackgroundTintHex, s.AccentColorHex, s.BackgroundStyle, s.GlassTone, s.GlassLook);
+            s.BackgroundTintHex, s.AccentColorHex, s.BackgroundStyle, s.GlassLook);
         OpacityChanged?.Invoke(this, EventArgs.Empty);
 
         _blurSaveDebounce.Stop();

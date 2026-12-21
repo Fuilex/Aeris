@@ -100,10 +100,6 @@ public sealed class Loc : INotifyPropertyChanged
     public string GlassLookDescription => T(
         "Выберите внешний вид Liquid Glass. «Прозрачный» сильнее пропускает фон под окном. «Тонированный» повышает плотность и контраст.",
         "Choose your preferred look for Liquid Glass. Clear is more transparent, revealing the content beneath. Tinted increases opacity and adds more contrast.");
-    public string GlassToneLabel => T("Тон стекла", "Glass Tone");
-    public string GlassToneAuto => T("Авто", "Auto");
-    public string GlassToneDark => T("Тёмный", "Dark");
-    public string GlassToneLight => T("Светлый", "Light");
     public string BlurIntensityLabel => T("Прозрачность эффекта", "Effect Transparency");
     public string AnimatedBackgroundLabel => T("Живой фон", "Animated Aura");
     public string BackgroundStyleLabel => T("Стиль фона", "Background Style");

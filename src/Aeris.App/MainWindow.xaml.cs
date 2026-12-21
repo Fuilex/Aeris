@@ -123,10 +123,10 @@ public partial class MainWindow : Window
         };
         StylePanel.OpacityChanged += (_, _) =>
         {
-            bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
+            bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
             bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
             bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
-            WindowBackdropHelper.ApplyWindows11Acrylic(this, glassIsDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
+            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
             RequestGpuFrame();
         };
 
@@ -173,10 +173,9 @@ public partial class MainWindow : Window
         Height = 748;
     }
 
-    public void ApplyCurrentThemeAndBackdrop()
+    public void ApplyCurrentThemeAndBackdrop(bool forceBackdropReapply = false)
     {
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
-        bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
         bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
@@ -188,9 +187,8 @@ public partial class MainWindow : Window
             _manager.Settings.BackgroundTintHex,
             _manager.Settings.AccentColorHex,
             _manager.Settings.BackgroundStyle,
-            _manager.Settings.GlassTone,
             _manager.Settings.GlassLook);
-        WindowBackdropHelper.ApplyWindows11Acrylic(this, glassIsDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
+        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity, forceReapply: forceBackdropReapply);
         UpdateHardwareGlassBindings();
         UpdateAmbientAura(isDark, useAcrylic);
         ModeBar.RefreshTheme();
@@ -322,15 +320,16 @@ public partial class MainWindow : Window
 
     public void ShowFromTrayAnimated()
     {
+        bool wasVisible = IsVisible;
         new WindowInteropHelper(this).EnsureHandle();
         WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
 
-        if (!IsVisible)
+        if (!wasVisible)
             Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
 
-        ApplyCurrentThemeAndBackdrop();
+        ApplyCurrentThemeAndBackdrop(forceBackdropReapply: !wasVisible);
         WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
         WindowBackdropHelper.DismissTrayOverflowAndActivate(this);
         Activate();
@@ -1066,7 +1065,7 @@ public partial class MainWindow : Window
             auraActive ||
             _modeVisualizer.IsAnimating ||
             ModeBar.IsAnimating ||
-            VolumeSlider.IsDragging ||
+            VolumeSlider.IsAnimating ||
             GlassViewport.Lighting.IsAnimating ||
             _toggleConvAdapter.IsAnimating ||
             _togglePersAdapter.IsAnimating ||
@@ -1088,10 +1087,9 @@ public partial class MainWindow : Window
         if (wDip < 40 || hDip < 40) return;
 
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
-        bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
         bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
-        bool effectiveDark = useAcrylic ? glassIsDark : isDark;
+        bool effectiveDark = isDark;
         double glassTransparency = Math.Clamp(_manager.Settings.GlassOpacity, 0.0, 1.0);
         double density = 1.0 - glassTransparency;
 
@@ -1265,9 +1263,9 @@ public partial class MainWindow : Window
                 }
             }
 
-            // 4. AppleVolumeSlider: flat Liquid Glass translucent housing (white fill with crisp vertical right edge rendered in AppleVolumeSlider)
+            // 4. AppleVolumeSlider: flat Liquid Glass translucent housing synchronized 1:1 with slider spring expansion & rubber-band!
             if (ConnectedPanel.Visibility == Visibility.Visible &&
-                VolumeSlider.TryGetGlassState(WindowRootGrid, out Rect volRect, out _, out bool volDrag, out float volAlpha))
+                VolumeSlider.TryGetGlassState(WindowRootGrid, out Rect volRect, out float volStretchX, out float volScaleY, out bool volDrag, out float volAlpha))
             {
                 _gpuElements[count++] = new GlassElementDescriptor
                 {
@@ -1276,6 +1274,8 @@ public partial class MainWindow : Window
                     Width = (float)volRect.Width,
                     Height = (float)volRect.Height,
                     CornerRadius = (float)(volRect.Height * 0.5),
+                    StretchX = volStretchX,
+                    SquashY = volScaleY,
                     Opacity = hostOpacity * volAlpha,
                     PressDepth = volDrag ? 0.30f : 0f,
                     TintRgb = neutralGlassTint,

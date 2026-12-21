@@ -25,8 +25,6 @@ public sealed class AppSettings
     public double BlurIntensity { get; set; } = 0.85;
     /// <summary>Liquid Glass style: "clear" (more transparent) or "tinted" (higher opacity & contrast).</summary>
     public string GlassLook { get; set; } = "clear";
-    /// <summary>Liquid Glass backdrop tone: "auto" (follows theme), "dark", or "light".</summary>
-    public string GlassTone { get; set; } = "auto";
     /// <summary>Liquid Glass effect transparency [0.0 = dense .. 1.0 = crystal clear].</summary>
     public double GlassOpacity { get; set; } = 0.65;
     public bool AnimatedBackground { get; set; } = true;

@@ -116,7 +116,8 @@ public static class WindowBackdropHelper
         bool isDark,
         bool enableAcrylic,
         bool isClearLook = false,
-        double glassTransparency = 0.65)
+        double glassTransparency = 0.65,
+        bool forceReapply = false)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
@@ -129,7 +130,8 @@ public static class WindowBackdropHelper
             ? (byte)Math.Clamp(6 + density * 46, 6, 56)
             : (byte)Math.Clamp(72 + density * 126, 72, 204);
 
-        if (BackdropCache.TryGetValue(hwnd, out var prev) &&
+        if (!forceReapply &&
+            BackdropCache.TryGetValue(hwnd, out var prev) &&
             prev.IsDark == isDark &&
             prev.EnableAcrylic == enableAcrylic &&
             prev.IsClear == isClearLook &&

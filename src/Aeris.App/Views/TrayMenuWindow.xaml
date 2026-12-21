@@ -84,12 +84,6 @@
             BorderThickness="0"
             ClipToBounds="True">
         <Grid>
-            <!-- Subtle glass top sheen -->
-            <Rectangle IsHitTestVisible="False"
-                       VerticalAlignment="Top"
-                       Height="64"
-                       Fill="{DynamicResource TopGlassSheenBrush}" />
-
             <StackPanel Margin="7,8">
                 <!-- Device header -->
                 <Grid Margin="10,4,10,6">

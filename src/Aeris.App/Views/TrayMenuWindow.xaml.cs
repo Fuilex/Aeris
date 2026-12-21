@@ -27,7 +27,12 @@ public partial class TrayMenuWindow : Window
         Closed += (_, _) => WindowBackdropHelper.ClearBackdropCache(this);
     }
 
-    public void ShowAtCursor(TrayMenuModel model, AppThemePreference theme, bool enableTransparency)
+    public void ShowAtCursor(
+        TrayMenuModel model,
+        AppThemePreference theme,
+        bool enableTransparency,
+        string? glassLook = null,
+        double glassOpacity = 0.65)
     {
         bool en = model.Language == "en";
         var loc = Loc.Current;
@@ -66,16 +71,18 @@ public partial class TrayMenuWindow : Window
         UpdateLayout();
 
         bool isDark = ThemeService.ResolveIsDark(theme);
+        bool isClear = ThemeService.ResolveGlassLookIsClear(glassLook);
         bool useAcrylic = enableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
 
+        bool wasVisible = IsVisible;
         WindowBackdropHelper.PositionMenuAtCursor(this, 10);
-        if (!IsVisible)
+        if (!wasVisible)
             Show();
 
         // Re-clamp once ActualHeight is finalized after SizeToContent pass
         UpdateLayout();
         WindowBackdropHelper.PositionMenuAtCursor(this, 10);
-        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
+        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, glassOpacity, forceReapply: !wasVisible);
         WindowBackdropHelper.DismissTrayOverflowAndActivate(this);
         Activate();
     }
