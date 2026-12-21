@@ -224,33 +224,43 @@ public sealed class Loc : INotifyPropertyChanged
     public string WelcomeStep1Badge => T("НОВОЕ ПОКОЛЕНИЕ ДЛЯ WINDOWS 11", "DESIGNED FOR WINDOWS 11");
     public string WelcomeStep1Title => T("Добро пожаловать в Aeris", "Welcome to Aeris");
     public string WelcomeStep1Body => T(
-        "Нативное управление Apple AirPods на Windows 11 в эстетике Liquid Glass — плавно, точно и без компромиссов.",
-        "Native Apple AirPods control for Windows 11 in Liquid Glass aesthetics — fluid, precise, and effortless.");
+        "Нативное управление AirPods на Windows 11. Выберите тему и стиль интерфейса — всё можно изменить позже.",
+        "Native AirPods control for Windows 11. Choose your look and background style — you can adjust anytime.");
 
-    public string WelcomeStep2Title => T("Полный контроль режимов", "Hardware Noise Control");
+    public string WelcomeStep2Title => T("Управление звуком", "Sound Control");
     public string WelcomeStep2Body => T(
-        "Переключайте шумоподавление, прозрачность и адаптивный режим в одно касание — с двусторонней синхронизацией и зарядом до 1%.",
-        "Switch Noise Cancellation, Transparency, and Adaptive Audio in one tap — with two-way stem sync and 1% battery accuracy.");
-    public string WelcomeStep2Pill1 => T("Secure Boot остаётся включённым", "Secure Boot stays ON");
-    public string WelcomeStep2Pill2 => T("Точный заряд наушников и кейса (1%)", "Exact 1% earbuds & case battery");
-    public string WelcomeStep2Pill3 => T("Поддержка всех 11 моделей AirPods", "Supports all 11 AirPods models");
-    public string WelcomeStep2InteractiveHint => T("Нажмите на любой режим, чтобы попробовать физику", "Tap any mode to feel the spring physics");
+        "Мгновенное переключение режимов прослушивания с двусторонней синхронизацией прямо с наушниками.",
+        "Switch listening modes effortlessly with real-time two-way sync directly with your AirPods.");
+    public string WelcomeStep2Pill1 => T("Эквалайзер iOS 27", "iOS 27 Hardware EQ");
+    public string WelcomeStep2Pill1Sub => T("В памяти AirPods", "Saved on AirPods");
+    public string WelcomeStep2Pill2 => T("Заряд с точностью 1%", "1% Exact Battery");
+    public string WelcomeStep2Pill2Sub => T("Наушники и кейс", "Buds & charging case");
+    public string WelcomeStep2Pill3 => T("Все 11 моделей", "All 11 Models");
+    public string WelcomeStep2Pill3Sub => T("AirPods, Pro и Max", "AirPods, Pro & Max");
+    public string WelcomeStep2InteractiveHint => T("Нажмите на любой режим, чтобы попробовать", "Tap any mode to try it out");
 
-    public string WelcomeStep3Title => T("Умная автоматизация", "Smart Automation");
+    public string WelcomeModeDescOff => T("Стандартный режим без обработки окружающего шума", "Standard listening with noise control off");
+    public string WelcomeModeDescTransparency => T("Естественное звучание окружающего мира вокруг вас", "Lets outside sound in so you can hear what's around you");
+    public string WelcomeModeDescAdaptive => T("Динамически подстраивает шумоподавление под окружение", "Dynamically blends Transparency and Noise Cancellation");
+    public string WelcomeModeDescAnc => T("Активно блокирует внешние шумы для полной тишины", "Actively blocks external noise for quiet focus");
+
+    public string WelcomeStep3Title => T("Продумано до мелочей", "Designed to Feel Native");
     public string WelcomeStep3Body => T(
-        "Aeris бережно подстраивается под ваши привычки, как на macOS и iPhone.",
-        "Aeris adapts effortlessly to your workflow, just like on macOS and iPhone.");
+        "Все ключевые возможности AirPods работают на Windows так же естественно, как на macOS.",
+        "Every essential AirPods capability works on Windows just as naturally as on macOS.");
+    public string WelcomeFeatEqTitle => T("Аппаратный эквалайзер iOS 27", "Hardware iOS 27 Equalizer");
+    public string WelcomeFeatEqDesc => T("3-полосный EQ с живым анализатором и сохранением профиля прямо в AirPods.", "3-band EQ with live spectrum analyzer saved directly to AirPods memory.");
     public string WelcomeFeat1Title => T("Автопауза при снятии", "Automatic Ear Detection");
-    public string WelcomeFeat1Desc => T("Мгновенно ставит музыку и видео на паузу, когда вы вынимаете наушник.", "Automatically pauses media when you remove an earbud and resumes when inserted.");
-    public string WelcomeFeat2Title => T("Умное аудио AirPods Pro", "Conversation & Adaptive Audio");
+    public string WelcomeFeat1Desc => T("Ставит воспроизведение на паузу при снятии наушника и возобновляет при возврате.", "Pauses media when you remove an earbud and resumes when placed back in.");
+    public string WelcomeFeat2Title => T("Умное аудио AirPods Pro", "Smart Pro Audio");
     public string WelcomeFeat2Desc => T("Распознавание разговора и персонализированная громкость для Pro 2/3 и AirPods 4 ANC.", "Conversation Awareness and Personalized Volume for Pro 2/3 and AirPods 4 ANC.");
-    public string WelcomeFeat3Title => T("Попап и горячие клавиши", "Instant Pop-up & Hotkeys");
-    public string WelcomeFeat3Desc => T("Элегантное окно при открытии кейса и мгновенный цикл режимов по Ctrl+Alt+N.", "Sleek connection pop-up when opening the case and instant mode cycling via Ctrl+Alt+N.");
+    public string WelcomeFeat3Title => T("Попап, переключение с iPhone и хоткеи", "Pop-up, Handoff & Hotkeys");
+    public string WelcomeFeat3Desc => T("Окно подключения, быстрый перехват с другого устройства и цикл режимов по Ctrl+Alt+N.", "Instant connection card, one-click switch from iPhone, and Ctrl+Alt+N mode cycle.");
 
-    public string WelcomeStep4Title => T("Всё готово к работе", "You're All Set");
+    public string WelcomeStep4Title => T("Всё готово", "You're All Set");
     public string WelcomeStep4Body => T(
-        "Настройте запуск Aeris под себя. Любой параметр можно изменить позже в настройках.",
-        "Customize how Aeris launches. You can change any preference later in Settings.");
+        "Настройте параметры запуска Aeris. Все настройки доступны в любой момент из главного окна.",
+        "Choose how Aeris starts on Windows. Every option stays editable anytime in Settings.");
 
     // Hardware Custom Equalizer (iOS 27 AACP 0x63)
     public string EqualizerTitle => T("Эквалайзер", "Equalizer");

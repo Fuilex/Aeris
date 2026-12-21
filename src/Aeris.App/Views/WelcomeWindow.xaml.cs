@@ -18,29 +18,30 @@ namespace Aeris.App.Views;
 public partial class WelcomeWindow : Window
 {
     private const int TotalSteps = 4;
+    private const double SegmentWidth = 92.0;
 
     private readonly AirPodsManager _manager;
     private readonly Action _onCompleted;
 
-    // GPU-composited real-time springs (60–240 Hz)
-    private readonly SpringValue _rootScale = new(0.93, 0.86, 0.38);
-    private readonly SpringValue _rootY = new(22.0, 0.88, 0.38);
-    private readonly SpringValue _rootOpacity = new(0.0, 1.0, 0.24);
-    private readonly SpringValue _slideProgress = new(0.0, 0.88, 0.38);
+    // Native 60–240 Hz spring physics
+    private readonly SpringValue _rootScale = new(0.95, 0.88, 0.34);
+    private readonly SpringValue _rootY = new(18.0, 0.90, 0.34);
+    private readonly SpringValue _rootOpacity = new(0.0, 1.0, 0.22);
+    private readonly SpringValue _slideProgress = new(0.0, 0.88, 0.36);
     private readonly SpringValue _backOpacity = new(0.0, 1.0, 0.20);
+    private readonly SpringValue _themeSegmentX = new(0.0, 0.86, 0.24);
     private readonly SpringValue[] _dotWidths = new SpringValue[TotalSteps];
-    private readonly SpringValue[] _featCardY = new SpringValue[3];
-    private readonly SpringValue[] _featCardOpacity = new SpringValue[3];
+    private readonly SpringValue[] _featRowY = new SpringValue[4];
+    private readonly SpringValue[] _featRowOpacity = new SpringValue[4];
 
     private readonly Grid[] _slides;
     private readonly TranslateTransform[] _slideX;
     private readonly ScaleTransform[] _slideScale;
     private readonly Border[] _dots;
-    private readonly Border[] _featCards;
+    private readonly Grid[] _featRows;
     private readonly TranslateTransform[] _featTransforms;
 
     private readonly DispatcherTimer _demoModeTimer;
-    private readonly DispatcherTimer _ambientTimer;
     private readonly Stopwatch _ambientClock = Stopwatch.StartNew();
 
     private int _currentStep;
@@ -48,6 +49,9 @@ public partial class WelcomeWindow : Window
     private bool _userInteractedWithModeBar;
     private bool _isClosingAnimated;
     private bool _isUpdatingUi;
+    private bool _ambientLoopHooked;
+    private bool _hasAnimatedOrbs;
+    private bool _hasInitializedThemePill;
 
     private static readonly ListeningMode[] DemoModes =
     [
@@ -67,8 +71,8 @@ public partial class WelcomeWindow : Window
         _slideX = [Slide0X, Slide1X, Slide2X, Slide3X];
         _slideScale = [Slide0Scale, Slide1Scale, Slide2Scale, Slide3Scale];
         _dots = [Dot0, Dot1, Dot2, Dot3];
-        _featCards = [FeatCard1, FeatCard2, FeatCard3];
-        _featTransforms = [FeatCard1Y, FeatCard2Y, FeatCard3Y];
+        _featRows = [FeatRow0, FeatRow1, FeatRow2, FeatRow3];
+        _featTransforms = [FeatRow0Y, FeatRow1Y, FeatRow2Y, FeatRow3Y];
 
         PreviewModeBar.SetAssetManager(_manager.AssetManager);
         PreviewModeBar.ModeClicked += async (_, mode) =>
@@ -77,22 +81,22 @@ public partial class WelcomeWindow : Window
             _demoModeIndex = Array.IndexOf(DemoModes, mode);
             if (_demoModeIndex < 0) _demoModeIndex = 0;
             PreviewModeBar.Configure(DemoModes, mode, isInteractive: true);
+            UpdateActiveModeDescription(mode);
             if (_manager.CurrentState.IsConnected)
             {
                 await _manager.SetListeningModeAsync(mode);
             }
         };
 
-        _ambientTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Background, OnAmbientTick, Dispatcher);
-        _ambientTimer.Stop();
-
-        _demoModeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2200) };
+        _demoModeTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2400) };
         _demoModeTimer.Tick += (_, _) =>
         {
             if (_currentStep != 1 || _userInteractedWithModeBar || SpringScheduler.ShouldReduceMotion)
                 return;
             _demoModeIndex = (_demoModeIndex + 1) % DemoModes.Length;
-            PreviewModeBar.Configure(DemoModes, DemoModes[_demoModeIndex], isInteractive: true);
+            var mode = DemoModes[_demoModeIndex];
+            PreviewModeBar.Configure(DemoModes, mode, isInteractive: true);
+            UpdateActiveModeDescription(mode);
         };
 
         SetupSprings();
@@ -100,7 +104,8 @@ public partial class WelcomeWindow : Window
 
         SpringInteraction.AttachPressScale(BtnNext, 0.96);
         SpringInteraction.AttachPressScale(BtnBack, 0.96);
-        SpringInteraction.AttachPressScale(BtnSkip, 0.95);
+        SpringInteraction.AttachPressScale(BtnLangToggle, 0.94);
+        SpringInteraction.AttachPressScale(BtnSkip, 0.94);
         SpringInteraction.AttachPressScale(BtnClose, 0.90);
 
         _manager.StateChanged += OnManagerStateChanged;
@@ -115,13 +120,16 @@ public partial class WelcomeWindow : Window
                 : ListeningMode.NoiseCancellation;
             _demoModeIndex = Math.Max(0, Array.IndexOf(DemoModes, startMode));
             PreviewModeBar.Configure(DemoModes, startMode, isInteractive: true);
+            UpdateActiveModeDescription(startMode);
             UpdateCarouselTransforms(0.0);
-            StartAmbientMotion();
+            UpdateAmbientLoopState();
+            _demoModeTimer.Start();
             AnimateEnter();
         };
         Closed += (_, _) =>
         {
             _manager.StateChanged -= OnManagerStateChanged;
+            WindowBackdropHelper.ClearBackdropCache(this);
             CleanupHooks();
         };
     }
@@ -135,7 +143,9 @@ public partial class WelcomeWindow : Window
             if (_currentStep == 1)
             {
                 _userInteractedWithModeBar = true;
-                PreviewModeBar.Configure(DemoModes, state.EffectiveListeningMode.Value, isInteractive: true);
+                var mode = state.EffectiveListeningMode.Value;
+                PreviewModeBar.Configure(DemoModes, mode, isInteractive: true);
+                UpdateActiveModeDescription(mode);
             }
         });
     }
@@ -161,27 +171,28 @@ public partial class WelcomeWindow : Window
             BtnBack.IsHitTestVisible = clamped > 0.25;
         };
 
+        _themeSegmentX.Updated = (x, _) => ThemeSegmentX.X = x;
         _slideProgress.Updated = (p, _) => UpdateCarouselTransforms(p);
 
         for (int i = 0; i < TotalSteps; i++)
         {
             int idx = i;
-            _dotWidths[i] = new SpringValue(i == 0 ? 24.0 : 7.0, 0.78, 0.28)
+            _dotWidths[i] = new SpringValue(i == 0 ? 22.0 : 6.0, 0.80, 0.26)
             {
-                Updated = (w, _) => _dots[idx].Width = Math.Max(7.0, w)
+                Updated = (w, _) => _dots[idx].Width = Math.Max(6.0, w)
             };
         }
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             int idx = i;
-            _featCardY[i] = new SpringValue(0, 0.84, 0.36)
+            _featRowY[i] = new SpringValue(0, 0.86, 0.34)
             {
                 Updated = (y, _) => _featTransforms[idx].Y = y
             };
-            _featCardOpacity[i] = new SpringValue(1, 1.0, 0.28)
+            _featRowOpacity[i] = new SpringValue(1, 1.0, 0.26)
             {
-                Updated = (o, _) => _featCards[idx].Opacity = Math.Clamp(o, 0, 1)
+                Updated = (o, _) => _featRows[idx].Opacity = Math.Clamp(o, 0, 1)
             };
         }
     }
@@ -200,17 +211,6 @@ public partial class WelcomeWindow : Window
         if (!string.IsNullOrEmpty(heroPath) && File.Exists(heroPath))
         {
             WelcomeHeroImage.Source = LoadBitmap(heroPath, 512);
-        }
-
-        string? noisePath = _manager.AssetManager.GetNoiseTexturePath();
-        if (!string.IsNullOrEmpty(noisePath) && File.Exists(noisePath))
-        {
-            NoiseOverlay.Fill = new ImageBrush(LoadBitmap(noisePath, 256))
-            {
-                TileMode = TileMode.Tile,
-                Viewport = new Rect(0, 0, 256, 256),
-                ViewportUnits = BrushMappingMode.Absolute
-            };
         }
     }
 
@@ -242,30 +242,40 @@ public partial class WelcomeWindow : Window
             _manager.Settings.BackgroundStyle,
             _manager.Settings.GlassLook);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
-        NoiseOverlay.Visibility = Visibility.Collapsed;
 
         var palette = ThemeService.GetAuraPalette(
             _manager.Settings.BackgroundStyle,
             _manager.Settings.AccentColorHex,
             isDark);
 
+        _hasAnimatedOrbs = palette.ShowOrbs;
         if (palette.ShowOrbs)
         {
             AmbientCanvas.Visibility = Visibility.Visible;
-            OrbPrimary.Fill = CreateWelcomeOrbBrush(palette.Orb1, isDark ? (byte)0x88 : (byte)0x38);
-            OrbSecondary.Fill = CreateWelcomeOrbBrush(palette.Orb2, isDark ? (byte)0x70 : (byte)0x2C);
-            OrbPrimary.Opacity = isDark ? 0.56 : 0.34;
-            OrbSecondary.Opacity = isDark ? 0.44 : 0.26;
+            OrbPrimary.Fill = CreateWelcomeOrbBrush(palette.Orb1, isDark ? (byte)0x76 : (byte)0x32);
+            OrbSecondary.Fill = CreateWelcomeOrbBrush(palette.Orb2, isDark ? (byte)0x5E : (byte)0x26);
+            OrbPrimary.Opacity = isDark ? 0.50 : 0.30;
+            OrbSecondary.Opacity = isDark ? 0.38 : 0.22;
         }
         else
         {
             AmbientCanvas.Visibility = Visibility.Collapsed;
         }
 
+        StudioSpotlight.Opacity = isDark ? (useAcrylic ? 0.08 : 0.14) : 0.05;
+
+        bool isPureGlass = string.Equals(
+            (_manager.Settings.BackgroundStyle ?? ThemeService.StyleObsidian).Trim(),
+            ThemeService.StylePureGlass,
+            StringComparison.OrdinalIgnoreCase);
+        WelcomeGlassLookRow.Visibility = isPureGlass ? Visibility.Visible : Visibility.Collapsed;
+
         PreviewModeBar.RefreshTheme();
         UpdateDotBrushes();
-        UpdateQuickSelectorHighlights();
+        UpdateQuickSelectorHighlights(snapThemePill: !_hasInitializedThemePill);
+        _hasInitializedThemePill = true;
         RebuildWelcomeStylePicker();
+        UpdateAmbientLoopState();
     }
 
     private static RadialGradientBrush CreateWelcomeOrbBrush(Color color, byte centerAlpha)
@@ -309,13 +319,13 @@ public partial class WelcomeWindow : Window
                 {
                     _manager.Settings.BackgroundStyle = preset.Key;
                     _manager.Settings.BackgroundTintHex = string.Empty;
-                    if (string.Equals(preset.Key, ThemeService.StylePureGlass, StringComparison.OrdinalIgnoreCase))
-                        _manager.Settings.EnableTransparency = true;
+                    bool pickedGlass = string.Equals(preset.Key, ThemeService.StylePureGlass, StringComparison.OrdinalIgnoreCase);
+                    _manager.Settings.EnableTransparency = pickedGlass;
                     _manager.SaveSettings();
                     ApplyThemeAndBackdrop();
                 },
-                cardHeight: 46);
-            card.Margin = new Thickness(3, 0, 3, 0);
+                cardHeight: 40);
+            card.Margin = new Thickness(4, 3, 4, 3);
             WelcomeBgStyleGrid.Children.Add(card);
         }
     }
@@ -331,8 +341,8 @@ public partial class WelcomeWindow : Window
             return;
         }
 
-        _rootScale.SnapTo(0.92);
-        _rootY.SnapTo(24.0);
+        _rootScale.SnapTo(0.95);
+        _rootY.SnapTo(18.0);
         _rootOpacity.SnapTo(0.0);
 
         _rootScale.SetTarget(1.0);
@@ -356,45 +366,59 @@ public partial class WelcomeWindow : Window
             return;
         }
 
-        _rootScale.Configure(0.96, 0.22);
-        _rootY.Configure(0.96, 0.22);
-        _rootOpacity.Configure(1.0, 0.18);
-        _rootScale.SetTarget(0.94);
-        _rootY.SetTarget(16.0);
+        _rootScale.Configure(0.96, 0.20);
+        _rootY.Configure(0.96, 0.20);
+        _rootOpacity.Configure(1.0, 0.16);
+        _rootScale.SetTarget(0.96);
+        _rootY.SetTarget(12.0);
         _rootOpacity.SetTarget(0.0);
     }
 
-    private void StartAmbientMotion()
+    private void UpdateAmbientLoopState()
     {
-        if (!_ambientTimer.IsEnabled)
-            _ambientTimer.Start();
-        _demoModeTimer.Start();
+        bool shouldRun = !_isClosingAnimated &&
+                         !SpringScheduler.ShouldReduceMotion &&
+                         (_currentStep == 0 || _hasAnimatedOrbs);
+        if (shouldRun && !_ambientLoopHooked)
+        {
+            _ambientLoopHooked = true;
+            CompositionTarget.Rendering += OnAmbientRendering;
+        }
+        else if (!shouldRun && _ambientLoopHooked)
+        {
+            _ambientLoopHooked = false;
+            CompositionTarget.Rendering -= OnAmbientRendering;
+        }
     }
 
     private void CleanupHooks()
     {
         _demoModeTimer.Stop();
-        _ambientTimer.Stop();
+        if (_ambientLoopHooked)
+        {
+            _ambientLoopHooked = false;
+            CompositionTarget.Rendering -= OnAmbientRendering;
+        }
     }
 
-    private void OnAmbientTick(object? sender, EventArgs e)
+    private void OnAmbientRendering(object? sender, EventArgs e)
     {
         if (SpringScheduler.ShouldReduceMotion) return;
 
         double t = _ambientClock.Elapsed.TotalSeconds;
 
-        // Subtle organic Liquid Glass orb drift
-        OrbPrimaryMove.X = Math.Sin(t * 0.45) * 34.0;
-        OrbPrimaryMove.Y = Math.Cos(t * 0.35) * 18.0;
+        if (_hasAnimatedOrbs)
+        {
+            OrbPrimaryMove.X = Math.Sin(t * 0.45) * 34.0;
+            OrbPrimaryMove.Y = Math.Cos(t * 0.35) * 18.0;
+            OrbSecondaryMove.X = Math.Cos(t * 0.40) * 28.0;
+            OrbSecondaryMove.Y = Math.Sin(t * 0.50) * 20.0;
+        }
 
-        OrbSecondaryMove.X = Math.Cos(t * 0.40) * 28.0;
-        OrbSecondaryMove.Y = Math.Sin(t * 0.50) * 20.0;
-
-        // Delicate levitation & breathing on Welcome AirPods hero
         if (_currentStep == 0)
         {
-            HeroFloatY.Y = Math.Sin(t * 1.45) * 5.0;
-            double breath = 1.0 + Math.Sin(t * 1.45 - 0.5) * 0.014;
+            HeroFloatY.Y = Math.Sin(t * 1.40) * 4.0;
+            double breath = 1.0 + Math.Sin(t * 1.40 - 0.5) * 0.011;
             HeroBreathScale.ScaleX = breath;
             HeroBreathScale.ScaleY = breath;
         }
@@ -409,23 +433,24 @@ public partial class WelcomeWindow : Window
 
         _currentStep = clamped;
         RefreshNavControls();
+        UpdateAmbientLoopState();
 
         if (SpringScheduler.ShouldReduceMotion)
         {
             _slideProgress.SnapTo(_currentStep);
             _backOpacity.SnapTo(_currentStep > 0 ? 1.0 : 0.0);
             for (int i = 0; i < TotalSteps; i++)
-                _dotWidths[i].SnapTo(i == _currentStep ? 24.0 : 7.0);
+                _dotWidths[i].SnapTo(i == _currentStep ? 22.0 : 6.0);
         }
         else
         {
             _slideProgress.SetTarget(_currentStep);
             _backOpacity.SetTarget(_currentStep > 0 ? 1.0 : 0.0);
             for (int i = 0; i < TotalSteps; i++)
-                _dotWidths[i].SetTarget(i == _currentStep ? 24.0 : 7.0);
+                _dotWidths[i].SetTarget(i == _currentStep ? 22.0 : 6.0);
 
             if (_currentStep == 2)
-                TriggerFeatureCardsStagger();
+                TriggerFeatureRowsStagger();
         }
 
         if (_currentStep == 1)
@@ -436,27 +461,28 @@ public partial class WelcomeWindow : Window
             _demoModeIndex = Array.IndexOf(DemoModes, initialMode);
             if (_demoModeIndex < 0) _demoModeIndex = 0;
             PreviewModeBar.Configure(DemoModes, initialMode, isInteractive: true);
+            UpdateActiveModeDescription(initialMode);
         }
 
         UpdateDotBrushes();
     }
 
-    private void TriggerFeatureCardsStagger()
+    private void TriggerFeatureRowsStagger()
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
-            _featCardY[i].SnapTo(22.0 + i * 8.0);
-            _featCardOpacity[i].SnapTo(0.0);
+            _featRowY[i].SnapTo(18.0 + i * 6.0);
+            _featRowOpacity[i].SnapTo(0.0);
         }
 
         Dispatcher.BeginInvoke(async () =>
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 if (_currentStep != 2) return;
-                _featCardY[i].SetTarget(0.0);
-                _featCardOpacity[i].SetTarget(1.0);
-                await Task.Delay(75);
+                _featRowY[i].SetTarget(0.0);
+                _featRowOpacity[i].SetTarget(1.0);
+                await Task.Delay(55);
             }
         });
     }
@@ -466,11 +492,11 @@ public partial class WelcomeWindow : Window
         double width = ActualWidth > 200 ? ActualWidth : Width;
         for (int i = 0; i < TotalSteps; i++)
         {
-            double delta = i - progress; // 0 when active, -1 when left, +1 when right
+            double delta = i - progress;
             double absDelta = Math.Abs(delta);
 
             _slideX[i].X = delta * (width * 0.92);
-            double scale = Math.Clamp(1.0 - absDelta * 0.06, 0.90, 1.0);
+            double scale = Math.Clamp(1.0 - absDelta * 0.05, 0.92, 1.0);
             _slideScale[i].ScaleX = scale;
             _slideScale[i].ScaleY = scale;
 
@@ -478,6 +504,19 @@ public partial class WelcomeWindow : Window
             _slides[i].Opacity = opacity;
             _slides[i].IsHitTestVisible = absDelta < 0.25;
         }
+    }
+
+    private void UpdateActiveModeDescription(ListeningMode mode)
+    {
+        var loc = Loc.Current;
+        TxtActiveModeDesc.Text = mode switch
+        {
+            ListeningMode.Off => loc.WelcomeModeDescOff,
+            ListeningMode.Transparency => loc.WelcomeModeDescTransparency,
+            ListeningMode.Adaptive => loc.WelcomeModeDescAdaptive,
+            ListeningMode.NoiseCancellation => loc.WelcomeModeDescAnc,
+            _ => loc.WelcomeModeDescAnc
+        };
     }
 
     private void UpdateDotBrushes()
@@ -504,23 +543,31 @@ public partial class WelcomeWindow : Window
         loc.Language = _manager.Settings.Language;
 
         Title = $"Aeris — {loc.WelcomeStep1Title}";
-        TxtStep1Badge.Text = loc.WelcomeStep1Badge;
+        TxtLangCode.Text = _manager.Settings.Language == "en" ? "EN" : "RU";
+
         TxtStep1Title.Text = loc.WelcomeStep1Title;
         TxtStep1Body.Text = loc.WelcomeStep1Body;
 
         BtnThemeSys.Content = loc.ThemeSystem;
         BtnThemeDark.Content = loc.ThemeDark;
         BtnThemeLight.Content = loc.ThemeLight;
+        BtnGlassClear.Content = loc.GlassLookClear;
+        BtnGlassTinted.Content = loc.GlassLookTinted;
 
         TxtStep2Title.Text = loc.WelcomeStep2Title;
         TxtStep2Body.Text = loc.WelcomeStep2Body;
         TxtStep2Hint.Text = loc.WelcomeStep2InteractiveHint;
         TxtStep2Pill1.Text = loc.WelcomeStep2Pill1;
+        TxtStep2Pill1Sub.Text = loc.WelcomeStep2Pill1Sub;
         TxtStep2Pill2.Text = loc.WelcomeStep2Pill2;
+        TxtStep2Pill2Sub.Text = loc.WelcomeStep2Pill2Sub;
         TxtStep2Pill3.Text = loc.WelcomeStep2Pill3;
+        TxtStep2Pill3Sub.Text = loc.WelcomeStep2Pill3Sub;
 
         TxtStep3Title.Text = loc.WelcomeStep3Title;
         TxtStep3Body.Text = loc.WelcomeStep3Body;
+        TxtFeatEqTitle.Text = loc.WelcomeFeatEqTitle;
+        TxtFeatEqDesc.Text = loc.WelcomeFeatEqDesc;
         TxtFeat1Title.Text = loc.WelcomeFeat1Title;
         TxtFeat1Desc.Text = loc.WelcomeFeat1Desc;
         TxtFeat2Title.Text = loc.WelcomeFeat2Title;
@@ -534,9 +581,10 @@ public partial class WelcomeWindow : Window
         LblQuickStartMin.Text = loc.StartMinimized;
         LblQuickPopup.Text = loc.ConnectionPopupLabel;
 
+        UpdateActiveModeDescription(DemoModes[Math.Clamp(_demoModeIndex, 0, DemoModes.Length - 1)]);
         PreviewModeBar.RefreshLocalization();
         RefreshNavControls();
-        UpdateQuickSelectorHighlights();
+        UpdateQuickSelectorHighlights(snapThemePill: true);
         RebuildWelcomeStylePicker();
     }
 
@@ -555,26 +603,42 @@ public partial class WelcomeWindow : Window
         }
     }
 
-    private void UpdateQuickSelectorHighlights()
+    private void UpdateQuickSelectorHighlights(bool snapThemePill = false)
     {
         var accent = (Brush)Application.Current.Resources["AccentBrush"];
-        var muted = (Brush)Application.Current.Resources["SurfaceMutedBrush"];
-        var primaryText = (Brush)Application.Current.Resources["PrimaryTextBrush"];
-        var white = Brushes.White;
+        var secondary = (Brush)Application.Current.Resources["SecondaryTextBrush"];
 
-        void StylePill(Button btn, bool active)
+        int idx = _manager.Settings.Theme switch
         {
-            btn.Background = active ? accent : muted;
-            btn.Foreground = active ? white : primaryText;
+            AppThemePreference.System => 0,
+            AppThemePreference.Dark => 1,
+            _ => 2
+        };
+
+        double targetX = idx * SegmentWidth;
+        if (snapThemePill || SpringScheduler.ShouldReduceMotion)
+            _themeSegmentX.SnapTo(targetX);
+        else
+            _themeSegmentX.SetTarget(targetX);
+
+        void StyleSeg(Button btn, bool active)
+        {
+            btn.Foreground = active ? Brushes.White : secondary;
+            btn.FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
         }
 
-        bool isEn = _manager.Settings.Language == "en";
-        StylePill(BtnLangRu, !isEn);
-        StylePill(BtnLangEn, isEn);
+        StyleSeg(BtnThemeSys, idx == 0);
+        StyleSeg(BtnThemeDark, idx == 1);
+        StyleSeg(BtnThemeLight, idx == 2);
 
-        StylePill(BtnThemeSys, _manager.Settings.Theme == AppThemePreference.System);
-        StylePill(BtnThemeDark, _manager.Settings.Theme == AppThemePreference.Dark);
-        StylePill(BtnThemeLight, _manager.Settings.Theme == AppThemePreference.Light);
+        bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
+        BtnGlassClear.Background = isClear ? accent : Brushes.Transparent;
+        BtnGlassClear.Foreground = isClear ? Brushes.White : secondary;
+        BtnGlassClear.FontWeight = isClear ? FontWeights.SemiBold : FontWeights.Medium;
+
+        BtnGlassTinted.Background = !isClear ? accent : Brushes.Transparent;
+        BtnGlassTinted.Foreground = !isClear ? Brushes.White : secondary;
+        BtnGlassTinted.FontWeight = !isClear ? FontWeights.SemiBold : FontWeights.Medium;
     }
 
     private void OnTitleBarDrag(object sender, MouseButtonEventArgs e)
@@ -583,16 +647,9 @@ public partial class WelcomeWindow : Window
             DragMove();
     }
 
-    private void OnQuickLangRu(object sender, RoutedEventArgs e)
+    private void OnLangToggleClick(object sender, RoutedEventArgs e)
     {
-        _manager.Settings.Language = "ru";
-        _manager.SaveSettings();
-        RefreshLocalizedText();
-    }
-
-    private void OnQuickLangEn(object sender, RoutedEventArgs e)
-    {
-        _manager.Settings.Language = "en";
+        _manager.Settings.Language = _manager.Settings.Language == "en" ? "ru" : "en";
         _manager.SaveSettings();
         RefreshLocalizedText();
     }
@@ -614,6 +671,22 @@ public partial class WelcomeWindow : Window
     private void OnQuickThemeLight(object sender, RoutedEventArgs e)
     {
         _manager.Settings.Theme = AppThemePreference.Light;
+        _manager.SaveSettings();
+        ApplyThemeAndBackdrop();
+    }
+
+    private void OnWelcomeGlassClear(object sender, RoutedEventArgs e)
+    {
+        _manager.Settings.GlassLook = "clear";
+        _manager.Settings.EnableTransparency = true;
+        _manager.SaveSettings();
+        ApplyThemeAndBackdrop();
+    }
+
+    private void OnWelcomeGlassTinted(object sender, RoutedEventArgs e)
+    {
+        _manager.Settings.GlassLook = "tinted";
+        _manager.Settings.EnableTransparency = true;
         _manager.SaveSettings();
         ApplyThemeAndBackdrop();
     }
