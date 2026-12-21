@@ -73,7 +73,7 @@ public sealed class LiquidGlassViewport : Image, IDisposable
         if (!_renderer.EnsureTargets(pxW, pxH))
             return false;
 
-        bool rendered = _renderer.RenderFrame(in scene, elements, Lighting);
+        bool rendered = _renderer.RenderFrame(in scene, elements, Lighting, presentImmediately: false);
         if (!rendered) return false;
 
         IntPtr surf = _renderer.SharedBackBufferSurface9;
@@ -82,6 +82,8 @@ public sealed class LiquidGlassViewport : Image, IDisposable
         _d3dImage.Lock();
         try
         {
+            // Atomically blit the finished offscreen frame into the shared D3D9Ex surface while D3DImage is locked
+            _renderer.PresentToSharedOutput();
             if (!_isAttached || _boundSurface9 != surf)
             {
                 _d3dImage.SetBackBuffer(D3DResourceType.IDirect3DSurface9, surf, enableSoftwareFallback: true);

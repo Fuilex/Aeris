@@ -290,7 +290,7 @@ float4 RenderDebugScene(float2 dipPos, float2 uv)
     return float4(saturate(col), 1.0);
 }
 
-void ApplyBackingPatch(float2 dipPos, float4 rect, float4 colorAndRadius, inout float3 col, inout float alpha)
+void ApplyBackingPatchPremul(float2 dipPos, float4 rect, float4 colorAndRadius, inout float3 premulRgb, inout float alpha)
 {
     if (colorAndRadius.a < 0.0 || rect.z <= 0.5 || rect.w <= 0.5)
         return;
@@ -301,8 +301,9 @@ void ApplyBackingPatch(float2 dipPos, float4 rect, float4 colorAndRadius, inout 
     float mask = 1.0 - smoothstep(-0.6, 0.6, d);
     if (mask > 0.001)
     {
-        col = lerp(col, colorAndRadius.rgb, mask * 0.82);
-        alpha = max(alpha, mask * 0.90);
+        float patchA = mask * 0.88;
+        premulRgb = colorAndRadius.rgb * patchA + premulRgb * (1.0 - patchA);
+        alpha = patchA + alpha * (1.0 - patchA);
     }
 }
 
@@ -321,24 +322,29 @@ float4 PSMain(VSOut input) : SV_TARGET
         ? lerp(g_BaseTop, g_BaseMid, y / 0.48)
         : lerp(g_BaseMid, g_BaseBot, (y - 0.48) / 0.52);
 
-    float3 col = baseCol.rgb;
+    float3 premulRgb = baseCol.rgb * baseCol.a;
     float alpha = baseCol.a;
     float isDark = g_ModeAtmosphere.w;
 
-    // 2. Ambient Aura Orbs (rendered into SceneRT so glass lenses physically refract the flowing light!)
+    // 2. Luminous light contributions (Aura Orbs + ListeningModeVisualizer waves + mode atmosphere)
+    // Kept separate from baseCol.a so Clear Liquid Glass (baseCol.a ~ 0.06) never suppresses wave animations!
+    float3 lightRgb = float3(0.0, 0.0, 0.0);
+
     if (g_Orb1Color.w > 0.5)
     {
-        col += EvalAuraOrb(dipPos, g_Orb1Geom, g_Orb1Color.rgb);
-        col += EvalAuraOrb(dipPos, g_Orb2Geom, g_Orb2Color.rgb);
-        col += EvalAuraOrb(dipPos, g_Orb3Geom, g_Orb3Color.rgb);
+        float orbVisibility = lerp(0.55, 1.0, saturate(baseCol.a * 1.4));
+        lightRgb += EvalAuraOrb(dipPos, g_Orb1Geom, g_Orb1Color.rgb) * orbVisibility;
+        lightRgb += EvalAuraOrb(dipPos, g_Orb2Geom, g_Orb2Color.rgb) * orbVisibility;
+        lightRgb += EvalAuraOrb(dipPos, g_Orb3Geom, g_Orb3Color.rgb) * orbVisibility;
     }
 
-    // 3. Clean minimalist iOS 26/27 surface (no artificial top white glare band)
-
-    // 4. ListeningModeVisualizer acoustic waves & mode atmosphere
+    // 3. ListeningModeVisualizer acoustic waves & mode atmosphere
     int mode = (int)round(g_ModeState.x);
     float animT = g_ModeState.y;
     float animInt = g_ModeState.z;
+
+    // Boost wave luminance slightly on Clear Liquid Glass so waves read crisply over arbitrary desktop wallpapers
+    float clearGlassBoost = lerp(1.38, 1.0, saturate(baseCol.a * 1.6));
 
     if (animInt > 0.001)
     {
@@ -346,31 +352,37 @@ float4 PSMain(VSOut input) : SV_TARGET
         {
             // Noise Cancellation: slight ambient dimming during initial 0-100ms hush
             float dimEnv = smoothstep(0.0, 0.12, animT) * (1.0 - smoothstep(0.55, 0.90, animT));
-            col *= (1.0 - dimEnv * 0.08 * animInt);
-            col += EvalNoiseCancellationViz(dipPos, g_EmitterPos.xy, g_EmitterPos.zw, animT, animInt, isDark);
+            premulRgb *= (1.0 - dimEnv * 0.10 * animInt);
+            lightRgb += EvalNoiseCancellationViz(dipPos, g_EmitterPos.xy, g_EmitterPos.zw, animT, animInt, isDark) * clearGlassBoost;
         }
         else if (mode == 2)
         {
-            col += EvalTransparencyViz(dipPos, g_EmitterPos.xy, g_EmitterPos.zw, animT, animInt, isDark);
+            lightRgb += EvalTransparencyViz(dipPos, g_EmitterPos.xy, g_EmitterPos.zw, animT, animInt, isDark) * clearGlassBoost;
         }
         else if (mode == 3)
         {
-            col += EvalAdaptiveViz(dipPos, g_EmitterPos.xy, g_EmitterPos.zw, animT, animInt, isDark);
+            lightRgb += EvalAdaptiveViz(dipPos, g_EmitterPos.xy, g_EmitterPos.zw, animT, animInt, isDark) * clearGlassBoost;
         }
     }
 
     // Continuous smooth linear mode-ambient tint (zero hard jumps!)
     float2 heroMid = (g_EmitterPos.xy + g_EmitterPos.zw) * 0.5;
     float modeGlow = exp(-dot(dipPos - heroMid, dipPos - heroMid) / (230.0 * 230.0));
-    col += g_ModeAtmosphere.rgb * (modeGlow * g_ModeState.w);
+    lightRgb += g_ModeAtmosphere.rgb * (modeGlow * g_ModeState.w * clearGlassBoost);
 
-    // 5. Underlying interactive color surfaces (toggle tracks, volume bar backing) for glass thumb refraction
-    ApplyBackingPatch(dipPos, g_PatchRect0, g_PatchColor0, col, alpha);
-    ApplyBackingPatch(dipPos, g_PatchRect1, g_PatchColor1, col, alpha);
-    ApplyBackingPatch(dipPos, g_PatchRect2, g_PatchColor2, col, alpha);
-    ApplyBackingPatch(dipPos, g_PatchRect3, g_PatchColor3, col, alpha);
+    // Composite luminous light in valid premultiplied BGRA (keeps clear glass transparent where light == 0,
+    // while giving full crisp visibility to listening-mode waves over Clear Liquid Glass!)
+    lightRgb = saturate(lightRgb);
+    float lightPeak = max(lightRgb.r, max(lightRgb.g, lightRgb.b));
+    premulRgb = saturate(premulRgb + lightRgb);
+    alpha = saturate(max(alpha, lightPeak));
+
+    // 4. Underlying interactive color surfaces (toggle tracks, volume bar backing) for glass thumb refraction
+    ApplyBackingPatchPremul(dipPos, g_PatchRect0, g_PatchColor0, premulRgb, alpha);
+    ApplyBackingPatchPremul(dipPos, g_PatchRect1, g_PatchColor1, premulRgb, alpha);
+    ApplyBackingPatchPremul(dipPos, g_PatchRect2, g_PatchColor2, premulRgb, alpha);
+    ApplyBackingPatchPremul(dipPos, g_PatchRect3, g_PatchColor3, premulRgb, alpha);
 
     // Premultiplied BGRA output for WPF D3DImage compositing
-    col = saturate(col);
-    return float4(col * alpha, alpha);
+    return float4(saturate(premulRgb), saturate(alpha));
 }

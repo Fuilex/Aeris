@@ -48,6 +48,7 @@ public sealed unsafe class GlassRenderer : IDisposable
     private readonly GlassRenderTarget _sceneRt = new();
     private readonly GlassRenderTarget _blurTempRt = new();
     private readonly GlassRenderTarget _blurredRt = new();
+    private readonly GlassRenderTarget _compositeRt = new();
     private readonly GlassRenderTarget _outputRt = new();
 
     private bool _isHardwareAdapter;
@@ -185,6 +186,7 @@ public sealed unsafe class GlassRenderer : IDisposable
         bool ok = _sceneRt.EnsureSize(_device11, IntPtr.Zero, pixelWidth, pixelHeight, shareWithD3D9: false)
                && _blurTempRt.EnsureSize(_device11, IntPtr.Zero, blurW, blurH, shareWithD3D9: false)
                && _blurredRt.EnsureSize(_device11, IntPtr.Zero, blurW, blurH, shareWithD3D9: false)
+               && _compositeRt.EnsureSize(_device11, IntPtr.Zero, pixelWidth, pixelHeight, shareWithD3D9: false)
                && _outputRt.EnsureSize(_device11, _device9Ex, pixelWidth, pixelHeight, shareWithD3D9: true);
 
         return ok;
@@ -262,7 +264,8 @@ public sealed unsafe class GlassRenderer : IDisposable
     public bool RenderFrame(
         in SceneRenderParameters scene,
         ReadOnlySpan<GlassElementDescriptor> elements,
-        GlassLightingController lighting)
+        GlassLightingController lighting,
+        bool presentImmediately = true)
     {
         if (!IsInitialized || _outputRt.Texture11 == IntPtr.Zero)
             return false;
@@ -365,18 +368,18 @@ public sealed unsafe class GlassRenderer : IDisposable
         }
 
         // ============================================================
-        // PASS 3: Copy SceneRT -> OutputRT (base frame for compositing)
+        // PASS 3: Copy SceneRT -> private CompositeRT (never touch shared OutputRT mid-frame!)
         // ============================================================
         NativeD3D.OMSetRenderTargets(_context11, IntPtr.Zero);
-        NativeD3D.CopyResource(_context11, _outputRt.Texture11, _sceneRt.Texture11);
+        NativeD3D.CopyResource(_context11, _compositeRt.Texture11, _sceneRt.Texture11);
 
         // ============================================================
-        // PASS 4: Render every Liquid Glass lens with real HLSL optical refraction
+        // PASS 4: Render every Liquid Glass lens onto private CompositeRT
         // ============================================================
         if (elements.Length > 0)
         {
             NativeD3D.RSSetViewport(_context11, fullVp);
-            NativeD3D.OMSetRenderTargets(_context11, _outputRt.Rtv11);
+            NativeD3D.OMSetRenderTargets(_context11, _compositeRt.Rtv11);
             NativeD3D.OMSetBlendState(_context11, _blendPremulOver);
             NativeD3D.VSSetShader(_context11, _vsGlass);
             NativeD3D.PSSetShader(_context11, _psGlass);
@@ -430,11 +433,27 @@ public sealed unsafe class GlassRenderer : IDisposable
         }
 
         NativeD3D.OMSetRenderTargets(_context11, IntPtr.Zero);
-        NativeD3D.Flush(_context11);
+        if (presentImmediately)
+        {
+            PresentToSharedOutput();
+        }
 
         long elapsedTicks = Stopwatch.GetTimestamp() - startTicks;
         LastFrameMs = (elapsedTicks * 1000.0) / Stopwatch.Frequency;
         return true;
+    }
+
+    /// <summary>
+    /// Atomically copies the fully composited offscreen frame (Scene + all Liquid Glass lenses)
+    /// into the shared D3D9Ex surface and flushes D3D11. Called inside WPF D3DImage.Lock() so the
+    /// compositor can never sample a half-drawn frame (eliminating mid-frame capsule flicker at 60-240 Hz).
+    /// </summary>
+    public void PresentToSharedOutput()
+    {
+        if (!IsInitialized || _compositeRt.Texture11 == IntPtr.Zero || _outputRt.Texture11 == IntPtr.Zero)
+            return;
+        NativeD3D.CopyResource(_context11, _outputRt.Texture11, _compositeRt.Texture11);
+        NativeD3D.Flush(_context11);
     }
 
     /// <summary>
@@ -617,6 +636,7 @@ public sealed unsafe class GlassRenderer : IDisposable
         _sceneRt.Release();
         _blurTempRt.Release();
         _blurredRt.Release();
+        _compositeRt.Release();
         _outputRt.Release();
 
         NativeD3D.SafeRelease(ref _overlaySrv);
