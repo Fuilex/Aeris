@@ -31,6 +31,7 @@ public sealed class AppSettings
     public string BackgroundStyle { get; set; } = "obsidian";
     public string BackgroundTintHex { get; set; } = string.Empty;
     public string AccentColorHex { get; set; } = "#0A84FF";
+    public bool SmoothScrolling { get; set; } = true;
     public bool ReduceMotion { get; set; }
     public bool ShowConnectionPopup { get; set; } = true;
 

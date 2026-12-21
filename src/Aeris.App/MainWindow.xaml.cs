@@ -184,6 +184,7 @@ public partial class MainWindow : Window
         bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
+        SmoothSpringScrollBehavior.GlobalEnabled = _manager.Settings.SmoothScrolling;
 
         ThemeService.Apply(
             _manager.Settings.Theme,

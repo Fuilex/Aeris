@@ -1,6 +1,7 @@
 <UserControl x:Class="Aeris.App.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:motion="clr-namespace:Aeris.App.Motion">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -45,6 +46,7 @@
 
         <!-- Scrollable grouped Apple Settings sections -->
         <ScrollViewer Grid.Row="1"
+                      motion:SmoothSpringScrollBehavior.IsEnabled="True"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       Padding="20,4,20,24">
@@ -70,6 +72,15 @@
                             <ToggleButton x:Name="ToggleStartMinimized" Style="{StaticResource AppleToggleSwitchStyle}"
                                           HorizontalAlignment="Right" VerticalAlignment="Center"
                                           Click="OnStartMinimizedToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="44">
+                            <TextBlock x:Name="LblSmoothScroll" Text="Плавная прокрутка" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleSmoothScroll" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnSmoothScrollToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 

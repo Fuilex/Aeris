@@ -119,6 +119,7 @@ public partial class SettingsView : UserControl
 
             LblAutoStart.Text = loc.LaunchWithWindows;
             LblStartMinimized.Text = loc.StartMinimized;
+            LblSmoothScroll.Text = loc.SmoothScrollingLabel;
             LblLanguage.Text = loc.LanguageLabel;
             LblStyleRow.Text = loc.StyleTitle;
             ValStyleSummary.Text = loc.FormatBackgroundStyleName(s.BackgroundStyle);
@@ -178,6 +179,8 @@ public partial class SettingsView : UserControl
 
             ToggleAutoStart.IsChecked = s.AutoStart;
             ToggleStartMinimized.IsChecked = s.StartMinimized;
+            ToggleSmoothScroll.IsChecked = s.SmoothScrolling;
+            SmoothSpringScrollBehavior.GlobalEnabled = s.SmoothScrolling;
             TogglePopup.IsChecked = s.ShowConnectionPopup;
             ToggleAutoPause.IsChecked = s.AutoPauseOnEarRemove;
             ToggleAutoResume.IsChecked = s.AutoResumeOnEarInsert;
@@ -329,6 +332,15 @@ public partial class SettingsView : UserControl
         _manager.Settings.StartMinimized = ToggleStartMinimized.IsChecked == true;
         if (_manager.Settings.AutoStart)
             AutoStartService.SetEnabled(true, _manager.Settings.StartMinimized);
+        _manager.SaveSettings();
+    }
+
+    private void OnSmoothScrollToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        bool enabled = ToggleSmoothScroll.IsChecked == true;
+        _manager.Settings.SmoothScrolling = enabled;
+        SmoothSpringScrollBehavior.GlobalEnabled = enabled;
         _manager.SaveSettings();
     }
 

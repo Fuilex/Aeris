@@ -123,6 +123,7 @@ public sealed class Loc : INotifyPropertyChanged
         _ => StyleObsidian
     };
     public string CustomHexLabel => T("Свой цвет (HEX)", "Custom HEX");
+    public string SmoothScrollingLabel => T("Плавная прокрутка", "Smooth Scrolling");
     public string ReduceMotionLabel => T("Уменьшение движения", "Reduce Motion");
     public string ConnectionPopupLabel => T("Окно при подключении", "Connection Pop-up");
     public string ModelOverrideLabel => T("Изображение модели", "Device Artwork");
