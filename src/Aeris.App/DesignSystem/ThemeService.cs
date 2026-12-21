@@ -229,6 +229,7 @@ public static class ThemeService
             res["TopGlassSheenBrush"] = sheen;
 
             SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF) : Color.FromRgb(0x23, 0x23, 0x28));
+            SetBrush(res, "PopupMenuBrush", Color.FromArgb(0xF2, 0x1A, 0x1B, 0x22));
             SetBrush(res, "SurfaceElevatedBrush", Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x13, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "RingPlateBrush", Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF));
@@ -296,6 +297,7 @@ public static class ThemeService
             res["TopGlassSheenBrush"] = sheen;
 
             SetBrush(res, "SurfaceBrush", useAcrylic ? Color.FromArgb(0x9C, 0xFF, 0xFF, 0xFF) : Colors.White);
+            SetBrush(res, "PopupMenuBrush", Color.FromArgb(0xF5, 0xF7, 0xF8, 0xFC));
             SetBrush(res, "SurfaceElevatedBrush", Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x10, 0x00, 0x00, 0x00));
             SetBrush(res, "RingPlateBrush", Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF));

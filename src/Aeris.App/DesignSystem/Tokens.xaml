@@ -31,6 +31,7 @@
     </LinearGradientBrush>
 
     <SolidColorBrush x:Key="SurfaceBrush" Color="#15FFFFFF" />
+    <SolidColorBrush x:Key="PopupMenuBrush" Color="#F21A1B22" />
     <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#26FFFFFF" />
     <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#13FFFFFF" />
     <SolidColorBrush x:Key="RingPlateBrush" Color="#0FFFFFFF" />

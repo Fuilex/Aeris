@@ -247,10 +247,10 @@
                             <Border MinWidth="{TemplateBinding ActualWidth}"
                                     MaxHeight="240"
                                     Margin="0,4,0,0"
-                                    CornerRadius="10"
-                                    Background="{DynamicResource WindowTintBrush}"
+                                    CornerRadius="12"
+                                    Background="{DynamicResource PopupMenuBrush}"
                                     BorderBrush="{DynamicResource WindowRimBrush}"
-                                    BorderThickness="0.8"
+                                    BorderThickness="0.85"
                                     Padding="4">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -370,7 +370,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
                     <Border CornerRadius="9"
-                            Background="#EA1A1C22"
+                            Background="{DynamicResource PopupMenuBrush}"
                             BorderBrush="{DynamicResource GlassRimBrush}"
                             BorderThickness="0.8"
                             Padding="10,5">
@@ -380,7 +380,7 @@
                                     <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
                                     <Setter Property="FontSize" Value="11.5" />
                                     <Setter Property="FontWeight" Value="Medium" />
-                                    <Setter Property="Foreground" Value="#F5F5F7" />
+                                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
                                 </Style>
                             </ContentPresenter.Resources>
                         </ContentPresenter>
