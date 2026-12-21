@@ -23,6 +23,10 @@ public sealed class AppSettings
 
     public bool EnableTransparency { get; set; } = false;
     public double BlurIntensity { get; set; } = 0.85;
+    /// <summary>Liquid Glass backdrop tone: "auto" (follows theme), "dark", or "light".</summary>
+    public string GlassTone { get; set; } = "auto";
+    /// <summary>Liquid Glass effect transparency [0.0 = dense .. 1.0 = crystal clear].</summary>
+    public double GlassOpacity { get; set; } = 0.55;
     public bool AnimatedBackground { get; set; } = true;
     public string BackgroundStyle { get; set; } = "obsidian";
     public string BackgroundTintHex { get; set; } = string.Empty;

@@ -94,11 +94,15 @@ public sealed class Loc : INotifyPropertyChanged
     public string SectionStyleAssets => T("МОДЕЛЬ И ИКОНКИ", "MODEL & ASSETS");
 
     // Appearance Settings
-    public string TransparencyLabel => T("Прозрачность стекла", "Glass Transparency");
-    public string BlurIntensityLabel => T("Плотность фона", "Background Opacity");
+    public string TransparencyLabel => T("Фон Liquid Glass", "Liquid Glass Backdrop");
+    public string GlassToneLabel => T("Тон стекла", "Glass Tone");
+    public string GlassToneAuto => T("Авто", "Auto");
+    public string GlassToneDark => T("Тёмный", "Dark");
+    public string GlassToneLight => T("Светлый", "Light");
+    public string BlurIntensityLabel => T("Прозрачность эффекта", "Effect Transparency");
     public string AnimatedBackgroundLabel => T("Живой фон", "Animated Aura");
     public string BackgroundStyleLabel => T("Стиль фона", "Background Style");
-    public string StylePureGlass => T("Стекло", "Glass");
+    public string StylePureGlass => "Liquid Glass";
     public string StyleAuroraBlue => T("Сапфир", "Sapphire");
     public string StyleNorthern => T("Океан", "Ocean");
     public string StyleTwilight => T("Полночь", "Midnight");

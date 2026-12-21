@@ -333,9 +333,7 @@ float4 PSMain(VSOut input) : SV_TARGET
         col += EvalAuraOrb(dipPos, g_Orb3Geom, g_Orb3Color.rgb);
     }
 
-    // 3. Subtle overhead studio glass sheen
-    float topSheen = (1.0 - smoothstep(0.0, 0.34, y)) * (isDark > 0.5 ? 0.055 : 0.14);
-    col += float3(1.0, 1.0, 1.0) * topSheen;
+    // 3. Clean minimalist iOS 26/27 surface (no artificial top white glare band)
 
     // 4. ListeningModeVisualizer acoustic waves & mode atmosphere
     int mode = (int)round(g_ModeState.x);

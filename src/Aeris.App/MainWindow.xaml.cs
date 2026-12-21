@@ -169,19 +169,22 @@ public partial class MainWindow : Window
     public void ApplyCurrentThemeAndBackdrop()
     {
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
+        bool effectiveDark = useAcrylic ? glassIsDark : isDark;
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
 
         ThemeService.Apply(
             _manager.Settings.Theme,
             _manager.Settings.EnableTransparency,
-            _manager.Settings.BlurIntensity,
+            _manager.Settings.GlassOpacity,
             _manager.Settings.BackgroundTintHex,
             _manager.Settings.AccentColorHex,
-            _manager.Settings.BackgroundStyle);
-        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic);
+            _manager.Settings.BackgroundStyle,
+            _manager.Settings.GlassTone);
+        WindowBackdropHelper.ApplyWindows11Acrylic(this, glassIsDark, useAcrylic);
         UpdateHardwareGlassBindings();
-        UpdateAmbientAura(isDark, useAcrylic);
+        UpdateAmbientAura(effectiveDark, useAcrylic);
         ModeBar.RefreshTheme();
         VolumeSlider.RefreshTheme();
         EqualizerPanel.RefreshTheme();
@@ -1077,34 +1080,37 @@ public partial class MainWindow : Window
         if (wDip < 40 || hDip < 40) return;
 
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        bool glassIsDark = ThemeService.ResolveGlassToneIsDark(_manager.Settings.Theme, _manager.Settings.GlassTone);
         bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
-        double blurIntensity = _manager.Settings.BlurIntensity;
+        bool effectiveDark = useAcrylic ? glassIsDark : isDark;
+        double glassTransparency = Math.Clamp(_manager.Settings.GlassOpacity, 0.0, 1.0);
+        double density = 1.0 - glassTransparency;
 
-        var palette = ThemeService.GetAuraPalette(_manager.Settings.BackgroundStyle, _manager.Settings.AccentColorHex, isDark);
+        var palette = ThemeService.GetAuraPalette(_manager.Settings.BackgroundStyle, _manager.Settings.AccentColorHex, effectiveDark);
         Color accent = ThemeService.TryParseHexColor(_manager.Settings.AccentColorHex, out Color parsedAccent)
             ? parsedAccent
-            : (isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
+            : (effectiveDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
 
         GlassViewport.Lighting.Step(dt);
         _modeVisualizer.Step(dt);
 
-        // Compute base gradient matching ThemeService exactly (with Level A Windows 11 Acrylic alpha when enabled)
+        // Compute base gradient matching ThemeService exactly (with Level A Windows 11 Acrylic alpha & GlassTone/GlassOpacity!)
         Vector4 baseTop, baseMid, baseBot;
-        if (isDark)
+        if (effectiveDark)
         {
-            float aTop = useAcrylic ? (float)Math.Clamp((72 + blurIntensity * 124) / 255.0, 0.28, 0.86) : 1.0f;
-            float aMid = useAcrylic ? (float)Math.Clamp((86 + blurIntensity * 124) / 255.0, 0.34, 0.90) : 1.0f;
-            float aBot = useAcrylic ? (float)Math.Clamp((98 + blurIntensity * 124) / 255.0, 0.38, 0.94) : 1.0f;
+            float aTop = useAcrylic ? (float)Math.Clamp((34 + density * 176) / 255.0, 0.13, 0.85) : 1.0f;
+            float aMid = useAcrylic ? (float)Math.Clamp((44 + density * 180) / 255.0, 0.17, 0.88) : 1.0f;
+            float aBot = useAcrylic ? (float)Math.Clamp((54 + density * 180) / 255.0, 0.21, 0.92) : 1.0f;
             baseTop = new Vector4(palette.BaseTop.R / 255f, palette.BaseTop.G / 255f, palette.BaseTop.B / 255f, aTop);
             baseMid = new Vector4(palette.BaseMid.R / 255f, palette.BaseMid.G / 255f, palette.BaseMid.B / 255f, aMid);
             baseBot = new Vector4(palette.BaseBot.R / 255f, palette.BaseBot.G / 255f, palette.BaseBot.B / 255f, aBot);
         }
         else
         {
-            float aTop = useAcrylic ? (float)Math.Clamp((132 + blurIntensity * 94) / 255.0, 0.52, 0.92) : 1.0f;
-            float aBot = useAcrylic ? (float)Math.Clamp((154 + blurIntensity * 86) / 255.0, 0.60, 0.96) : 1.0f;
-            Color lTop = palette.ShowOrbs ? BlendLightPreview(palette.Orb1, 0.92f) : Color.FromRgb(0xF6, 0xF6, 0xFA);
-            Color lBot = palette.ShowOrbs ? BlendLightPreview(palette.Orb2, 0.90f) : Color.FromRgb(0xEE, 0xEF, 0xF4);
+            float aTop = useAcrylic ? (float)Math.Clamp((58 + density * 168) / 255.0, 0.22, 0.90) : 1.0f;
+            float aBot = useAcrylic ? (float)Math.Clamp((72 + density * 164) / 255.0, 0.28, 0.93) : 1.0f;
+            Color lTop = palette.ShowOrbs ? BlendLightPreview(palette.Orb1, 0.92f) : Color.FromRgb(0xF6, 0xF7, 0xFA);
+            Color lBot = palette.ShowOrbs ? BlendLightPreview(palette.Orb2, 0.90f) : Color.FromRgb(0xEE, 0xF0, 0xF5);
             baseTop = new Vector4(lTop.R / 255f, lTop.G / 255f, lTop.B / 255f, aTop);
             baseMid = Vector4.Lerp(baseTop, new Vector4(lBot.R / 255f, lBot.G / 255f, lBot.B / 255f, aBot), 0.48f);
             baseBot = new Vector4(lBot.R / 255f, lBot.G / 255f, lBot.B / 255f, aBot);
@@ -1115,9 +1121,9 @@ public partial class MainWindow : Window
             ? _auraClock.Elapsed.TotalSeconds
             : 0.0;
 
-        float orb1Intensity = isDark ? 0.48f : 0.22f;
-        float orb2Intensity = isDark ? 0.42f : 0.19f;
-        float orb3Intensity = isDark ? 0.30f : 0.14f;
+        float orb1Intensity = effectiveDark ? 0.48f : 0.22f;
+        float orb2Intensity = effectiveDark ? 0.42f : 0.19f;
+        float orb3Intensity = effectiveDark ? 0.30f : 0.14f;
 
         Vector3 orb1Col = new(palette.Orb1.R / 255f, palette.Orb1.G / 255f, palette.Orb1.B / 255f);
         Vector3 orb2Col = new(palette.Orb2.R / 255f, palette.Orb2.G / 255f, palette.Orb2.B / 255f);
@@ -1129,7 +1135,7 @@ public partial class MainWindow : Window
             HeightDip = (float)hDip,
             TimeSec = (float)t,
             IsDebugScene = false,
-            IsDarkTheme = isDark,
+            IsDarkTheme = effectiveDark,
             BaseTop = baseTop,
             BaseMid = baseMid,
             BaseBot = baseBot,
@@ -1162,22 +1168,28 @@ public partial class MainWindow : Window
         bool mainVisible = MainViewContainer.Visibility == Visibility.Visible && MainViewContainer.Opacity > 0.02;
         if (mainVisible)
         {
-            _modeVisualizer.PopulateScene(ref scene, HeroImage, WindowRootGrid, isDark, GlassViewport.Lighting);
+            _modeVisualizer.PopulateScene(ref scene, HeroImage, WindowRootGrid, effectiveDark, GlassViewport.Lighting);
         }
+
+        // Scale glass surface opacity smoothly with user's GlassOpacity slider when Liquid Glass backdrop is ON
+        float glassSurfaceScale = useAcrylic ? (float)(1.22 - glassTransparency * 0.62) : 1.0f;
 
         int count = 0;
         if (mainVisible)
         {
             float hostOpacity = (float)Math.Clamp(MainViewContainer.Opacity, 0.0, 1.0);
             float slideX = (float)MainSlide.X;
-            Vector3 neutralGlassTint = isDark ? new Vector3(0.14f, 0.15f, 0.19f) : new Vector3(0.95f, 0.96f, 0.99f);
-            Vector3 quietCardTint = isDark ? new Vector3(0.16f, 0.17f, 0.21f) : new Vector3(0.98f, 0.98f, 1.00f);
+            Vector3 neutralGlassTint = effectiveDark ? new Vector3(0.14f, 0.15f, 0.19f) : new Vector3(0.95f, 0.96f, 0.99f);
+            Vector3 quietCardTint = effectiveDark ? new Vector3(0.14f, 0.15f, 0.18f) : new Vector3(0.98f, 0.98f, 1.00f);
             Vector3 accentVec = new(accent.R / 255f, accent.G / 255f, accent.B / 255f);
 
-            // 1. Quiet grouped controls card (calm matte glass preserving visual hierarchy)
+            // 1. Quiet grouped controls card (flat calm translucent iOS 26 card)
             if (ConnectedPanel.Visibility == Visibility.Visible &&
                 TryGetElementRect(AdditionalControlsCard, slideX, out Rect cardRect))
             {
+                float cardTintAlpha = effectiveDark
+                    ? (useAcrylic ? Math.Clamp(0.14f * glassSurfaceScale, 0.07f, 0.24f) : 0.30f)
+                    : (useAcrylic ? Math.Clamp(0.52f * glassSurfaceScale, 0.26f, 0.72f) : 0.80f);
                 _gpuElements[count++] = new GlassElementDescriptor
                 {
                     X = (float)cardRect.X,
@@ -1187,17 +1199,18 @@ public partial class MainWindow : Window
                     CornerRadius = 20f,
                     Opacity = hostOpacity,
                     TintRgb = quietCardTint,
-                    Material = isDark
-                        ? GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.14f : 0.34f }
-                        : GlassMaterialParameters.QuietCard with { TintOpacity = useAcrylic ? 0.56f : 0.82f }
+                    Material = GlassMaterialParameters.QuietCard with { TintOpacity = cardTintAlpha }
                 };
             }
 
-            // 2 & 3. ListeningModeBar: shared glass track + elastic moving optical lens capsule!
+            // 2 & 3. ListeningModeBar: flat translucent glass platter + crisp flat active pill with diagonal rim
             if (ConnectedPanel.Visibility == Visibility.Visible &&
                 ModeBar.Visibility == Visibility.Visible &&
                 ModeBar.TryGetGlassState(WindowRootGrid, out var modeGlass))
             {
+                float trackAlpha = effectiveDark
+                    ? (useAcrylic ? Math.Clamp(0.22f * glassSurfaceScale, 0.10f, 0.36f) : 0.34f)
+                    : (useAcrylic ? Math.Clamp(0.30f * glassSurfaceScale, 0.14f, 0.44f) : 0.36f);
                 _gpuElements[count++] = new GlassElementDescriptor
                 {
                     X = (float)modeGlass.TrackRect.X + slideX,
@@ -1206,23 +1219,18 @@ public partial class MainWindow : Window
                     Height = (float)modeGlass.TrackRect.Height,
                     CornerRadius = (float)(modeGlass.TrackRect.Height * 0.5),
                     Opacity = hostOpacity * modeGlass.TrackOpacity,
-                    TintRgb = isDark ? new Vector3(0.08f, 0.09f, 0.12f) : new Vector3(0.90f, 0.92f, 0.96f),
-                    Material = GlassMaterialParameters.ModeTrack with
-                    {
-                        TintOpacity = isDark ? (useAcrylic ? 0.28f : 0.44f) : 0.34f
-                    }
+                    TintRgb = effectiveDark ? new Vector3(0.09f, 0.10f, 0.13f) : new Vector3(0.92f, 0.93f, 0.97f),
+                    Material = GlassMaterialParameters.ModeTrack with { TintOpacity = trackAlpha }
                 };
 
                 if (modeGlass.HasCapsule)
                 {
-                    // Authentic iOS 26 interactive Liquid Glass: crisp tinted pill at rest,
-                    // becomes dynamically clearer & more optically fluid during press/slide motion!
-                    float motionFluidity = Math.Clamp((modeGlass.StretchX - 1.0f) * 6.5f + modeGlass.PressDepth * 0.75f, 0f, 1f);
+                    // Flat vivid iOS 26 active capsule (like blue '+' reference) that clarifies subtly during motion/press
+                    float motionFluidity = Math.Clamp((modeGlass.StretchX - 1.0f) * 6.0f + modeGlass.PressDepth * 0.65f, 0f, 1f);
                     var capMat = GlassMaterialParameters.ModeCapsule with
                     {
-                        TintOpacity = 0.80f - motionFluidity * 0.34f,
-                        MaxRefractionOffsetDip = 3.2f + motionFluidity * 2.6f,
-                        ReflectionStrength = 0.82f + motionFluidity * 0.22f
+                        TintOpacity = 0.86f - motionFluidity * 0.28f,
+                        MaxRefractionOffsetDip = 2.4f + motionFluidity * 2.2f
                     };
 
                     _gpuElements[count++] = new GlassElementDescriptor
@@ -1242,7 +1250,7 @@ public partial class MainWindow : Window
                 }
             }
 
-            // 4 & 5. AppleVolumeSlider: glass housing + sculpted bright fill with drag reaction
+            // 4 & 5. AppleVolumeSlider: flat translucent housing + clean white fill
             if (ConnectedPanel.Visibility == Visibility.Visible &&
                 VolumeSlider.TryGetGlassState(WindowRootGrid, out Rect volRect, out double fillW, out bool volDrag, out float volAlpha))
             {
@@ -1256,7 +1264,10 @@ public partial class MainWindow : Window
                     Opacity = hostOpacity * volAlpha,
                     PressDepth = volDrag ? 0.30f : 0f,
                     TintRgb = neutralGlassTint,
-                    Material = GlassMaterialParameters.VolumeTrack
+                    Material = GlassMaterialParameters.VolumeTrack with
+                    {
+                        TintOpacity = Math.Clamp(0.20f * glassSurfaceScale, 0.09f, 0.30f)
+                    }
                 };
 
                 if (fillW >= 24.0)
@@ -1272,7 +1283,7 @@ public partial class MainWindow : Window
                         SquashY = volDrag ? 0.985f : 1.0f,
                         Opacity = hostOpacity * volAlpha,
                         PressDepth = volDrag ? 0.65f : 0f,
-                        TintRgb = isDark ? new Vector3(0.96f, 0.97f, 0.99f) : new Vector3(0.99f, 0.99f, 1.00f),
+                        TintRgb = effectiveDark ? new Vector3(0.96f, 0.97f, 0.99f) : new Vector3(0.99f, 0.99f, 1.00f),
                         Material = GlassMaterialParameters.VolumeFill with
                         {
                             TintOpacity = volDrag ? 0.80f : 0.95f,
@@ -1282,7 +1293,11 @@ public partial class MainWindow : Window
                 }
             }
 
-            // 6 & 7. Circular optical glass lenses for Settings & Close header buttons
+            // 6 & 7. Flat circular iOS 26 glass buttons for Settings & Close (matching reference circles!)
+            var circleMat = GlassMaterialParameters.CircularButton with
+            {
+                TintOpacity = Math.Clamp(0.16f * glassSurfaceScale, 0.06f, 0.24f)
+            };
             if (TryGetElementRect(SettingsButton, slideX, out Rect setRect))
             {
                 float p = (float)Math.Clamp(_settingsBtnPress.Value, 0.0, 1.0);
@@ -1296,7 +1311,7 @@ public partial class MainWindow : Window
                     Opacity = hostOpacity,
                     PressDepth = p,
                     TintRgb = neutralGlassTint,
-                    Material = GlassMaterialParameters.CircularButton
+                    Material = circleMat
                 };
             }
 
@@ -1313,26 +1328,26 @@ public partial class MainWindow : Window
                     Opacity = hostOpacity,
                     PressDepth = p,
                     TintRgb = neutralGlassTint,
-                    Material = GlassMaterialParameters.CircularButton
+                    Material = circleMat
                 };
             }
 
-            // 8-13. Refractive Toggle Switches: colored backing patches in SceneRT + track + optical glass thumbs!
+            // 8-13. Flat iOS 26 Toggle Switches: colored backing patches in SceneRT + clean white -> glass thumbs
             if (ConnectedPanel.Visibility == Visibility.Visible)
             {
-                if (_toggleConvAdapter.TryBuildGpuPrimitives(WindowRootGrid, isDark, hostOpacity, slideX, out var p0, out var t0, out var g0))
+                if (_toggleConvAdapter.TryBuildGpuPrimitives(WindowRootGrid, effectiveDark, hostOpacity, slideX, out var p0, out var t0, out var g0))
                 {
                     scene.Patch0 = p0;
                     _gpuElements[count++] = t0;
                     _gpuElements[count++] = g0;
                 }
-                if (_togglePersAdapter.TryBuildGpuPrimitives(WindowRootGrid, isDark, hostOpacity, slideX, out var p1, out var t1, out var g1))
+                if (_togglePersAdapter.TryBuildGpuPrimitives(WindowRootGrid, effectiveDark, hostOpacity, slideX, out var p1, out var t1, out var g1))
                 {
                     scene.Patch1 = p1;
                     _gpuElements[count++] = t1;
                     _gpuElements[count++] = g1;
                 }
-                if (_toggleEarAdapter.TryBuildGpuPrimitives(WindowRootGrid, isDark, hostOpacity, slideX, out var p2, out var t2, out var g2))
+                if (_toggleEarAdapter.TryBuildGpuPrimitives(WindowRootGrid, effectiveDark, hostOpacity, slideX, out var p2, out var t2, out var g2))
                 {
                     scene.Patch2 = p2;
                     _gpuElements[count++] = t2;

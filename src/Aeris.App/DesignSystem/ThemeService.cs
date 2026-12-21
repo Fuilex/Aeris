@@ -29,6 +29,21 @@ public static class ThemeService
         _ => !SystemAppearanceReader.IsSystemLightTheme()
     };
 
+    /// <summary>
+    /// Resolves whether the Liquid Glass backdrop tint itself is dark or light
+    /// ("dark" / "light" overrides, or "auto" following the app appearance).
+    /// </summary>
+    public static bool ResolveGlassToneIsDark(AppThemePreference preference, string? glassTone)
+    {
+        string t = (glassTone ?? "auto").Trim().ToLowerInvariant();
+        return t switch
+        {
+            "dark" => true,
+            "light" => false,
+            _ => ResolveIsDark(preference)
+        };
+    }
+
     public static AuraPalette GetAuraPalette(string? backgroundStyle, string? accentColorHex, bool isDark)
     {
         string style = string.IsNullOrWhiteSpace(backgroundStyle)
@@ -99,12 +114,14 @@ public static class ThemeService
     public static void UpdateWindowOpacityOnly(
         AppThemePreference preference,
         bool enableTransparency,
-        double blurIntensity,
+        double glassTransparency,
         string? backgroundTintHex,
         string? accentColorHex,
-        string? backgroundStyle)
+        string? backgroundStyle,
+        string? glassTone = null)
     {
         bool isDark = ResolveIsDark(preference);
+        bool glassIsDark = ResolveGlassToneIsDark(preference, glassTone);
         bool systemTrans = SystemAppearanceReader.IsSystemTransparencyEnabled();
         bool useAcrylic = enableTransparency && systemTrans;
         var res = Application.Current.Resources;
@@ -113,11 +130,14 @@ public static class ThemeService
         bool hasCustomBg = !hasExplicitStyle && TryParseHexColor(backgroundTintHex, out Color customBg);
         if (!hasCustomBg) customBg = palette.BaseMid;
 
-        if (isDark)
+        // glassTransparency: 0.0 = dense (opaque-like), 1.0 = ultra clear iOS 26 glass
+        double density = 1.0 - Math.Clamp(glassTransparency, 0.0, 1.0);
+
+        if (glassIsDark)
         {
-            byte darkTop = useAcrylic ? (byte)Math.Clamp(72 + blurIntensity * 124, 72, 218) : (byte)255;
-            byte darkMid = useAcrylic ? (byte)Math.Clamp(86 + blurIntensity * 124, 86, 228) : (byte)255;
-            byte darkBot = useAcrylic ? (byte)Math.Clamp(98 + blurIntensity * 124, 98, 238) : (byte)255;
+            byte darkTop = useAcrylic ? (byte)Math.Clamp(34 + density * 176, 34, 215) : (byte)255;
+            byte darkMid = useAcrylic ? (byte)Math.Clamp(44 + density * 180, 44, 224) : (byte)255;
+            byte darkBot = useAcrylic ? (byte)Math.Clamp(54 + density * 180, 54, 234) : (byte)255;
             Color bgTop = hasCustomBg ? ShiftBrightness(customBg, +0.04) : palette.BaseTop;
             Color bgMid = hasCustomBg ? customBg : palette.BaseMid;
             Color bgBot = hasCustomBg ? ShiftBrightness(customBg, -0.06) : palette.BaseBot;
@@ -134,10 +154,10 @@ public static class ThemeService
         }
         else
         {
-            byte lightTop = useAcrylic ? (byte)Math.Clamp(132 + blurIntensity * 94, 132, 234) : (byte)255;
-            byte lightBot = useAcrylic ? (byte)Math.Clamp(154 + blurIntensity * 86, 154, 244) : (byte)255;
-            Color lTop = palette.ShowOrbs ? BlendLightTint(palette.Orb1, 0.92) : Color.FromRgb(0xF6, 0xF6, 0xFA);
-            Color lBot = palette.ShowOrbs ? BlendLightTint(palette.Orb2, 0.90) : Color.FromRgb(0xEE, 0xEF, 0xF4);
+            byte lightTop = useAcrylic ? (byte)Math.Clamp(58 + density * 168, 58, 230) : (byte)255;
+            byte lightBot = useAcrylic ? (byte)Math.Clamp(72 + density * 164, 72, 238) : (byte)255;
+            Color lTop = palette.ShowOrbs ? BlendLightTint(palette.Orb1, 0.92) : Color.FromRgb(0xF6, 0xF7, 0xFA);
+            Color lBot = palette.ShowOrbs ? BlendLightTint(palette.Orb2, 0.90) : Color.FromRgb(0xEE, 0xF0, 0xF5);
             var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
@@ -153,12 +173,14 @@ public static class ThemeService
     public static void Apply(
         AppThemePreference preference,
         bool enableTransparency,
-        double blurIntensity = 0.85,
+        double glassTransparency = 0.55,
         string? backgroundTintHex = null,
         string? accentColorHex = null,
-        string? backgroundStyle = null)
+        string? backgroundStyle = null,
+        string? glassTone = null)
     {
         bool isDark = ResolveIsDark(preference);
+        bool glassIsDark = ResolveGlassToneIsDark(preference, glassTone);
         bool systemTrans = SystemAppearanceReader.IsSystemTransparencyEnabled();
         bool useAcrylic = enableTransparency && systemTrans;
 
@@ -176,16 +198,19 @@ public static class ThemeService
         Color accentHover = ShiftBrightness(accent, +0.14);
         Color accentDark = ShiftBrightness(accent, -0.18);
 
-        // Luminous translucent tint over Windows 11 Desktop Acrylic (DWMSBT_TRANSIENTWINDOW):
-        // lets wallpaper color breathe softly like macOS Tahoe Control Center while keeping razor-sharp contrast.
-        byte darkTop = useAcrylic ? (byte)Math.Clamp(72 + blurIntensity * 124, 72, 218) : (byte)255;
-        byte darkMid = useAcrylic ? (byte)Math.Clamp(86 + blurIntensity * 124, 86, 228) : (byte)255;
-        byte darkBot = useAcrylic ? (byte)Math.Clamp(98 + blurIntensity * 124, 98, 238) : (byte)255;
+        double density = 1.0 - Math.Clamp(glassTransparency, 0.0, 1.0);
+        byte darkTop = useAcrylic ? (byte)Math.Clamp(34 + density * 176, 34, 215) : (byte)255;
+        byte darkMid = useAcrylic ? (byte)Math.Clamp(44 + density * 180, 44, 224) : (byte)255;
+        byte darkBot = useAcrylic ? (byte)Math.Clamp(54 + density * 180, 54, 234) : (byte)255;
 
-        byte lightTop = useAcrylic ? (byte)Math.Clamp(132 + blurIntensity * 94, 132, 234) : (byte)255;
-        byte lightBot = useAcrylic ? (byte)Math.Clamp(154 + blurIntensity * 86, 154, 244) : (byte)255;
+        byte lightTop = useAcrylic ? (byte)Math.Clamp(58 + density * 168, 58, 230) : (byte)255;
+        byte lightBot = useAcrylic ? (byte)Math.Clamp(72 + density * 164, 72, 238) : (byte)255;
 
-        if (isDark)
+        // When Liquid Glass backdrop is active with an explicit tone override (Dark/Light),
+        // adapt text contrast & glass surfaces to match the glass tone cleanly.
+        bool effectiveDarkUi = useAcrylic ? glassIsDark : isDark;
+
+        if (effectiveDarkUi)
         {
             SetBrush(res, "AccentBrush", accent);
             SetBrush(res, "AccentHoverBrush", accentHover);

@@ -103,10 +103,11 @@ public partial class App : Application
         ThemeService.Apply(
             _manager.Settings.Theme,
             _manager.Settings.EnableTransparency,
-            _manager.Settings.BlurIntensity,
+            _manager.Settings.GlassOpacity,
             _manager.Settings.BackgroundTintHex,
             _manager.Settings.AccentColorHex,
-            _manager.Settings.BackgroundStyle);
+            _manager.Settings.BackgroundStyle,
+            _manager.Settings.GlassTone);
 
         _tray = new TrayIconManager();
         _hotkeys = new GlobalHotkeyService();

@@ -1,19 +1,11 @@
-// Aeris Liquid Glass — Apple iOS 26 / iOS 27 Optical Glass Lighting
-// Authentic thin-glass hairline specular rim (top-left primary + subtle bottom-right counter-glint),
-// edge-only grazing specular (never plastic blobs in the flat center), damped cursor rim sheen,
-// and static deterministic anti-banding grain.
+// Aeris Liquid Glass — Minimalist Flat iOS 26 / iOS 27 Optical Edge Lighting
+// Zero 3D pillow bevel, zero top glare bar, zero bottom dark bar, zero chrome.
+// Produces ONLY the signature flat-sheet razor-thin (~1.15 DIP) dual-diagonal luminous edge
+// (top-left + bottom-right crisp specular arcs fading smoothly on opposite sides) plus
+// subtle cursor-side edge illumination and static anti-banding grain.
 
 #ifndef AERIS_GLASS_LIGHTING_HLSL
 #define AERIS_GLASS_LIGHTING_HLSL
-
-float FresnelSchlick(float cosTheta, float ior)
-{
-    float r0 = (ior - 1.0) / (ior + 1.0);
-    float f0 = r0 * r0;
-    float m = saturate(1.0 - cosTheta);
-    float m2 = m * m;
-    return f0 + (1.0 - f0) * (m2 * m2 * m);
-}
 
 // Deterministic Interleaved Gradient Noise (static per pixel — never flickers)
 float StaticInterleavedGrain(float2 pixelPos)
@@ -25,10 +17,7 @@ float StaticInterleavedGrain(float2 pixelPos)
 
 struct GlassLightResult
 {
-    float3 Specular;
     float3 Rim;
-    float3 InnerBounce;
-    float Fresnel;
 };
 
 GlassLightResult ComputeGlassLighting(
@@ -37,78 +26,50 @@ GlassLightResult ComputeGlassLighting(
     float2 localNorm,        // [-1, 1] across element width/height
     float2 cursorNorm,       // [-1, 1] damped cursor position relative to element
     float cursorProximity,   // [0, 1] smooth proximity weight
-    float ior,
     float rimWidthDip,
     float reflectionStrength,
     float isDarkTheme,
+    float3 tintColor,
+    float tintAlpha,
     float3 ambientTint)
 {
     GlassLightResult res;
-    const float3 viewDir = float3(0.0, 0.0, 1.0);
 
-    float ndotv = saturate(dot(normal, viewDir));
-    res.Fresnel = FresnelSchlick(ndotv, ior);
-
-    // Subtle overhead studio key light (upper-left) gently biased toward damped cursor
-    float3 keyLightDir = normalize(float3(-0.46, -0.74, 0.49));
-    float3 cursorLightDir = normalize(float3(
-        clamp(cursorNorm.x - localNorm.x, -1.4, 1.4) * 0.48,
-        clamp(cursorNorm.y - localNorm.y, -1.4, 1.4) * 0.48,
-        0.86));
-    float3 activeLightDir = normalize(lerp(keyLightDir, cursorLightDir, cursorProximity * 0.30));
-
-    // Edge-confined grazing specular ONLY along curved bevel shoulders (zero plastic spot in flat center!)
-    float curvature = saturate(length(normal.xy) * 1.55);
-    float edgeMask = curvature * curvature;
-
-    float3 halfKey = normalize(activeLightDir + viewDir);
-    float ndothKey = saturate(dot(normal, halfKey));
-    float shoulderSpec = pow(ndothKey, 40.0) * 0.24 * edgeMask;
-
-    float3 halfCursor = normalize(cursorLightDir + viewDir);
-    float cursorGrazing = pow(saturate(dot(normal, halfCursor)), 26.0) * cursorProximity * 0.14 * edgeMask;
-
-    // Ultra-delicate iOS 26 top-surface vertical sheen (airy clarity, not a hard stripe)
-    float topSheen = smoothstep(0.35, -0.95, localNorm.y) * (isDarkTheme > 0.5 ? 0.055 : 0.11);
-
-    float3 lightColor = lerp(float3(1.0, 1.0, 1.0), ambientTint, 0.18);
-    res.Specular = lightColor * ((shoulderSpec + cursorGrazing + topSheen) * reflectionStrength);
-
-    // Authentic iOS 26 / iOS 27 dual-diagonal hairline specular rim:
-    // razor-thin (~0.75-1.0 DIP), crisp top-left catchlight + subtle bottom-right counter-glint,
-    // calm transparent sides (never a thick uniform white border!).
+    // Razor-thin outer rim strictly on the perimeter (zero thick bevel, zero inner shadow!)
     float inset = max(0.0, -signedDist);
-    float rimW = max(0.55, rimWidthDip);
+    float rimW = max(0.75, rimWidthDip);
     float rimMask = 1.0 - smoothstep(0.0, rimW, inset);
 
-    float2 edgeNormal2D = (length(normal.xy) > 1e-4) ? normalize(normal.xy) : float2(0.0, -1.0);
-    float2 diagDir = normalize(float2(-0.52, -0.85));
-    float diagDot = dot(edgeNormal2D, diagDir);
+    // Outward 2D perimeter normal from SDF gradient (falls back cleanly if flat interior)
+    float nLen = length(normal.xy);
+    float2 edgeNormal2D = (nLen > 1e-4) ? (normal.xy / nLen) : normalize(localNorm + float2(1e-5, 1e-5));
 
-    // Primary top-left highlight + delicate secondary bottom-right glass catchlight
-    float topLeftRim = pow(saturate(diagDot * 0.5 + 0.5), 2.2) * 0.42;
-    float bottomRightRim = pow(saturate(-diagDot * 0.5 + 0.5), 3.4) * 0.18;
+    // Signature iOS 26 / iOS 27 dual-diagonal catchlight:
+    // Crisp luminous arc on Top-Left AND Bottom-Right; softly fades out on Top-Right and Bottom-Left.
+    float2 diagDir = normalize(float2(-0.64, -0.77));
+    float d = dot(edgeNormal2D, diagDir);
+    float topLeftArc     = pow(saturate( d), 2.1) * 0.72;
+    float bottomRightArc = pow(saturate(-d), 2.3) * 0.54;
+    float baseHairline   = 0.085;
 
-    // Gentle cursor-side rim illumination (feels tactile without creating a spotlight blob)
+    // Gentle cursor-side rim accent strictly along the 1px border (never a blob inside!)
     float cursorEdgeBoost = 0.0;
     if (cursorProximity > 0.001)
     {
         float2 toCursor = cursorNorm - localNorm;
         float dist2 = dot(toCursor, toCursor);
-        cursorEdgeBoost = exp(-dist2 * 2.8) * cursorProximity * 0.22;
+        cursorEdgeBoost = exp(-dist2 * 3.2) * cursorProximity * 0.28;
     }
 
-    float baseRim = isDarkTheme > 0.5 ? 0.065 : 0.10;
-    float rimIntensity = rimMask * (baseRim + topLeftRim + bottomRightRim + cursorEdgeBoost) * reflectionStrength;
-    rimIntensity *= lerp(0.75, 1.0, isDarkTheme);
-    res.Rim = lightColor * rimIntensity;
+    // For colored pills (e.g. blue accent capsule), tint the crisp rim with a bright pastel accent
+    // instead of harsh grey chrome; for neutral clear glass, keep pure crisp white.
+    float3 pastelAccent = saturate(lerp(tintColor, float3(1.0, 1.0, 1.0), 0.62));
+    float colorTintWeight = saturate(tintAlpha * 0.65);
+    float3 rimColor = lerp(lerp(float3(1.0, 1.0, 1.0), ambientTint, 0.12), pastelAccent, colorTintWeight);
 
-    // Whisper-soft internal bottom edge bounce (barely perceptible depth cue, zero milky bevel)
-    float innerBand = smoothstep(rimW * 0.8, rimW * 2.2, inset)
-                    * (1.0 - smoothstep(rimW * 2.2, rimW * 4.5, inset));
-    float bottomWeight = saturate(edgeNormal2D.y * 0.65 + 0.20);
-    res.InnerBounce = lerp(ambientTint, float3(0.95, 0.98, 1.0), 0.6)
-                    * (innerBand * bottomWeight * 0.045 * reflectionStrength);
+    float themeScale = lerp(0.82, 1.0, isDarkTheme);
+    float rimIntensity = rimMask * (baseHairline + topLeftArc + bottomRightArc + cursorEdgeBoost) * reflectionStrength * themeScale;
+    res.Rim = rimColor * rimIntensity;
 
     return res;
 }

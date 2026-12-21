@@ -85,6 +85,10 @@ public partial class StyleView : UserControl
 
             LblAnimatedBg.Text = loc.AnimatedBackgroundLabel;
             LblTransparency.Text = loc.TransparencyLabel;
+            LblGlassTone.Text = loc.GlassToneLabel;
+            BtnToneAuto.Content = loc.GlassToneAuto;
+            BtnToneDark.Content = loc.GlassToneDark;
+            BtnToneLight.Content = loc.GlassToneLight;
             LblBlur.Text = loc.BlurIntensityLabel;
             LblReduceMotion.Text = loc.ReduceMotionLabel;
 
@@ -96,10 +100,12 @@ public partial class StyleView : UserControl
             ToggleAnimatedBg.IsChecked = s.AnimatedBackground;
             ToggleTransparency.IsChecked = s.EnableTransparency;
             BlurRowWrap.Visibility = s.EnableTransparency ? Visibility.Visible : Visibility.Collapsed;
-            SliderBlur.Value = s.BlurIntensity;
+            SliderBlur.Value = Math.Clamp(s.GlassOpacity, 0.0, 1.0);
+            ValGlassOpacity.Text = $"{(int)Math.Round(SliderBlur.Value * 100)}%";
             ToggleReduceMotion.IsChecked = s.ReduceMotion;
 
             UpdateThemeButtons(s.Theme);
+            UpdateGlassToneButtons(s.GlassTone);
             BuildAppearanceSelectors(s, loc);
             PopulateDeviceOverrides(s, loc);
         }
@@ -126,6 +132,24 @@ public partial class StyleView : UserControl
         StyleBtn(BtnThemeLight, active == AppThemePreference.Light);
     }
 
+    private void UpdateGlassToneButtons(string? tone)
+    {
+        var accent = (Brush)Application.Current.Resources["AccentBrush"];
+        var secondary = (Brush)Application.Current.Resources["SecondaryTextBrush"];
+        string norm = (tone ?? "auto").Trim().ToLowerInvariant();
+
+        void StyleBtn(Button b, bool isActive)
+        {
+            b.Background = isActive ? accent : Brushes.Transparent;
+            b.Foreground = isActive ? Brushes.White : secondary;
+            b.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium;
+        }
+
+        StyleBtn(BtnToneAuto, norm != "dark" && norm != "light");
+        StyleBtn(BtnToneDark, norm == "dark");
+        StyleBtn(BtnToneLight, norm == "light");
+    }
+
     private void BuildAppearanceSelectors(AppSettings s, Loc loc)
     {
         bool isDark = ThemeService.ResolveIsDark(s.Theme);
@@ -148,10 +172,21 @@ public partial class StyleView : UserControl
                 if (_manager is null) return;
                 _manager.Settings.BackgroundStyle = preset.Key;
                 _manager.Settings.BackgroundTintHex = string.Empty;
+                // Clicking "Liquid Glass" enables the live translucent Liquid Glass backdrop immediately
+                if (string.Equals(preset.Key, ThemeService.StylePureGlass, StringComparison.OrdinalIgnoreCase) &&
+                    !_manager.Settings.EnableTransparency)
+                {
+                    _manager.Settings.EnableTransparency = true;
+                    _isLoading = true;
+                    ToggleTransparency.IsChecked = true;
+                    BlurRowWrap.Visibility = Visibility.Visible;
+                    _isLoading = false;
+                }
                 _manager.SaveSettings();
                 AppearanceChanged?.Invoke(this, EventArgs.Empty);
                 BuildAppearanceSelectors(_manager.Settings, Loc.Current);
                 UpdateThemeButtons(_manager.Settings.Theme);
+                UpdateGlassToneButtons(_manager.Settings.GlassTone);
             });
             BgStyleGrid.Children.Add(tile);
         }
@@ -498,17 +533,38 @@ public partial class StyleView : UserControl
         BlurRowWrap.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         _manager.SaveSettings();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
+        UpdateThemeButtons(_manager.Settings.Theme);
+        UpdateGlassToneButtons(_manager.Settings.GlassTone);
+        BuildAppearanceSelectors(_manager.Settings, Loc.Current);
     }
+
+    private void ApplyGlassToneChoice(string tone)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.GlassTone = tone;
+        _manager.SaveSettings();
+        AppearanceChanged?.Invoke(this, EventArgs.Empty);
+        UpdateGlassToneButtons(tone);
+        UpdateThemeButtons(_manager.Settings.Theme);
+        BuildAppearanceSelectors(_manager.Settings, Loc.Current);
+    }
+
+    private void OnGlassToneAutoClick(object sender, RoutedEventArgs e) => ApplyGlassToneChoice("auto");
+    private void OnGlassToneDarkClick(object sender, RoutedEventArgs e) => ApplyGlassToneChoice("dark");
+    private void OnGlassToneLightClick(object sender, RoutedEventArgs e) => ApplyGlassToneChoice("light");
 
     private void OnBlurChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (ValGlassOpacity is not null)
+            ValGlassOpacity.Text = $"{(int)Math.Round(e.NewValue * 100)}%";
         if (_isLoading || _manager is null) return;
         var s = _manager.Settings;
-        s.BlurIntensity = e.NewValue;
+        s.GlassOpacity = Math.Clamp(e.NewValue, 0.0, 1.0);
+        s.BlurIntensity = 1.0 - s.GlassOpacity;
 
         ThemeService.UpdateWindowOpacityOnly(
-            s.Theme, s.EnableTransparency, s.BlurIntensity,
-            s.BackgroundTintHex, s.AccentColorHex, s.BackgroundStyle);
+            s.Theme, s.EnableTransparency, s.GlassOpacity,
+            s.BackgroundTintHex, s.AccentColorHex, s.BackgroundStyle, s.GlassTone);
         OpacityChanged?.Invoke(this, EventArgs.Empty);
 
         _blurSaveDebounce.Stop();

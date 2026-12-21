@@ -33,95 +33,95 @@ public readonly record struct GlassMaterialParameters(
     float TintOpacity,
     float GrainStrength)
 {
-    /// <summary>Elastic active pill inside ListeningModeBar — refined iOS 26 / 27 tinted Liquid Glass.</summary>
+    /// <summary>Flat iOS 26 / 27 tinted active capsule (flat vivid accent + crisp diagonal rim).</summary>
     public static GlassMaterialParameters ModeCapsule => new(
-        Ior: 1.42f,
-        EdgeWidthDip: 6.0f,
-        MaxRefractionOffsetDip: 3.4f,
-        CentralCurvatureDip: 0.35f,
-        Roughness: 0.14f,
-        RimWidthDip: 0.90f,
-        DispersionPx: 0.18f,
-        ReflectionStrength: 0.85f,
-        TintOpacity: 0.78f,
-        GrainStrength: 0.004f);
-
-    /// <summary>Shared outer glass track of ListeningModeBar — sleek iOS 26 translucent platter.</summary>
-    public static GlassMaterialParameters ModeTrack => new(
-        Ior: 1.38f,
-        EdgeWidthDip: 5.5f,
-        MaxRefractionOffsetDip: 2.6f,
-        CentralCurvatureDip: 0.18f,
-        Roughness: 0.24f,
-        RimWidthDip: 0.85f,
-        DispersionPx: 0.0f,
-        ReflectionStrength: 0.68f,
-        TintOpacity: 0.38f,
-        GrainStrength: 0.004f);
-
-    /// <summary>Small circular glass buttons for Settings / Close — SwiftUI .buttonStyle(.glass).</summary>
-    public static GlassMaterialParameters CircularButton => new(
         Ior: 1.40f,
         EdgeWidthDip: 4.5f,
-        MaxRefractionOffsetDip: 2.4f,
-        CentralCurvatureDip: 0.25f,
+        MaxRefractionOffsetDip: 2.6f,
+        CentralCurvatureDip: 0.0f,
         Roughness: 0.18f,
-        RimWidthDip: 0.80f,
+        RimWidthDip: 1.20f,
         DispersionPx: 0.0f,
-        ReflectionStrength: 0.72f,
-        TintOpacity: 0.18f,
+        ReflectionStrength: 0.90f,
+        TintOpacity: 0.86f,
         GrainStrength: 0.003f);
 
-    /// <summary>Volume slider glass housing track — crisp Control Center translucent trough.</summary>
-    public static GlassMaterialParameters VolumeTrack => new(
-        Ior: 1.37f,
-        EdgeWidthDip: 5.0f,
-        MaxRefractionOffsetDip: 2.2f,
-        CentralCurvatureDip: 0.12f,
-        Roughness: 0.24f,
-        RimWidthDip: 0.80f,
-        DispersionPx: 0.0f,
-        ReflectionStrength: 0.56f,
-        TintOpacity: 0.26f,
-        GrainStrength: 0.003f);
-
-    /// <summary>Volume slider smooth sculpted white iOS 26 fill (subtly clarifies while dragging).</summary>
-    public static GlassMaterialParameters VolumeFill => new(
+    /// <summary>Flat iOS 26 / 27 translucent platter for ListeningModeBar.</summary>
+    public static GlassMaterialParameters ModeTrack => new(
         Ior: 1.38f,
         EdgeWidthDip: 4.5f,
-        MaxRefractionOffsetDip: 1.8f,
-        CentralCurvatureDip: 0.12f,
-        Roughness: 0.08f,
-        RimWidthDip: 0.75f,
+        MaxRefractionOffsetDip: 2.4f,
+        CentralCurvatureDip: 0.0f,
+        Roughness: 0.30f,
+        RimWidthDip: 1.15f,
+        DispersionPx: 0.0f,
+        ReflectionStrength: 0.78f,
+        TintOpacity: 0.24f,
+        GrainStrength: 0.003f);
+
+    /// <summary>Flat iOS 26 / 27 circular glass buttons (Settings / Close) matching reference circles.</summary>
+    public static GlassMaterialParameters CircularButton => new(
+        Ior: 1.40f,
+        EdgeWidthDip: 4.0f,
+        MaxRefractionOffsetDip: 2.4f,
+        CentralCurvatureDip: 0.0f,
+        Roughness: 0.26f,
+        RimWidthDip: 1.15f,
+        DispersionPx: 0.0f,
+        ReflectionStrength: 0.85f,
+        TintOpacity: 0.16f,
+        GrainStrength: 0.003f);
+
+    /// <summary>Flat iOS 26 / 27 translucent housing for Volume Slider.</summary>
+    public static GlassMaterialParameters VolumeTrack => new(
+        Ior: 1.37f,
+        EdgeWidthDip: 4.0f,
+        MaxRefractionOffsetDip: 2.0f,
+        CentralCurvatureDip: 0.0f,
+        Roughness: 0.28f,
+        RimWidthDip: 1.10f,
+        DispersionPx: 0.0f,
+        ReflectionStrength: 0.72f,
+        TintOpacity: 0.20f,
+        GrainStrength: 0.003f);
+
+    /// <summary>Clean flat iOS 26 white volume fill (clarifies smoothly while dragging).</summary>
+    public static GlassMaterialParameters VolumeFill => new(
+        Ior: 1.38f,
+        EdgeWidthDip: 3.5f,
+        MaxRefractionOffsetDip: 1.5f,
+        CentralCurvatureDip: 0.0f,
+        Roughness: 0.10f,
+        RimWidthDip: 0.90f,
         DispersionPx: 0.0f,
         ReflectionStrength: 0.35f,
         TintOpacity: 0.94f,
         GrainStrength: 0.002f);
 
-    /// <summary>iOS 26 UISwitch thumb: clean glossy white at rest, turns crystal Liquid Glass while pressed.</summary>
+    /// <summary>Flat iOS 26 UISwitch thumb: pure clean white at rest, crystal glass while pressed/sliding.</summary>
     public static GlassMaterialParameters ToggleThumb => new(
         Ior: 1.40f,
-        EdgeWidthDip: 4.5f,
-        MaxRefractionOffsetDip: 2.2f,
-        CentralCurvatureDip: 0.22f,
-        Roughness: 0.06f,
-        RimWidthDip: 0.70f,
+        EdgeWidthDip: 3.8f,
+        MaxRefractionOffsetDip: 2.0f,
+        CentralCurvatureDip: 0.0f,
+        Roughness: 0.08f,
+        RimWidthDip: 0.95f,
         DispersionPx: 0.0f,
-        ReflectionStrength: 0.42f,
+        ReflectionStrength: 0.45f,
         TintOpacity: 0.96f,
         GrainStrength: 0.002f);
 
-    /// <summary>Quiet calm translucent card for grouped controls (iOS 26 surface — never glossy lens).</summary>
+    /// <summary>Quiet flat translucent card for grouped controls (preserves calm hierarchy).</summary>
     public static GlassMaterialParameters QuietCard => new(
         Ior: 1.35f,
-        EdgeWidthDip: 4.0f,
-        MaxRefractionOffsetDip: 1.2f,
-        CentralCurvatureDip: 0.05f,
-        Roughness: 0.28f,
-        RimWidthDip: 0.75f,
+        EdgeWidthDip: 3.5f,
+        MaxRefractionOffsetDip: 1.0f,
+        CentralCurvatureDip: 0.0f,
+        Roughness: 0.32f,
+        RimWidthDip: 1.05f,
         DispersionPx: 0.0f,
-        ReflectionStrength: 0.32f,
-        TintOpacity: 0.22f,
+        ReflectionStrength: 0.48f,
+        TintOpacity: 0.20f,
         GrainStrength: 0.003f);
 
     /// <summary>High-clarity test capsule for --glass-debug optical verification.</summary>
@@ -131,11 +131,11 @@ public readonly record struct GlassMaterialParameters(
         MaxRefractionOffsetDip: 9.0f,
         CentralCurvatureDip: 1.10f,
         Roughness: 0.14f,
-        RimWidthDip: 1.15f,
+        RimWidthDip: 1.25f,
         DispersionPx: 0.45f,
         ReflectionStrength: 1.0f,
-        TintOpacity: 0.14f,
-        GrainStrength: 0.006f);
+        TintOpacity: 0.12f,
+        GrainStrength: 0.005f);
 }
 
 public static class GlassColorMath
