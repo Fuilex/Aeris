@@ -419,30 +419,66 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 6. DEVELOPER DIAGNOSTICS (collapsed by default) -->
+                <!-- 6. DEVELOPER DIAGNOSTICS (clean iOS 26 accordion with status pills & spring chevron) -->
                 <TextBlock x:Name="HdrDeveloper" Text="ДЛЯ РАЗРАБОТЧИКОВ" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
                     <StackPanel>
-                        <Grid Height="40" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnToggleDevDiagnostics">
-                            <TextBlock x:Name="LblDevExpand" Text="Диагностика службы Bluetooth"
-                                       VerticalAlignment="Center" FontSize="13"
-                                       Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <TextBlock x:Name="TxtDevChevron" Text="›"
-                                       HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       FontSize="18" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <Grid Height="42" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnToggleDevDiagnostics">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="DevSummaryDot"
+                                         Width="7" Height="7"
+                                         Fill="{DynamicResource BatteryGreenBrush}"
+                                         VerticalAlignment="Center"
+                                         Margin="0,0,9,0" />
+                                <TextBlock x:Name="LblDevExpand" Text="Диагностика службы Bluetooth"
+                                           VerticalAlignment="Center" FontSize="13.5"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Border x:Name="DevSummaryPill"
+                                        CornerRadius="9"
+                                        Background="{DynamicResource SurfaceMutedBrush}"
+                                        Padding="8,2.5"
+                                        Margin="0,0,9,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtDevSummary" Text="OK"
+                                               FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </Border>
+                                <Path x:Name="DevChevronIcon"
+                                      Data="{StaticResource IconChevronRight}"
+                                      Stroke="{DynamicResource TertiaryTextBrush}"
+                                      StrokeThickness="2.0"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="10" Height="10" Stretch="Uniform"
+                                      VerticalAlignment="Center"
+                                      RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform>
+                                        <RotateTransform x:Name="DevChevronRotate" Angle="0" />
+                                    </Path.RenderTransform>
+                                </Path>
+                            </StackPanel>
                         </Grid>
 
-                        <StackPanel x:Name="DevDiagnosticsPanel" Visibility="Collapsed" Margin="0,2,0,6">
-                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,0,0,4" />
+                        <StackPanel x:Name="DevDiagnosticsPanel" Visibility="Collapsed" Margin="0,2,0,6" Opacity="0">
+                            <StackPanel.RenderTransform>
+                                <TranslateTransform x:Name="DevPanelY" Y="0" />
+                            </StackPanel.RenderTransform>
+
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,0,0,6" />
 
                             <Grid MinHeight="34">
                                 <TextBlock x:Name="LblDevService" Text="Служба AerisService" VerticalAlignment="Center"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <TextBlock x:Name="ValDevService" Text="—" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right" FontSize="12.5" FontWeight="Medium"
-                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Ellipse x:Name="DotDevService" Width="6" Height="6" Fill="{DynamicResource BatteryGreenBrush}"
+                                             VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock x:Name="ValDevService" Text="—" VerticalAlignment="Center"
+                                               FontSize="12.5" FontWeight="Medium"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
                             </Grid>
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
@@ -450,7 +486,7 @@
                                 <TextBlock x:Name="LblDevAdapter" Text="Адаптер Bluetooth" VerticalAlignment="Center"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
                                 <TextBlock x:Name="ValDevAdapter" Text="—" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right" MaxWidth="200" TextTrimming="CharacterEllipsis"
+                                           HorizontalAlignment="Right" MaxWidth="205" TextTrimming="CharacterEllipsis"
                                            FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" />
                             </Grid>
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
@@ -467,48 +503,91 @@
                             <Grid MinHeight="34">
                                 <TextBlock x:Name="LblDevUsbIp" Text="Компонент usbip-win2" VerticalAlignment="Center"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <TextBlock x:Name="ValDevUsbIp" Text="—" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right" FontSize="12"
-                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Ellipse x:Name="DotDevUsbIp" Width="6" Height="6" Fill="{DynamicResource BatteryGreenBrush}"
+                                             VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock x:Name="ValDevUsbIp" Text="—" VerticalAlignment="Center"
+                                               FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                </StackPanel>
                             </Grid>
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                             <Grid MinHeight="34">
                                 <TextBlock x:Name="LblDevAap" Text="Канал AAP (PSM 0x1001)" VerticalAlignment="Center"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <TextBlock x:Name="ValDevAap" Text="—" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right" FontSize="12" FontWeight="Medium"
-                                           Foreground="{DynamicResource AccentBrush}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Ellipse x:Name="DotDevAap" Width="6" Height="6" Fill="{DynamicResource AccentBrush}"
+                                             VerticalAlignment="Center" Margin="0,0,6,0" />
+                                    <TextBlock x:Name="ValDevAap" Text="—" VerticalAlignment="Center"
+                                               FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentBrush}" />
+                                </StackPanel>
                             </Grid>
 
-                            <Grid Margin="0,10,0,8">
+                            <!-- Clean 3-action utility bar -->
+                            <Grid Margin="0,12,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="6" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Button x:Name="BtnDevRetry"
                                         Grid.Column="0"
                                         Style="{StaticResource AppleSecondaryButtonStyle}"
-                                        Content="Повторить подключение"
+                                        Content="Переподключить"
                                         FontSize="11.5"
                                         Padding="8,7"
                                         Click="OnDevRetryClick" />
                                 <Button x:Name="BtnDevLogs"
                                         Grid.Column="2"
                                         Style="{StaticResource AppleSecondaryButtonStyle}"
-                                        Content="Журнал службы"
+                                        Content="Журнал"
+                                        FontSize="11.5"
+                                        Padding="12,7"
+                                        Click="OnDevLogsClick" />
+                                <Button x:Name="BtnDevCopy"
+                                        Grid.Column="4"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Копировать отчёт"
                                         FontSize="11.5"
                                         Padding="8,7"
-                                        Click="OnDevLogsClick" />
+                                        Click="OnDevCopyClick" />
                             </Grid>
 
+                            <!-- Refined crimson recovery action pill -->
                             <Button x:Name="BtnDevRecover"
-                                    Style="{StaticResource AppleSecondaryButtonStyle}"
-                                    Content="Восстановить драйвер Bluetooth"
-                                    FontSize="12"
-                                    Padding="10,7"
-                                    Click="OnDevRecoverClick" />
+                                    Cursor="Hand"
+                                    FocusVisualStyle="{x:Null}"
+                                    Click="OnDevRecoverClick">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd"
+                                                CornerRadius="12"
+                                                Background="#1CFF453A"
+                                                BorderBrush="#36FF453A"
+                                                BorderThickness="0.8"
+                                                Padding="10,7.5">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="#2EFF453A" />
+                                            </Trigger>
+                                            <Trigger Property="IsPressed" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="#42FF453A" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <TextBlock x:Name="TxtDevRecover"
+                                           Text="Восстановить драйвер Bluetooth"
+                                           FontFamily="{DynamicResource AerisTextFont}"
+                                           FontSize="12"
+                                           FontWeight="Medium"
+                                           Foreground="#FFFF6961" />
+                            </Button>
 
                             <TextBlock x:Name="TxtDevFeedback"
                                        Text=""
@@ -518,6 +597,104 @@
                                        Margin="2,8,2,0"
                                        Visibility="Collapsed" />
                         </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 7. ABOUT AERIS (Developer, GitHub, Live Update Checker) -->
+                <TextBlock x:Name="HdrAboutApp" Text="О ПРИЛОЖЕНИИ" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
+                <Border Style="{StaticResource GlassCardStyle}" Padding="14,12,14,10">
+                    <StackPanel>
+                        <!-- App Identity Header -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="42" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Width="42" Height="42" CornerRadius="11"
+                                    Background="{DynamicResource SurfaceMutedBrush}"
+                                    BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="0.8">
+                                <Image x:Name="AboutAppIcon" Width="30" Height="30"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                <TextBlock Text="Aeris"
+                                           FontFamily="{DynamicResource AerisDisplayFont}"
+                                           FontSize="15.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="TxtAboutAppVersion"
+                                           Text="v2.3.0 • Windows 11"
+                                           FontFamily="{DynamicResource AerisTextFont}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           Margin="0,1,0,0" />
+                            </StackPanel>
+                            <Button x:Name="BtnCheckUpdates"
+                                    Grid.Column="3"
+                                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                                    Content="Проверить обновления"
+                                    FontSize="11.5"
+                                    Padding="10,6"
+                                    VerticalAlignment="Center"
+                                    Click="OnCheckUpdatesClick" />
+                        </Grid>
+
+                        <TextBlock x:Name="TxtUpdateStatus"
+                                   Text=""
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   Margin="2,0,2,8"
+                                   Cursor="Hand"
+                                   Visibility="Collapsed"
+                                   MouseLeftButtonUp="OnUpdateStatusClick" />
+
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Developer row -->
+                        <Grid Height="38" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnOpenDeveloperClick">
+                            <TextBlock x:Name="LblAboutAppDev" Text="Разработчик" VerticalAlignment="Center"
+                                       FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="Fuilex" VerticalAlignment="Center"
+                                           FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           Margin="0,0,7,0" />
+                                <Path Data="{StaticResource IconChevronRight}"
+                                      Stroke="{DynamicResource TertiaryTextBrush}"
+                                      StrokeThickness="2.0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="9.5" Height="9.5" Stretch="Uniform" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- GitHub repository row -->
+                        <Grid Height="38" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnOpenGitHubClick">
+                            <TextBlock Text="GitHub" VerticalAlignment="Center"
+                                       FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="github.com/Fuilex/Aeris" VerticalAlignment="Center"
+                                           FontSize="12.5" FontWeight="Medium"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           Margin="0,0,7,0" />
+                                <Path Data="{StaticResource IconChevronRight}"
+                                      Stroke="{DynamicResource TertiaryTextBrush}"
+                                      StrokeThickness="2.0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="9.5" Height="9.5" Stretch="Uniform" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- License row -->
+                        <Grid Height="36">
+                            <TextBlock x:Name="LblAboutAppLicense" Text="Лицензия" VerticalAlignment="Center"
+                                       FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBlock Text="GPL-3.0 • Open Source" VerticalAlignment="Center"
+                                       HorizontalAlignment="Right" FontSize="12.5"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>

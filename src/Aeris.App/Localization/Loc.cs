@@ -194,8 +194,10 @@ public sealed class Loc : INotifyPropertyChanged
     public string DevOriginalDriverLabel => T("Исходный драйвер", "Original Driver");
     public string DevUsbIpLabel => T("Компонент usbip-win2", "usbip-win2 Component");
     public string DevAapChannelLabel => T("Канал AAP (PSM 0x1001)", "AAP Channel (PSM 0x1001)");
-    public string DevBtnRetry => T("Повторить подключение", "Retry Connection");
-    public string DevBtnLogs => T("Журнал службы", "Service Log");
+    public string DevBtnRetry => T("Переподключить", "Reconnect");
+    public string DevBtnLogs => T("Журнал", "Logs");
+    public string DevBtnCopy => T("Копировать отчёт", "Copy Report");
+    public string DevCopiedHint => T("Диагностика скопирована в буфер обмена.", "Diagnostics copied to clipboard.");
     public string DevBtnRecover => T("Восстановить драйвер Bluetooth", "Restore Bluetooth Driver");
     public string DevStatusInstalled => T("Установлен", "Installed");
     public string DevStatusMissing => T("Не установлен", "Missing");
@@ -203,6 +205,16 @@ public sealed class Loc : INotifyPropertyChanged
     public string DevStatusDisconnected => T("Не подключён", "Disconnected");
     public string DevRecoveryNotFound => T("Утилита Aeris.Recovery.exe не найдена в папке программы.", "Aeris.Recovery.exe was not found in the application directory.");
     public string DevRetrySent => T("Запрос на переподключение отправлен службе AerisService.", "Reconnect request sent to AerisService.");
+
+    // About App (bottom of Settings)
+    public string SectionAboutApp => T("О ПРИЛОЖЕНИИ", "ABOUT AERIS");
+    public string AboutAppDeveloper => T("Разработчик", "Developer");
+    public string AboutAppLicense => T("Лицензия", "License");
+    public string AboutAppCheckUpdates => T("Проверить обновления", "Check for Updates");
+    public string AboutAppChecking => T("Проверка…", "Checking…");
+    public string AboutAppUpToDate => T("Установлена последняя версия", "You're up to date");
+    public string AboutAppUpdateAvailable => T("Доступно обновление", "Update available");
+    public string AboutAppUpdateFailed => T("Не удалось проверить обновления", "Could not check for updates");
 
     public string FormatModeLabel(ListeningMode mode) => mode switch
     {

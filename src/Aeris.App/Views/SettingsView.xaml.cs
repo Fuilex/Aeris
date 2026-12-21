@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Aeris.App.DesignSystem;
 using Aeris.App.Localization;
@@ -15,12 +18,24 @@ namespace Aeris.App.Views;
 
 public partial class SettingsView : UserControl
 {
+    private const string CurrentAppVersion = "2.3.0";
+    private const string GitHubRepoUrl = "https://github.com/Fuilex/Aeris";
+    private const string GitHubDevUrl = "https://github.com/Fuilex";
+    private const string GitHubLatestReleaseApi = "https://api.github.com/repos/Fuilex/Aeris/releases/latest";
+
+    private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromSeconds(6) };
+
     private AirPodsManager? _manager;
     private readonly DispatcherTimer _aapSliderDebounce;
+    private readonly SpringValue _devChevronAngle = new(0.0, 0.84, 0.24);
+    private readonly SpringValue _devPanelOpacity = new(0.0, 1.0, 0.22);
+    private readonly SpringValue _devPanelY = new(-6.0, 0.88, 0.24);
     private int? _pendingAdaptiveLevel;
     private int? _pendingToneVolume;
     private bool _isRecordingHotkey;
+    private bool _isDevOpen;
     private bool _isLoading;
+    private string? _latestReleaseUrl;
 
     public event EventHandler? BackRequested;
     public event EventHandler? LanguageChanged;
@@ -33,6 +48,16 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         SpringInteraction.AttachPressScale(BackButton, 0.96);
+
+        _devChevronAngle.Updated = (a, _) => DevChevronRotate.Angle = a;
+        _devPanelOpacity.Updated = (o, _) =>
+        {
+            double c = Math.Clamp(o, 0.0, 1.0);
+            DevDiagnosticsPanel.Opacity = c;
+            if (!_isDevOpen && c <= 0.02)
+                DevDiagnosticsPanel.Visibility = Visibility.Collapsed;
+        };
+        _devPanelY.Updated = (y, _) => DevPanelY.Y = y;
 
         _aapSliderDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         _aapSliderDebounce.Tick += async (_, _) =>
@@ -55,6 +80,22 @@ public partial class SettingsView : UserControl
     public void Bind(AirPodsManager manager)
     {
         _manager = manager;
+        string? iconPng = _manager.AssetManager.GetAppIconPngPath();
+        if (!string.IsNullOrEmpty(iconPng) && File.Exists(iconPng))
+        {
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = BitmapCacheOption.OnLoad;
+                bmp.UriSource = new Uri(iconPng, UriKind.Absolute);
+                bmp.DecodePixelWidth = 128;
+                bmp.EndInit();
+                bmp.Freeze();
+                AboutAppIcon.Source = bmp;
+            }
+            catch { }
+        }
         RefreshUI();
     }
 
@@ -127,7 +168,13 @@ public partial class SettingsView : UserControl
             LblDevAap.Text = loc.DevAapChannelLabel;
             BtnDevRetry.Content = loc.DevBtnRetry;
             BtnDevLogs.Content = loc.DevBtnLogs;
-            BtnDevRecover.Content = loc.DevBtnRecover;
+            BtnDevCopy.Content = loc.DevBtnCopy;
+            TxtDevRecover.Text = loc.DevBtnRecover;
+
+            HdrAboutApp.Text = loc.SectionAboutApp;
+            LblAboutAppDev.Text = loc.AboutAppDeveloper;
+            LblAboutAppLicense.Text = loc.AboutAppLicense;
+            BtnCheckUpdates.Content = loc.AboutAppCheckUpdates;
 
             ToggleAutoStart.IsChecked = s.AutoStart;
             ToggleStartMinimized.IsChecked = s.StartMinimized;
@@ -230,6 +277,22 @@ public partial class SettingsView : UserControl
         if (_manager is not null)
         {
             var diag = _manager.GetServiceDiagnostics();
+            var green = (Brush)Application.Current.Resources["BatteryGreenBrush"];
+            var amber = (Brush)Application.Current.Resources["BatteryAmberBrush"];
+            var red = (Brush)Application.Current.Resources["BatteryRedBrush"];
+            var accent = (Brush)Application.Current.Resources["AccentBrush"];
+
+            bool svcOk = diag.ServiceStatus == AerisServiceStatus.Running;
+            bool svcWarn = diag.ServiceStatus is AerisServiceStatus.Starting or AerisServiceStatus.NativeGuard or AerisServiceStatus.RestartRequired;
+            DotDevService.Fill = svcOk ? green : svcWarn ? amber : red;
+            DotDevUsbIp.Fill = diag.IsUsbIpInstalled ? green : red;
+            DotDevAap.Fill = diag.IsAapChannelConnected ? green : svcOk ? accent : red;
+
+            DevSummaryDot.Fill = diag.IsAapChannelConnected ? green : svcOk ? accent : svcWarn ? amber : red;
+            TxtDevSummary.Text = diag.IsAapChannelConnected
+                ? loc.DevStatusConnected
+                : loc.FormatServiceStatus(diag.ServiceStatus);
+
             ValDevService.Text = string.IsNullOrWhiteSpace(diag.ServiceDetail)
                 ? loc.FormatServiceStatus(diag.ServiceStatus)
                 : $"{loc.FormatServiceStatus(diag.ServiceStatus)} ({diag.ServiceDetail})";
@@ -591,13 +654,120 @@ public partial class SettingsView : UserControl
 
     private void OnToggleDevDiagnostics(object sender, MouseButtonEventArgs e)
     {
-        bool open = DevDiagnosticsPanel.Visibility != Visibility.Visible;
-        DevDiagnosticsPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        TxtDevChevron.Text = open ? "⌄" : "›";
-        if (open && _manager is not null)
+        _isDevOpen = !_isDevOpen;
+        if (_isDevOpen)
         {
-            RefreshAboutSection(_manager.CurrentState);
+            DevDiagnosticsPanel.Visibility = Visibility.Visible;
+            if (_manager is not null)
+                RefreshAboutSection(_manager.CurrentState);
         }
+
+        if (SpringScheduler.ShouldReduceMotion)
+        {
+            _devChevronAngle.SnapTo(_isDevOpen ? 90.0 : 0.0);
+            _devPanelOpacity.SnapTo(_isDevOpen ? 1.0 : 0.0);
+            _devPanelY.SnapTo(0.0);
+            DevDiagnosticsPanel.Visibility = _isDevOpen ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else
+        {
+            _devChevronAngle.SetTarget(_isDevOpen ? 90.0 : 0.0);
+            if (_isDevOpen) _devPanelY.SnapTo(-6.0);
+            _devPanelOpacity.SetTarget(_isDevOpen ? 1.0 : 0.0);
+            _devPanelY.SetTarget(_isDevOpen ? 0.0 : -4.0);
+        }
+    }
+
+    private void OnDevCopyClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        var diag = _manager.GetServiceDiagnostics();
+        var st = _manager.CurrentState;
+        string report =
+            $"Aeris v{CurrentAppVersion} ({Environment.OSVersion})\n" +
+            $"Device: {st.FriendlyName} ({st.ResolvedModel}, FW={st.FirmwareVersion ?? "n/a"}, VID=0x{st.VendorId:X4}, PID=0x{st.ProductId:X4})\n" +
+            $"Service: {diag.ServiceStatus} ({diag.ServiceDetail})\n" +
+            $"Adapter: {diag.AdapterFriendlyName} [{diag.AdapterInstanceId}]\n" +
+            $"Original Driver: {diag.OriginalDriverInf}\n" +
+            $"usbip-win2: {(diag.IsUsbIpInstalled ? "Installed" : "Missing")}\n" +
+            $"AAP Channel: {(diag.IsAapChannelConnected ? "Connected" : $"Disconnected ({diag.LastAapError})")}";
+        try
+        {
+            Clipboard.SetText(report);
+            TxtDevFeedback.Text = Loc.Current.DevCopiedHint;
+            TxtDevFeedback.Visibility = Visibility.Visible;
+        }
+        catch { }
+    }
+
+    private void OnOpenDeveloperClick(object sender, MouseButtonEventArgs e) => OpenUrl(GitHubDevUrl);
+    private void OnOpenGitHubClick(object sender, MouseButtonEventArgs e) => OpenUrl(GitHubRepoUrl);
+
+    private void OnUpdateStatusClick(object sender, MouseButtonEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(_latestReleaseUrl))
+            OpenUrl(_latestReleaseUrl);
+    }
+
+    private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e)
+    {
+        var loc = Loc.Current;
+        BtnCheckUpdates.IsEnabled = false;
+        BtnCheckUpdates.Content = loc.AboutAppChecking;
+        TxtUpdateStatus.Visibility = Visibility.Collapsed;
+        _latestReleaseUrl = null;
+
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, GitHubLatestReleaseApi);
+            req.Headers.UserAgent.ParseAdd($"Aeris/{CurrentAppVersion}");
+            req.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using var resp = await UpdateHttp.SendAsync(req);
+            resp.EnsureSuccessStatusCode();
+            string json = await resp.Content.ReadAsStringAsync();
+
+            using var doc = JsonDocument.Parse(json);
+            string tag = doc.RootElement.TryGetProperty("tag_name", out var tagEl) ? (tagEl.GetString() ?? string.Empty) : string.Empty;
+            string htmlUrl = doc.RootElement.TryGetProperty("html_url", out var urlEl) ? (urlEl.GetString() ?? GitHubRepoUrl) : GitHubRepoUrl;
+            string cleanTag = tag.TrimStart('v', 'V');
+
+            bool hasNewer = Version.TryParse(cleanTag, out var remoteVer) &&
+                            Version.TryParse(CurrentAppVersion, out var localVer) &&
+                            remoteVer > localVer;
+
+            if (hasNewer)
+            {
+                _latestReleaseUrl = htmlUrl;
+                TxtUpdateStatus.Text = $"{loc.AboutAppUpdateAvailable}: {tag} →";
+                TxtUpdateStatus.Foreground = (Brush)Application.Current.Resources["AccentBrush"];
+            }
+            else
+            {
+                TxtUpdateStatus.Text = $"{loc.AboutAppUpToDate} (v{CurrentAppVersion})";
+                TxtUpdateStatus.Foreground = (Brush)Application.Current.Resources["BatteryGreenBrush"];
+            }
+            TxtUpdateStatus.Visibility = Visibility.Visible;
+        }
+        catch
+        {
+            TxtUpdateStatus.Text = loc.AboutAppUpdateFailed;
+            TxtUpdateStatus.Foreground = (Brush)Application.Current.Resources["SecondaryTextBrush"];
+            TxtUpdateStatus.Visibility = Visibility.Visible;
+        }
+        finally
+        {
+            BtnCheckUpdates.IsEnabled = true;
+            BtnCheckUpdates.Content = Loc.Current.AboutAppCheckUpdates;
+        }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch { }
     }
 
     private async void OnDevRetryClick(object sender, RoutedEventArgs e)
