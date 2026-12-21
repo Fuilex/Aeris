@@ -7,8 +7,8 @@ using Aeris.App.Controls;
 namespace Aeris.App.Motion;
 
 /// <summary>
-/// Attached 60–240 Hz Apple-style spring momentum & subtle rubber-band overscroll behavior
-/// for WPF ScrollViewers. Driven by our native VSync SpringValue engine with zero per-frame allocations
+/// Attached 60–240 Hz smooth critically-damped spring scroll behavior for WPF ScrollViewers.
+/// Driven by our native VSync SpringValue engine with zero edge jitter, zero per-frame allocations,
 /// and instant opt-out via GlobalEnabled (Settings -> Smooth Scrolling) or Reduce Motion.
 /// </summary>
 public static class SmoothSpringScrollBehavior
@@ -55,8 +55,6 @@ public static class SmoothSpringScrollBehavior
     {
         private readonly ScrollViewer _sv;
         private readonly SpringValue _offsetSpring;
-        private readonly SpringValue _overscrollSpring;
-        private TranslateTransform? _overscrollTransform;
         private double _targetOffset;
         private bool _isUpdatingScroll;
         private bool _detached;
@@ -66,19 +64,10 @@ public static class SmoothSpringScrollBehavior
             _sv = sv;
             _targetOffset = sv.VerticalOffset;
 
-            // High-FPS critically-smooth spring (damping 0.94, response 0.22s): buttery momentum, zero jitter
-            _offsetSpring = new SpringValue(_targetOffset, dampingRatio: 0.94, response: 0.22)
-            {
-                Updated = (val, _) => ApplyScrollOffset(val),
-                Settled = () => ApplyScrollOffset(_offsetSpring.Value)
-            };
-
-            // Subtle iOS / macOS rubber-band bounce when wheeling past top or bottom edge
-            _overscrollSpring = new SpringValue(0.0, dampingRatio: 0.76, response: 0.28)
-            {
-                Updated = (val, _) => ApplyOverscroll(val),
-                Settled = () => ApplyOverscroll(0.0)
-            };
+            // Critically-smooth high-FPS spring (damping 0.96, response 0.21s): buttery glide, zero overshoot/jitter
+            _offsetSpring = new SpringValue(_targetOffset, dampingRatio: 0.96, response: 0.21);
+            _offsetSpring.Updated = (val, _) => ApplyScrollOffset(val);
+            _offsetSpring.Settled = () => ApplyScrollOffset(_targetOffset);
 
             _sv.PreviewMouseWheel += OnPreviewMouseWheel;
             _sv.ScrollChanged += OnScrollChanged;
@@ -93,22 +82,18 @@ public static class SmoothSpringScrollBehavior
             _sv.ScrollChanged -= OnScrollChanged;
             _sv.Unloaded -= OnUnloaded;
             _offsetSpring.SnapTo(_sv.VerticalOffset);
-            _overscrollSpring.SnapTo(0.0);
-            ApplyOverscroll(0.0);
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
-            _offsetSpring.SnapTo(_sv.VerticalOffset);
-            _overscrollSpring.SnapTo(0.0);
-            ApplyOverscroll(0.0);
+            _targetOffset = _sv.VerticalOffset;
+            _offsetSpring.SnapTo(_targetOffset);
         }
 
         private void OnScrollChanged(object sender, ScrollChangedEventArgs e)
         {
             if (_isUpdatingScroll) return;
 
-            // User dragged the scrollbar thumb or layout changed — keep spring synchronized cleanly
             double current = _sv.VerticalOffset;
             double max = _sv.ScrollableHeight;
             if (Math.Abs(current - _offsetSpring.Value) > 0.75)
@@ -128,7 +113,6 @@ public static class SmoothSpringScrollBehavior
             if (!GlobalEnabled || SpringScheduler.ShouldReduceMotion)
                 return;
 
-            // Let interactive controls with their own wheel handlers (e.g. Equalizer graph, open ComboBox) keep focus
             if (IsInsideWheelConsumer(e.OriginalSource as DependencyObject))
                 return;
 
@@ -144,57 +128,15 @@ public static class SmoothSpringScrollBehavior
                 _offsetSpring.SnapTo(_targetOffset);
             }
 
-            // Responsive macOS-style scroll distance (~84 DIP per standard 120-delta notch)
             double deltaDip = -(e.Delta / 120.0) * 84.0;
-            double desired = _targetOffset + deltaDip;
+            double next = Math.Clamp(_targetOffset + deltaDip, 0.0, max);
 
-            if (desired < 0.0)
-            {
-                _targetOffset = 0.0;
-                double kick = Math.Clamp(-desired * 0.16, 4.0, 18.0);
-                TriggerRubberBand(kick);
-            }
-            else if (desired > max)
-            {
-                _targetOffset = max;
-                double kick = -Math.Clamp((desired - max) * 0.16, 4.0, 18.0);
-                TriggerRubberBand(kick);
-            }
-            else
-            {
-                _targetOffset = desired;
-            }
+            // Already cleanly at top or bottom edge — stay rock-solid with zero twitch
+            if (Math.Abs(next - _targetOffset) < 0.01 && Math.Abs(_sv.VerticalOffset - next) < 0.5)
+                return;
 
+            _targetOffset = next;
             _offsetSpring.SetTarget(_targetOffset);
-        }
-
-        private void TriggerRubberBand(double kickDip)
-        {
-            EnsureOverscrollTransform();
-            double next = Math.Clamp(_overscrollSpring.Value + kickDip, -20.0, 20.0);
-            _overscrollSpring.SnapTo(next);
-            _overscrollSpring.SetTarget(0.0);
-        }
-
-        private void EnsureOverscrollTransform()
-        {
-            if (_overscrollTransform is not null) return;
-            if (_sv.Content is not FrameworkElement fe) return;
-
-            if (fe.RenderTransform is TranslateTransform tt && !tt.IsFrozen)
-            {
-                _overscrollTransform = tt;
-            }
-            else if (fe.RenderTransform is TransformGroup tg && !tg.IsFrozen)
-            {
-                _overscrollTransform = new TranslateTransform();
-                tg.Children.Add(_overscrollTransform);
-            }
-            else
-            {
-                _overscrollTransform = new TranslateTransform();
-                fe.RenderTransform = _overscrollTransform;
-            }
         }
 
         private void ApplyScrollOffset(double value)
@@ -210,12 +152,6 @@ public static class SmoothSpringScrollBehavior
             {
                 _isUpdatingScroll = false;
             }
-        }
-
-        private void ApplyOverscroll(double y)
-        {
-            if (_overscrollTransform is not null)
-                _overscrollTransform.Y = Math.Abs(y) < 0.05 ? 0.0 : y;
         }
 
         private static bool IsInsideWheelConsumer(DependencyObject? src)
