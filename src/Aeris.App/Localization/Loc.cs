@@ -144,6 +144,10 @@ public sealed class Loc : INotifyPropertyChanged
     public string AdaptiveMoreNoise => T("Громче", "More");
     public string ToneVolumeLabel => T("Громкость системных звуков", "Tone Volume");
     public string HotkeysLabel => T("Горячая клавиша режима", "Mode Cycle Hotkey");
+    public string HotkeyPressKeys => T("Нажмите клавиши…", "Press shortcut…");
+    public string HotkeyDisabled => T("Откл.", "Off");
+    public string HotkeyHint => T("Esc — отмена • Backspace — отключить", "Esc to cancel • Backspace to clear");
+    public string HotkeyConflictHint => T("Комбинация занята другой программой", "Shortcut is already in use by another app");
 
     // Audio & Find My (real iPhone AirPods tools)
     public string SectionAudioFindMy => T("АУДИО И ПОИСК", "AUDIO & FIND MY");

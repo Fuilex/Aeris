@@ -16,16 +16,22 @@ public sealed record VolumeState(float Level, bool IsMuted, bool IsAvailable, st
 /// Controls volume strictly on the connected AirPods render endpoint matched by
 /// PKEY_Device_ContainerId so external desktop speakers are never modified.
 /// </summary>
-public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClient, CoreAudioInterop.IAudioEndpointVolumeCallback, IDisposable
+public sealed class AudioEndpointService :
+    CoreAudioInterop.IMMNotificationClient,
+    CoreAudioInterop.IAudioEndpointVolumeCallback,
+    CoreAudioInterop.IAudioSessionNotification,
+    IDisposable
 {
     private static readonly Guid AudioEndpointVolumeIid = new("5CDF2C82-841E-4546-9722-0CF74078229A");
     private static readonly Guid AerisVolumeContext = new("C8E51A12-7E91-4B3C-9E3A-1D02F870B521");
 
     private CoreAudioInterop.IMMDeviceEnumerator? _enumerator;
     private CoreAudioInterop.IAudioEndpointVolume? _activeVolume;
+    private CoreAudioInterop.IAudioSessionManager2? _activeSessionManager;
     private Guid _targetContainerId;
     private string? _targetDeviceName;
     private string? _activeEndpointName;
+    private float _stereoBalance;
     private readonly object _gate = new();
     private CancellationTokenSource? _findMyCts;
     private bool _disposed;
@@ -303,52 +309,138 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
     {
         lock (_gate)
         {
-            if (_activeVolume is null) return 0f;
-            try
-            {
-                if (_activeVolume.GetChannelCount(out uint ch) != 0 || ch < 2) return 0f;
-                if (_activeVolume.GetChannelVolumeLevelScalar(0, out float l) != 0 ||
-                    _activeVolume.GetChannelVolumeLevelScalar(1, out float r) != 0)
-                    return 0f;
-
-                float max = MathF.Max(l, r);
-                if (max <= 0.001f) return 0f;
-                return Math.Clamp((r - l) / max, -1f, 1f);
-            }
-            catch
-            {
-                return 0f;
-            }
+            return _stereoBalance;
         }
     }
 
     /// <summary>
-    /// Sets Left-Right stereo audio balance on the connected AirPods endpoint (-1.0 = Left, 0.0 = Center, +1.0 = Right),
-    /// preserving the active master volume ceiling (matching iOS Accessibility -> Audio Balance).
+    /// Sets Left-Right stereo audio balance on the connected AirPods endpoint (-1.0 = Left, 0.0 = Center, +1.0 = Right).
+    /// Applies per-channel gain through WASAPI IChannelAudioVolume across all active & newly created audio sessions
+    /// on the AirPods render endpoint — works reliably on Bluetooth A2DP Absolute Volume headsets where hardware
+    /// IAudioEndpointVolume only exposes a single master volume channel!
     /// </summary>
     public bool SetStereoBalance(float balance)
     {
         float b = Math.Clamp(balance, -1f, 1f);
         lock (_gate)
         {
-            if (_activeVolume is null) return false;
+            _stereoBalance = b;
+            bool applied = ApplySessionBalanceLocked(b);
+
+            // Also ensure hardware endpoint channels stay balanced with master volume so there's no double-attenuation
+            if (!applied && _activeVolume is not null)
+            {
+                try
+                {
+                    if (_activeVolume.GetChannelCount(out uint ch) == 0 && ch >= 2)
+                    {
+                        _activeVolume.GetMasterVolumeLevelScalar(out float master);
+                        float ceiling = Math.Clamp(master, 0.05f, 1f);
+                        float leftScalar = b > 0f ? ceiling * (1f - b) : ceiling;
+                        float rightScalar = b < 0f ? ceiling * (1f + b) : ceiling;
+                        Guid ctx = AerisVolumeContext;
+                        _activeVolume.SetChannelVolumeLevelScalar(0, Math.Clamp(leftScalar, 0f, 1f), ref ctx);
+                        _activeVolume.SetChannelVolumeLevelScalar(1, Math.Clamp(rightScalar, 0f, 1f), ref ctx);
+                        applied = true;
+                    }
+                }
+                catch { }
+            }
+
+            return applied;
+        }
+    }
+
+    private bool ApplySessionBalanceLocked(float balance)
+    {
+        if (_activeSessionManager is null) return false;
+        try
+        {
+            if (_activeSessionManager.GetSessionEnumerator(out var enumerator) != 0 || enumerator is null)
+                return false;
+
             try
             {
-                if (_activeVolume.GetChannelCount(out uint ch) != 0 || ch < 2) return false;
-                _activeVolume.GetMasterVolumeLevelScalar(out float master);
-                float ceiling = Math.Clamp(master, 0.05f, 1f);
-                float leftScalar = b > 0f ? ceiling * (1f - b) : ceiling;
-                float rightScalar = b < 0f ? ceiling * (1f + b) : ceiling;
+                if (enumerator.GetCount(out int count) != 0)
+                    return false;
+
+                float leftGain = balance > 0f ? Math.Clamp(1f - balance, 0f, 1f) : 1f;
+                float rightGain = balance < 0f ? Math.Clamp(1f + balance, 0f, 1f) : 1f;
                 Guid ctx = AerisVolumeContext;
-                _activeVolume.SetChannelVolumeLevelScalar(0, Math.Clamp(leftScalar, 0f, 1f), ref ctx);
-                _activeVolume.SetChannelVolumeLevelScalar(1, Math.Clamp(rightScalar, 0f, 1f), ref ctx);
-                return true;
+                bool anyApplied = false;
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (enumerator.GetSession(i, out var session) != 0 || session is null)
+                        continue;
+
+                    try
+                    {
+                        if (ApplyBalanceToSessionControl(session, leftGain, rightGain, ref ctx))
+                            anyApplied = true;
+                    }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(session);
+                    }
+                }
+
+                // Return true even if 0 apps are currently playing — OnSessionCreated will apply it as soon as audio starts!
+                return anyApplied || count == 0;
             }
-            catch
+            finally
             {
-                return false;
+                Marshal.ReleaseComObject(enumerator);
             }
         }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool ApplyBalanceToSessionControl(
+        CoreAudioInterop.IAudioSessionControl session,
+        float leftGain,
+        float rightGain,
+        ref Guid ctx)
+    {
+        try
+        {
+            if (session is CoreAudioInterop.IChannelAudioVolume chVol)
+            {
+                if (chVol.GetChannelCount(out uint chCount) == 0 && chCount >= 2)
+                {
+                    float[] gains = new float[chCount];
+                    gains[0] = leftGain;
+                    gains[1] = rightGain;
+                    for (uint c = 2; c < chCount; c++)
+                        gains[c] = MathF.Max(leftGain, rightGain);
+                    return chVol.SetAllVolumes(chCount, gains, ref ctx) == 0;
+                }
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    int CoreAudioInterop.IAudioSessionNotification.OnSessionCreated(CoreAudioInterop.IAudioSessionControl newSession)
+    {
+        if (newSession is null) return 0;
+        try
+        {
+            float b;
+            lock (_gate) b = _stereoBalance;
+            if (MathF.Abs(b) >= 0.005f)
+            {
+                float leftGain = b > 0f ? Math.Clamp(1f - b, 0f, 1f) : 1f;
+                float rightGain = b < 0f ? Math.Clamp(1f + b, 0f, 1f) : 1f;
+                Guid ctx = AerisVolumeContext;
+                ApplyBalanceToSessionControl(newSession, leftGain, rightGain, ref ctx);
+            }
+        }
+        catch { }
+        return 0;
     }
 
     public void StopFindMyChime()
@@ -628,6 +720,21 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
                 CurrentState = new VolumeState(Math.Clamp(level, 0f, 1f), muted, true, name);
                 RaiseChanged(CurrentState);
             }
+
+            // Also activate IAudioSessionManager2 for reliable per-channel stereo balance (works on A2DP Bluetooth!)
+            try
+            {
+                Guid smIid = CoreAudioInterop.IID_IAudioSessionManager2;
+                if (device.Activate(ref smIid, CoreAudioInterop.CLSCTX_ALL, IntPtr.Zero, out object smObj) == 0 &&
+                    smObj is CoreAudioInterop.IAudioSessionManager2 sm)
+                {
+                    _activeSessionManager = sm;
+                    _activeSessionManager.RegisterSessionNotification(this);
+                    if (MathF.Abs(_stereoBalance) >= 0.005f)
+                        ApplySessionBalanceLocked(_stereoBalance);
+                }
+            }
+            catch { }
         }
         catch
         {
@@ -778,6 +885,16 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
 
     private void DetachVolumeLocked()
     {
+        if (_activeSessionManager is not null)
+        {
+            try
+            {
+                _activeSessionManager.UnregisterSessionNotification(this);
+                Marshal.ReleaseComObject(_activeSessionManager);
+            }
+            catch { }
+            _activeSessionManager = null;
+        }
         if (_activeVolume is null) return;
         try
         {
@@ -830,6 +947,7 @@ public sealed class AudioEndpointService : CoreAudioInterop.IMMNotificationClien
     {
         if (_disposed) return;
         _disposed = true;
+        StopFindMyChime();
         lock (_gate)
         {
             DetachVolumeLocked();

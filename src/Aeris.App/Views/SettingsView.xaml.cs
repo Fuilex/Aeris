@@ -19,6 +19,8 @@ public partial class SettingsView : UserControl
     private readonly DispatcherTimer _aapSliderDebounce;
     private int? _pendingAdaptiveLevel;
     private int? _pendingToneVolume;
+    private bool _pendingBalanceSave;
+    private bool _isRecordingHotkey;
     private bool _isLoading;
 
     public event EventHandler? BackRequested;
@@ -26,6 +28,7 @@ public partial class SettingsView : UserControl
     public event EventHandler? StyleRequested;
     public event EventHandler? EqualizerRequested;
     public event EventHandler? ReplayWelcomeRequested;
+    public event Func<bool>? HotkeysChanged;
 
     public SettingsView()
     {
@@ -46,6 +49,11 @@ public partial class SettingsView : UserControl
             {
                 _pendingToneVolume = null;
                 await _manager.SetChimeVolumeAsync(v);
+            }
+            if (_pendingBalanceSave)
+            {
+                _pendingBalanceSave = false;
+                _manager.SaveSettings();
             }
         };
     }
@@ -96,7 +104,8 @@ public partial class SettingsView : UserControl
             LblToneVolume.Text = loc.ToneVolumeLabel;
             LblSettingsEqualizer.Text = loc.EqualizerTitle;
             LblHotkey.Text = loc.HotkeysLabel;
-            TxtHotkeyValue.Text = s.Hotkeys.CycleListeningMode;
+            if (!_isRecordingHotkey)
+                UpdateHotkeyButtonVisual(s.Hotkeys.CycleListeningMode);
 
             HdrAudioFindMy.Text = loc.SectionAudioFindMy;
             LblAudioBalance.Text = loc.AudioBalanceLabel;
@@ -356,7 +365,167 @@ public partial class SettingsView : UserControl
         float bal = (float)(raw / 100.0);
         TxtAudioBalanceVal.Text = FormatBalanceText(bal);
         _manager.SetAudioBalance(bal);
+        _pendingBalanceSave = true;
+        _aapSliderDebounce.Stop();
+        _aapSliderDebounce.Start();
     }
+
+    private void UpdateHotkeyButtonVisual(string? gesture)
+    {
+        var loc = Loc.Current;
+        if (_isRecordingHotkey)
+        {
+            BtnHotkeyRecord.Content = loc.HotkeyPressKeys;
+            BtnHotkeyRecord.Background = (Brush)Application.Current.Resources["AccentBrush"];
+            BtnHotkeyRecord.Foreground = Brushes.White;
+            TxtHotkeyHint.Text = loc.HotkeyHint;
+            TxtHotkeyHint.Foreground = (Brush)Application.Current.Resources["SecondaryTextBrush"];
+            TxtHotkeyHint.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            BtnHotkeyRecord.Content = string.IsNullOrWhiteSpace(gesture) ? loc.HotkeyDisabled : gesture;
+            BtnHotkeyRecord.ClearValue(BackgroundProperty);
+            BtnHotkeyRecord.ClearValue(ForegroundProperty);
+        }
+    }
+
+    private void OnHotkeyRecordClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        _isRecordingHotkey = !_isRecordingHotkey;
+        if (_isRecordingHotkey)
+        {
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+            BtnHotkeyRecord.Focus();
+            Keyboard.Focus(BtnHotkeyRecord);
+        }
+        else
+        {
+            TxtHotkeyHint.Visibility = Visibility.Collapsed;
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+        }
+    }
+
+    private void OnHotkeyLostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (!_isRecordingHotkey || _manager is null) return;
+        _isRecordingHotkey = false;
+        TxtHotkeyHint.Visibility = Visibility.Collapsed;
+        UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+    }
+
+    private void OnHotkeyPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (!_isRecordingHotkey || _manager is null) return;
+        e.Handled = true;
+
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+
+        // Ignore pure modifier presses until main key arrives
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
+            or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            return;
+        }
+
+        if (key == Key.Escape)
+        {
+            _isRecordingHotkey = false;
+            TxtHotkeyHint.Visibility = Visibility.Collapsed;
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+            return;
+        }
+
+        if (key is Key.Back or Key.Delete)
+        {
+            _isRecordingHotkey = false;
+            _manager.Settings.Hotkeys.CycleListeningMode = string.Empty;
+            _manager.SaveSettings();
+            HotkeysChanged?.Invoke();
+            TxtHotkeyHint.Visibility = Visibility.Collapsed;
+            UpdateHotkeyButtonVisual(string.Empty);
+            return;
+        }
+
+        string? keyName = FormatWpfKeyName(key);
+        if (string.IsNullOrEmpty(keyName)) return;
+
+        var mods = Keyboard.Modifiers;
+        bool isFunctionKey = key is >= Key.F1 and <= Key.F24;
+        // Require at least one modifier for regular keys (letters/digits/space) so typing isn't hijacked; F1..F24 allowed standalone!
+        if (mods == ModifierKeys.None && !isFunctionKey)
+            return;
+
+        var parts = new List<string>(4);
+        if ((mods & ModifierKeys.Control) != 0) parts.Add("Ctrl");
+        if ((mods & ModifierKeys.Alt) != 0) parts.Add("Alt");
+        if ((mods & ModifierKeys.Shift) != 0) parts.Add("Shift");
+        if ((mods & ModifierKeys.Windows) != 0) parts.Add("Win");
+        parts.Add(keyName);
+
+        string gesture = string.Join("+", parts);
+        if (!GlobalHotkeyService.IsValidGesture(gesture))
+            return;
+
+        string prevGesture = _manager.Settings.Hotkeys.CycleListeningMode;
+        _manager.Settings.Hotkeys.CycleListeningMode = gesture;
+        bool registered = HotkeysChanged?.Invoke() ?? true;
+
+        _isRecordingHotkey = false;
+        if (registered)
+        {
+            _manager.SaveSettings();
+            TxtHotkeyHint.Visibility = Visibility.Collapsed;
+            UpdateHotkeyButtonVisual(gesture);
+        }
+        else
+        {
+            // Restore previous working shortcut and inform the user cleanly
+            _manager.Settings.Hotkeys.CycleListeningMode = prevGesture;
+            HotkeysChanged?.Invoke();
+            UpdateHotkeyButtonVisual(prevGesture);
+            TxtHotkeyHint.Text = Loc.Current.HotkeyConflictHint;
+            TxtHotkeyHint.Foreground = (Brush)Application.Current.Resources["BatteryRedBrush"];
+            TxtHotkeyHint.Visibility = Visibility.Visible;
+        }
+    }
+
+    private static string? FormatWpfKeyName(Key key) => key switch
+    {
+        >= Key.A and <= Key.Z => key.ToString(),
+        >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
+        >= Key.NumPad0 and <= Key.NumPad9 => $"Num{key - Key.NumPad0}",
+        >= Key.F1 and <= Key.F24 => key.ToString(),
+        Key.Space => "Space",
+        Key.Tab => "Tab",
+        Key.Insert => "Insert",
+        Key.Home => "Home",
+        Key.End => "End",
+        Key.PageUp => "PageUp",
+        Key.PageDown => "PageDown",
+        Key.Up => "Up",
+        Key.Down => "Down",
+        Key.Left => "Left",
+        Key.Right => "Right",
+        Key.Pause => "Pause",
+        Key.Add => "Num+",
+        Key.Subtract => "Num-",
+        Key.Multiply => "Num*",
+        Key.Divide => "Num/",
+        Key.OemMinus => "-",
+        Key.OemPlus => "=",
+        Key.OemOpenBrackets => "[",
+        Key.Oem6 => "]",
+        Key.Oem1 => ";",
+        Key.OemQuotes => "'",
+        Key.OemComma => ",",
+        Key.OemPeriod => ".",
+        Key.OemQuestion => "/",
+        Key.Oem3 => "`",
+        Key.Oem5 => "\\",
+        _ => null
+    };
 
     private static string FormatBalanceText(float bal)
     {

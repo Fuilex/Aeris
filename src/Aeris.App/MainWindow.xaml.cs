@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly Func<TrayAnchorRect?> _anchorProvider;
     private readonly Action _showPopupAction;
     private readonly Action? _showWelcomeAction;
+    private readonly Func<bool>? _reloadHotkeysAction;
 
     // GPU-composited real-time springs (zero layout thrashing at 60-240Hz)
     private readonly SpringValue _heroScale = new(1.0, 0.88, 0.28);
@@ -69,13 +70,15 @@ public partial class MainWindow : Window
         AirPodsManager manager,
         Func<TrayAnchorRect?> anchorProvider,
         Action showPopupAction,
-        Action? showWelcomeAction = null)
+        Action? showWelcomeAction = null,
+        Func<bool>? reloadHotkeysAction = null)
     {
         InitializeComponent();
         _manager = manager;
         _anchorProvider = anchorProvider;
         _showPopupAction = showPopupAction;
         _showWelcomeAction = showWelcomeAction;
+        _reloadHotkeysAction = reloadHotkeysAction;
 
         ModeBar.SetAssetManager(_manager.AssetManager);
         RingSingle.SetRingSize(72, 42, 5.4);
@@ -113,6 +116,7 @@ public partial class MainWindow : Window
             NavigateToSettings(false);
             _showWelcomeAction?.Invoke();
         };
+        SettingsPanel.HotkeysChanged += () => _reloadHotkeysAction?.Invoke() ?? true;
 
         StylePanel.Bind(_manager);
         StylePanel.BackRequested += (_, _) => NavigateToStyle(false);

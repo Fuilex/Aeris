@@ -106,6 +106,8 @@ public sealed class AirPodsManager : IDisposable
 
         AerisClientLog.Info("mgr", $"StartAsync pid={Environment.ProcessId} elevated={Environment.IsPrivilegedProcess}");
         _audioService.Initialize();
+        if (Math.Abs(_settings.AudioBalance) >= 0.01)
+            _audioService.SetStereoBalance((float)Math.Clamp(_settings.AudioBalance, -1.0, 1.0));
         await _bluetoothService.InitializeAsync().ConfigureAwait(false);
         _serviceMonitor.Start();
         _aapClient.UpdateServiceAvailability(_serviceMonitor.Status);
@@ -848,8 +850,15 @@ public sealed class AirPodsManager : IDisposable
         return false;
     }
 
-    public float GetAudioBalance() => IsDemoMode ? 0f : _audioService.GetStereoBalance();
-    public bool SetAudioBalance(float balance) => IsDemoMode || _audioService.SetStereoBalance(balance);
+    public float GetAudioBalance() =>
+        IsDemoMode ? (float)Math.Clamp(_settings.AudioBalance, -1.0, 1.0) : _audioService.GetStereoBalance();
+
+    public bool SetAudioBalance(float balance)
+    {
+        float clamped = Math.Clamp(balance, -1f, 1f);
+        _settings.AudioBalance = Math.Round(clamped, 3);
+        return IsDemoMode || _audioService.SetStereoBalance(clamped);
+    }
     public bool IsFindMyPlaying => _audioService.IsFindMyPlaying;
     public Task StartFindMySoundAsync(FindMyChannel channel) =>
         IsDemoMode ? Task.CompletedTask : _audioService.PlayFindMyChimeAsync(channel);

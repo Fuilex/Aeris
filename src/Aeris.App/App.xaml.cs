@@ -129,7 +129,8 @@ public partial class App : Application
             _manager,
             () => _tray.GetIconRect(),
             ShowConnectionPopupNow,
-            ShowWelcomeWindow);
+            ShowWelcomeWindow,
+            RegisterHotkeys);
 
         // Initialize HWND before attaching tray & global hotkeys
         var helper = new WindowInteropHelper(_mainWindow);
@@ -227,13 +228,16 @@ public partial class App : Application
         _welcomeWindow.Activate();
     }
 
-    private void RegisterHotkeys()
+    private bool RegisterHotkeys()
     {
-        if (_hotkeys is null || _manager is null) return;
+        if (_hotkeys is null || _manager is null) return false;
         _hotkeys.UnregisterAll();
-        _hotkeys.TryRegister(_manager.Settings.Hotkeys.CycleListeningMode, () => _ = _manager.CycleListeningModeAsync());
+        string cycle = _manager.Settings.Hotkeys.CycleListeningMode;
+        bool cycleOk = string.IsNullOrWhiteSpace(cycle) ||
+            _hotkeys.TryRegister(cycle, () => _ = _manager.CycleListeningModeAsync());
         _hotkeys.TryRegister(_manager.Settings.Hotkeys.ToggleMute, () => _manager.ToggleMute());
         _hotkeys.TryRegister(_manager.Settings.Hotkeys.ToggleConnect, () => _ = _manager.ConnectOrOpenSettingsAsync());
+        return cycleOk;
     }
 
     private void ShowConnectionPopupNow() => ShowConnectionPopup(_manager!.CurrentState);

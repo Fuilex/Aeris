@@ -117,6 +117,7 @@ public sealed class GlobalHotkeyService : IDisposable
     private const uint MOD_ALT = 0x0001;
     private const uint MOD_CONTROL = 0x0002;
     private const uint MOD_SHIFT = 0x0004;
+    private const uint MOD_WIN = 0x0008;
     private const uint MOD_NOREPEAT = 0x4000;
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -130,6 +131,9 @@ public sealed class GlobalHotkeyService : IDisposable
     private int _nextId = 9000;
 
     public void AttachWindow(IntPtr hwnd) => _hwnd = hwnd;
+
+    public static bool IsValidGesture(string? gesture) =>
+        !string.IsNullOrWhiteSpace(gesture) && ParseGesture(gesture, out _, out _);
 
     public bool TryRegister(string gesture, Action callback)
     {
@@ -175,7 +179,8 @@ public sealed class GlobalHotkeyService : IDisposable
         var parts = gesture.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         foreach (var part in parts)
         {
-            switch (part.ToUpperInvariant())
+            string upper = part.ToUpperInvariant();
+            switch (upper)
             {
                 case "CTRL":
                 case "CONTROL":
@@ -187,13 +192,59 @@ public sealed class GlobalHotkeyService : IDisposable
                 case "SHIFT":
                     mods |= MOD_SHIFT;
                     break;
+                case "WIN":
+                case "META":
+                    mods |= MOD_WIN;
+                    break;
+                case "SPACE": vk = 0x20; break;
+                case "TAB": vk = 0x09; break;
+                case "INSERT":
+                case "INS": vk = 0x2D; break;
+                case "DELETE":
+                case "DEL": vk = 0x2E; break;
+                case "HOME": vk = 0x24; break;
+                case "END": vk = 0x23; break;
+                case "PAGEUP":
+                case "PGUP": vk = 0x21; break;
+                case "PAGEDOWN":
+                case "PGDN": vk = 0x22; break;
+                case "UP": vk = 0x26; break;
+                case "DOWN": vk = 0x28; break;
+                case "LEFT": vk = 0x25; break;
+                case "RIGHT": vk = 0x27; break;
+                case "PAUSE": vk = 0x13; break;
+                case "NUM+":
+                case "ADD": vk = 0x6B; break;
+                case "NUM-":
+                case "SUBTRACT": vk = 0x6D; break;
+                case "NUM*":
+                case "MULTIPLY": vk = 0x6A; break;
+                case "NUM/":
+                case "DIVIDE": vk = 0x6F; break;
+                case "-": vk = 0xBD; break;
+                case "=": vk = 0xBB; break;
+                case "[": vk = 0xDB; break;
+                case "]": vk = 0xDD; break;
+                case ";": vk = 0xBA; break;
+                case "'": vk = 0xDE; break;
+                case ",": vk = 0xBC; break;
+                case ".": vk = 0xBE; break;
+                case "/": vk = 0xBF; break;
+                case "`":
+                case "~": vk = 0xC0; break;
+                case "\\": vk = 0xDC; break;
                 default:
                     if (part.Length == 1 && char.IsLetterOrDigit(part[0]))
                     {
                         vk = char.ToUpperInvariant(part[0]);
                     }
-                    else if (part.StartsWith("F", StringComparison.OrdinalIgnoreCase) &&
-                             int.TryParse(part.AsSpan(1), out int fNum) && fNum is >= 1 and <= 12)
+                    else if (upper.StartsWith("NUM", StringComparison.Ordinal) &&
+                             upper.Length == 4 && char.IsDigit(upper[3]))
+                    {
+                        vk = (uint)(0x60 + (upper[3] - '0'));
+                    }
+                    else if (upper.StartsWith("F", StringComparison.Ordinal) &&
+                             int.TryParse(upper.AsSpan(1), out int fNum) && fNum is >= 1 and <= 24)
                     {
                         vk = (uint)(0x70 + (fNum - 1));
                     }
