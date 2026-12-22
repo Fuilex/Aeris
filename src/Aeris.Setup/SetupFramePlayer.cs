@@ -27,6 +27,7 @@ public sealed class SetupFramePlayer : IDisposable
     private double _fps = 60.0;
     private int _startFrame;
     private int _endFrame;
+    private int _easeOutTailFrames;
     private int _lastDisplayedFrame = -1;
     private volatile int _cursorFrame;
     private long _startTimestamp;
@@ -86,6 +87,7 @@ public sealed class SetupFramePlayer : IDisposable
         _startFrame = 0;
         _endFrame = Math.Max(0, stopFrame);
         _fps = 60.0;
+        _easeOutTailFrames = Math.Min(22, _endFrame / 2);
         _lastDisplayedFrame = 0;
         _cursorFrame = 0;
         _pausedElapsedSeconds = 0.0;
@@ -297,6 +299,25 @@ public sealed class SetupFramePlayer : IDisposable
         }, ct);
     }
 
+    private (int frame, double totalDuration) ComputeDesiredFrame(double elapsed)
+    {
+        int totalFrames = _endFrame - _startFrame;
+        int easeLen = _easeOutTailFrames;
+        if (easeLen <= 0)
+            return (Math.Clamp(_startFrame + (int)Math.Floor(elapsed * _fps), _startFrame, _endFrame), totalFrames / _fps);
+
+        int linearFrames = totalFrames - easeLen;
+        double tLinear = linearFrames / _fps;
+        double tEase = (2.0 * easeLen) / _fps;
+        double totalDur = tLinear + tEase;
+        if (elapsed <= tLinear)
+            return (Math.Clamp(_startFrame + (int)Math.Floor(elapsed * _fps), _startFrame, _endFrame), totalDur);
+
+        double u = Math.Clamp((elapsed - tLinear) / tEase, 0.0, 1.0);
+        double easedOffset = easeLen * (1.0 - (1.0 - u) * (1.0 - u));
+        return (Math.Clamp(_startFrame + linearFrames + (int)Math.Round(easedOffset), _startFrame, _endFrame), totalDur);
+    }
+
     private void OnCompositionRendering(object? sender, EventArgs e)
     {
         if (!_isPlaying || _isPaused || _targetImage is null)
@@ -306,9 +327,7 @@ public sealed class SetupFramePlayer : IDisposable
         }
 
         double elapsed = GetElapsedSeconds();
-        int desired = _startFrame + (int)Math.Floor(elapsed * _fps);
-        if (desired > _endFrame)
-            desired = _endFrame;
+        var (desired, totalDuration) = ComputeDesiredFrame(elapsed);
 
         _cursorFrame = desired;
 
@@ -335,7 +354,7 @@ public sealed class SetupFramePlayer : IDisposable
         }
 
         bool finished = _lastDisplayedFrame >= _endFrame ||
-                        (desired >= _endFrame && elapsed > ((_endFrame - _startFrame) / _fps) + 0.35);
+                        (desired >= _endFrame && elapsed > totalDuration + 0.35);
         if (finished)
         {
             if (_lastDisplayedFrame < _endFrame && _buffer.TryGetValue(_endFrame, out var finalBmp) && finalBmp is not null)

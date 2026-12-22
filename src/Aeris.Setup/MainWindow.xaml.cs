@@ -94,11 +94,19 @@ public partial class MainWindow : Window
 
             if (!_isUninstallMode)
             {
-                _heroFramePlayer.TryStartOpenSequence(
+                bool started = _heroFramePlayer.TryStartOpenSequence(
                     SetupHeroImage,
                     _explicitFramesDir,
                     reduceMotion: SpringTicker.ReduceMotion,
                     stopFrame: 77);
+                if (started)
+                {
+                    // Expand 539x582 sequence canvas so transparent top/bottom margins extend outside the 218 DIP slot
+                    // and the visible AirPods case fills the hero area cleanly at full Apple scale.
+                    SetupHeroImage.Width = 356;
+                    SetupHeroImage.Height = 384;
+                    SetupHeroImage.Margin = new Thickness(0, -80, 0, -86);
+                }
             }
         };
         Closed += (_, _) => _heroFramePlayer.Dispose();

@@ -9,15 +9,16 @@ namespace Aeris.App.Motion;
 
 /// <summary>
 /// High-precision 60 fps streaming PNG sequence player for transparent AirPods case animations.
-/// - Decodes PNGs off the UI thread with a small bounded sliding window (~14 frames ahead, never all 506 frames in RAM).
+/// - Decodes PNGs off the UI thread with a bounded sliding window (~18 frames ahead, never all 506 frames in RAM).
 /// - Uses BitmapCacheOption.OnLoad + Freeze + immediate stream disposal.
-/// - Advances by monotonic Stopwatch clock, dropping late frames automatically.
+/// - Supports optional C1-continuous quadratic ease-out deceleration over the final N frames so playback
+///   glides smoothly to a natural stop instead of cutting abruptly.
 /// - CompositionTarget.Rendering ONLY assigns a ready frozen BitmapSource when the frame index changes.
 /// - Immediately unsubscribes CompositionTarget.Rendering and cancels decoding on completion, pause, minimize, or disposal.
 /// </summary>
 public sealed class CaseFrameSequencePlayer : IDisposable
 {
-    private const int LookaheadFrames = 14;
+    private const int LookaheadFrames = 18;
     private const int KeepBehindFrames = 2;
 
     private readonly ConcurrentDictionary<int, BitmapSource?> _buffer = new();
@@ -27,6 +28,7 @@ public sealed class CaseFrameSequencePlayer : IDisposable
     private double _fps = 60.0;
     private int _startFrame;
     private int _endFrame;
+    private int _easeOutTailFrames;
     private int _lastDisplayedFrame = -1;
     private volatile int _cursorFrame;
     private long _startTimestamp;
@@ -45,10 +47,6 @@ public sealed class CaseFrameSequencePlayer : IDisposable
     public int EndFrameIndex => _endFrame;
     public string ActiveDirectory => _directory;
 
-    /// <summary>
-    /// Synchronously decodes and freezes a single PNG frame (for immediate frame 0 / static Reduce Motion display).
-    /// Returns null if the file is missing or corrupted — never throws.
-    /// </summary>
     public static BitmapSource? TryLoadFrameSync(string? filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
@@ -98,6 +96,7 @@ public sealed class CaseFrameSequencePlayer : IDisposable
         int endFrame,
         double fps = 60.0,
         bool showFirstFrameImmediately = true,
+        int easeOutTailFrames = 0,
         Action<int>? onFrameShown = null,
         Action? onCompleted = null)
     {
@@ -107,12 +106,14 @@ public sealed class CaseFrameSequencePlayer : IDisposable
 
         int safeStart = Math.Max(0, startFrame);
         int safeEnd = Math.Max(safeStart, endFrame);
+        int span = safeEnd - safeStart;
 
         _targetImage = target;
         _directory = directory;
         _startFrame = safeStart;
         _endFrame = safeEnd;
         _fps = Math.Clamp(fps, 1.0, 240.0);
+        _easeOutTailFrames = Math.Clamp(easeOutTailFrames, 0, span / 2);
         _onFrameShown = onFrameShown;
         _onCompleted = onCompleted;
         _lastDisplayedFrame = -1;
@@ -200,6 +201,38 @@ public sealed class CaseFrameSequencePlayer : IDisposable
         return Math.Max(0.0, (now - _startTimestamp) / (double)Stopwatch.Frequency);
     }
 
+    /// <summary>
+    /// Computes target frame index from monotonic elapsed seconds with optional C1-continuous
+    /// quadratic ease-out over the final _easeOutTailFrames (matches linear velocity at join, reaches 0 velocity at _endFrame).
+    /// </summary>
+    private (int frame, double totalDuration) ComputeDesiredFrame(double elapsed)
+    {
+        int totalFrames = _endFrame - _startFrame;
+        int easeLen = _easeOutTailFrames;
+        if (easeLen <= 0)
+        {
+            double dur = totalFrames / _fps;
+            int idx = _startFrame + (int)Math.Floor(elapsed * _fps);
+            return (Math.Clamp(idx, _startFrame, _endFrame), dur);
+        }
+
+        int linearFrames = totalFrames - easeLen;
+        double tLinear = linearFrames / _fps;
+        double tEase = (2.0 * easeLen) / _fps;
+        double totalDur = tLinear + tEase;
+
+        if (elapsed <= tLinear)
+        {
+            int idx = _startFrame + (int)Math.Floor(elapsed * _fps);
+            return (Math.Clamp(idx, _startFrame, _endFrame), totalDur);
+        }
+
+        double u = Math.Clamp((elapsed - tLinear) / tEase, 0.0, 1.0);
+        double easedOffset = easeLen * (1.0 - (1.0 - u) * (1.0 - u));
+        int finalIdx = _startFrame + linearFrames + (int)Math.Round(easedOffset);
+        return (Math.Clamp(finalIdx, _startFrame, _endFrame), totalDur);
+    }
+
     private void HookRendering()
     {
         if (_renderingHooked) return;
@@ -243,7 +276,6 @@ public sealed class CaseFrameSequencePlayer : IDisposable
                     decodedAny = true;
                 }
 
-                // Evict frames behind the sliding window so RAM remains strictly bounded
                 int evictBefore = cursor - KeepBehindFrames;
                 foreach (int key in _buffer.Keys)
                 {
@@ -256,7 +288,7 @@ public sealed class CaseFrameSequencePlayer : IDisposable
 
                 if (!decodedAny)
                 {
-                    try { await Task.Delay(6, ct).ConfigureAwait(false); }
+                    try { await Task.Delay(5, ct).ConfigureAwait(false); }
                     catch (OperationCanceledException) { return; }
                 }
             }
@@ -272,15 +304,11 @@ public sealed class CaseFrameSequencePlayer : IDisposable
         }
 
         double elapsed = GetElapsedSeconds();
-        int desired = _startFrame + (int)Math.Floor(elapsed * _fps);
-        if (desired > _endFrame)
-            desired = _endFrame;
-
+        var (desired, totalDuration) = ComputeDesiredFrame(elapsed);
         _cursorFrame = desired;
 
         if (desired != _lastDisplayedFrame)
         {
-            // Try exact desired frame first; if still decoding, show the latest ready frame <= desired
             int bestReady = -1;
             BitmapSource? readyBmp = null;
 
@@ -293,7 +321,6 @@ public sealed class CaseFrameSequencePlayer : IDisposable
                 }
                 else
                 {
-                    // Corrupted or missing single frame: advance index cleanly without throwing
                     _lastDisplayedFrame = desired;
                     _onFrameShown?.Invoke(desired);
                 }
@@ -319,12 +346,10 @@ public sealed class CaseFrameSequencePlayer : IDisposable
             }
         }
 
-        // Stop cleanly once the final frame has been shown (or failed after timeout)
         bool finishedFrameReady = _lastDisplayedFrame >= _endFrame;
-        bool finishedGraceElapsed = desired >= _endFrame && elapsed > ((_endFrame - _startFrame) / _fps) + 0.35;
+        bool finishedGraceElapsed = desired >= _endFrame && elapsed > totalDuration + 0.35;
         if (finishedFrameReady || finishedGraceElapsed)
         {
-            // Ensure final frame is displayed if available before tearing down
             if (!finishedFrameReady && _buffer.TryGetValue(_endFrame, out var finalBmp) && finalBmp is not null)
             {
                 _targetImage.Source = finalBmp;

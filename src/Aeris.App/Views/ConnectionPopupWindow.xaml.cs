@@ -284,6 +284,10 @@ public partial class ConnectionPopupWindow : Window
 
             if (seq is not null)
             {
+                HeroImage.Width = 166;
+                HeroImage.Height = 179;
+                HeroImage.Margin = new Thickness(-32, -31, -32, -32);
+
                 int openStopFrame = Math.Min(CaseAnimationResolver.DefaultOpenStaticFrame, seq.OpenFrameCount - 1);
                 if (SpringScheduler.ShouldReduceMotion)
                 {
@@ -292,12 +296,15 @@ public partial class ConnectionPopupWindow : Window
                 }
                 else
                 {
-                    if (_casePlayer.Play(HeroImage, seq.OpenDirectory, 0, openStopFrame, fps: 60.0, showFirstFrameImmediately: true))
+                    if (_casePlayer.Play(HeroImage, seq.OpenDirectory, 0, openStopFrame, fps: 60.0, showFirstFrameImmediately: true, easeOutTailFrames: 22))
                         return;
                 }
             }
         }
 
+        HeroImage.ClearValue(WidthProperty);
+        HeroImage.ClearValue(HeightProperty);
+        HeroImage.Margin = new Thickness(0);
         LoadHeroImage(state, assets);
     }
 

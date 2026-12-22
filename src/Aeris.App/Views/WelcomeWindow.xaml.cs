@@ -18,8 +18,8 @@ namespace Aeris.App.Views;
 
 public partial class WelcomeWindow : Window
 {
-    private const int TotalSteps = 4;
-    private const double SegmentWidth = 92.0;
+    private const int TotalSteps = 5;
+    private const double ThemeSegWidth = 92.0;
 
     private readonly AirPodsManager _manager;
     private readonly Action _onCompleted;
@@ -27,8 +27,8 @@ public partial class WelcomeWindow : Window
     private readonly string? _explicitFramesDir;
     private readonly CaseFrameSequencePlayer _casePlayer = new();
 
-    private readonly SpringValue _backOpacity = new(0.0, 1.0, 0.20);
     private readonly SpringValue _themeSegmentX = new(0.0, 0.86, 0.24);
+    private readonly SpringValue _modePillX = new(0.0, 0.84, 0.28);
     private readonly SpringValue[] _dotWidths = new SpringValue[TotalSteps];
     private readonly SpringValue[] _featRowY = new SpringValue[4];
     private readonly SpringValue[] _featRowOpacity = new SpringValue[4];
@@ -41,11 +41,11 @@ public partial class WelcomeWindow : Window
     private CaseAnimationSequenceSet? _sequenceSet;
     private ListeningMode[] _activeSlide1Modes =
     [
-        ListeningMode.Off,
         ListeningMode.Transparency,
-        ListeningMode.Adaptive,
         ListeningMode.NoiseCancellation
     ];
+    private readonly List<Button> _modeButtons = new(4);
+    private double _modeSegmentWidth = 148.0;
 
     private CancellationTokenSource? _transitionCts;
     private int _currentStep;
@@ -74,29 +74,18 @@ public partial class WelcomeWindow : Window
         _startFromOpenCase = startFromOpenCase;
         _explicitFramesDir = explicitFramesDir;
 
-        _dots = [Dot0, Dot1, Dot2, Dot3];
+        _dots = [Dot0, Dot1, Dot2, Dot3, Dot4];
         _featRows = [FeatRow0, FeatRow1, FeatRow2, FeatRow3];
         _featTransforms = [FeatRow0Y, FeatRow1Y, FeatRow2Y, FeatRow3Y];
-
-        PreviewModeBar.SetAssetManager(_manager.AssetManager);
-        PreviewModeBar.ModeClicked += async (_, mode) =>
-        {
-            _selectedModeIndex = Math.Max(0, Array.IndexOf(_activeSlide1Modes, mode));
-            PreviewModeBar.Configure(_activeSlide1Modes, mode, isInteractive: true);
-            UpdateActiveModeDescription(mode);
-            if (_manager.CurrentState.IsConnected && _manager.CurrentState.IsAdvancedControlAvailable)
-            {
-                await _manager.SetListeningModeAsync(mode);
-            }
-        };
 
         SetupSprings();
         LoadStaticIconsAndResolveVisual();
 
+        SpringInteraction.AttachPressScale(BtnSlide0Start, 0.96);
+        SpringInteraction.AttachPressScale(BtnSlide1Continue, 0.96);
         SpringInteraction.AttachPressScale(BtnNext, 0.96);
         SpringInteraction.AttachPressScale(BtnBack, 0.96);
         SpringInteraction.AttachPressScale(BtnLangToggle, 0.94);
-        SpringInteraction.AttachPressScale(BtnSkip, 0.94);
         SpringInteraction.AttachPressScale(BtnClose, 0.90);
 
         _manager.StateChanged += OnManagerStateChanged;
@@ -115,19 +104,17 @@ public partial class WelcomeWindow : Window
         ApplyThemeAndBackdrop();
         RefreshLocalizedText();
         SyncQuickPreferenceToggles();
-        ConfigureSlide1ModesForCurrentDevice();
+        ConfigureSlide1ModesForCurrentDevice(snapPill: true);
 
-        // Hide Slide 0 text + Start button briefly so frame 000 is visible first, then fade in at 240 ms
+        // Frame 000 is visible immediately; fade Slide 0 title, subtitle & "Начать" button in at 240 ms
         if (!SpringScheduler.ShouldReduceMotion && _sequenceSet is not null)
         {
             Slide0.Opacity = 0;
-            BtnNext.Opacity = 0;
             Slide0Y.Y = 8;
         }
         else
         {
             Slide0.Opacity = 1;
-            BtnNext.Opacity = 1;
             Slide0Y.Y = 0;
             _hasShownSlide0Intro = true;
         }
@@ -140,7 +127,7 @@ public partial class WelcomeWindow : Window
     {
         if (_sequenceSet is not null)
         {
-            CaseShadow.Opacity = 0.65;
+            CaseShadow.Opacity = 0.70;
             WelcomeHeroImage.Opacity = 1.0;
             WelcomeHeroCrossfadeImage.Opacity = 0.0;
             WelcomeHeroCrossfadeImage.Source = null;
@@ -153,16 +140,17 @@ public partial class WelcomeWindow : Window
                 _casePlayer.ShowStaticFrame(WelcomeHeroImage, _sequenceSet.OpenDirectory, staticOpenFrame);
                 _openCompletedAtFinalFrame = false;
                 Slide0.Opacity = 1;
-                BtnNext.Opacity = 1;
+                Slide0Y.Y = 0;
                 _hasShownSlide0Intro = true;
                 return;
             }
 
             // If launched directly from Setup (which already played Open/000..077),
-            // start from the open case (frame 077) and continue the rotation instead of repeating lid open twice!
+            // start from the open case (frame 077) and continue the rotation smoothly!
             int startFrame = _startFromOpenCase ? staticOpenFrame : 0;
             _openCompletedAtFinalFrame = false;
 
+            // Smooth C1 quadratic ease-out over the final 42 frames so the rotating case glides naturally to a halt at 379!
             bool started = _casePlayer.Play(
                 WelcomeHeroImage,
                 _sequenceSet.OpenDirectory,
@@ -170,6 +158,7 @@ public partial class WelcomeWindow : Window
                 lastOpenFrame,
                 fps: 60.0,
                 showFirstFrameImmediately: true,
+                easeOutTailFrames: 42,
                 onFrameShown: null,
                 onCompleted: () =>
                 {
@@ -183,10 +172,8 @@ public partial class WelcomeWindow : Window
             }
         }
 
-        // Fallback: real hero.png for the resolved model with calm fade-in (no float, no bounce)
         ShowStaticModelHero(fadeIn: !SpringScheduler.ShouldReduceMotion);
         Slide0.Opacity = 1;
-        BtnNext.Opacity = 1;
         Slide0Y.Y = 0;
         _hasShownSlide0Intro = true;
     }
@@ -206,9 +193,8 @@ public partial class WelcomeWindow : Window
                 if (ct.IsCancellationRequested || _currentStep != 0 || _isTransitioningToReveal)
                     return;
 
-                AnimateOpacity(Slide0, 0.0, 1.0, 320);
-                AnimateOpacity(BtnNext, 0.0, 1.0, 320);
-                AnimateTranslateY(Slide0Y, 8.0, 0.0, 340);
+                AnimateOpacity(Slide0, 0.0, 1.0, 340);
+                AnimateTranslateY(Slide0Y, 8.0, 0.0, 360);
             }
             catch (TaskCanceledException) { }
         });
@@ -233,11 +219,8 @@ public partial class WelcomeWindow : Window
         _loadedVisualModel = state.ResolvedModel;
         _loadedVisualColor = state.DetectedColor;
 
-        var searchRoots = CaseAnimationResolver.BuildDefaultSearchRoots(
-            explicitFramesDir: _explicitFramesDir);
+        var searchRoots = CaseAnimationResolver.BuildDefaultSearchRoots(explicitFramesDir: _explicitFramesDir);
 
-        // User note: use Open/Reveal animation for unknown pre-detection state AND all AirPods Pro generations (Pro 1/2/3).
-        // Non-Pro known models (AirPods 1-5, Max) only animate if a matching model folder exists; otherwise show real hero.png.
         _sequenceSet = CaseAnimationResolver.TryResolve(
             state.ResolvedModel,
             state.DetectedColor,
@@ -256,8 +239,6 @@ public partial class WelcomeWindow : Window
                 WelcomeHeroImage.Source = firstBmp;
                 return;
             }
-
-            // Missing/corrupted frame 0 — gracefully fall back without animation
             _sequenceSet = null;
         }
 
@@ -296,11 +277,11 @@ public partial class WelcomeWindow : Window
                 ResolveVisualSourceForState(state);
             }
 
-            ConfigureSlide1ModesForCurrentDevice();
+            ConfigureSlide1ModesForCurrentDevice(snapPill: false);
         });
     }
 
-    private void ConfigureSlide1ModesForCurrentDevice()
+    private void ConfigureSlide1ModesForCurrentDevice(bool snapPill)
     {
         var state = _manager.CurrentState;
         var loc = Loc.Current;
@@ -318,6 +299,7 @@ public partial class WelcomeWindow : Window
             TxtModeSourceBadge.Text = loc.WelcomeModePreviewBadge;
         }
 
+        ListeningMode[] desiredModes;
         if (isKnown)
         {
             var caps = DeviceCapabilitiesService.GetCapabilities(state.ResolvedModel);
@@ -333,53 +315,153 @@ public partial class WelcomeWindow : Window
 
             if (modes.Count == 0)
             {
-                ModeBarCard.Visibility = Visibility.Collapsed;
+                ModeSegmentOuter.Visibility = Visibility.Collapsed;
+                TxtActiveModeDesc.Visibility = Visibility.Collapsed;
                 NoModesCard.Visibility = Visibility.Visible;
                 TxtNoModesNotice.Text = loc.WelcomeNoModesNotice(AirPodsModelCatalog.GetInfo(state.ResolvedModel).DisplayName);
                 return;
             }
 
-            ModeBarCard.Visibility = Visibility.Visible;
-            NoModesCard.Visibility = Visibility.Collapsed;
-            _activeSlide1Modes = modes.ToArray();
+            desiredModes = modes.ToArray();
         }
         else
         {
-            ModeBarCard.Visibility = Visibility.Visible;
-            NoModesCard.Visibility = Visibility.Collapsed;
-            _activeSlide1Modes =
-            [
-                ListeningMode.Off,
-                ListeningMode.Transparency,
-                ListeningMode.Adaptive,
-                ListeningMode.NoiseCancellation
-            ];
+            // Clean default preview matching the reference video (Transparency / Noise Cancellation)
+            desiredModes = [ListeningMode.Transparency, ListeningMode.NoiseCancellation];
         }
+
+        ModeSegmentOuter.Visibility = Visibility.Visible;
+        TxtActiveModeDesc.Visibility = Visibility.Visible;
+        NoModesCard.Visibility = Visibility.Collapsed;
+
+        bool modesChanged = !desiredModes.SequenceEqual(_activeSlide1Modes) || _modeButtons.Count != desiredModes.Length;
+        _activeSlide1Modes = desiredModes;
 
         ListeningMode activeMode = isLiveControl && state.EffectiveListeningMode.HasValue && _activeSlide1Modes.Contains(state.EffectiveListeningMode.Value)
             ? state.EffectiveListeningMode.Value
             : _activeSlide1Modes[Math.Clamp(_selectedModeIndex, 0, _activeSlide1Modes.Length - 1)];
 
         _selectedModeIndex = Math.Max(0, Array.IndexOf(_activeSlide1Modes, activeMode));
-        PreviewModeBar.Configure(_activeSlide1Modes, activeMode, isInteractive: true);
-        UpdateActiveModeDescription(activeMode);
+
+        if (modesChanged)
+            RebuildSlide1ModeButtons();
+        else
+            UpdateSlide1ModeButtonLabels();
+
+        UpdateSlide1ModeSelection(snapPill || modesChanged);
+    }
+
+    private void RebuildSlide1ModeButtons()
+    {
+        ModeButtonsRow.Children.Clear();
+        _modeButtons.Clear();
+
+        int count = Math.Max(1, _activeSlide1Modes.Length);
+        _modeSegmentWidth = count switch
+        {
+            <= 2 => 162.0,
+            3 => 136.0,
+            _ => 112.0
+        };
+
+        ModeSegmentGrid.Width = _modeSegmentWidth * count;
+        ModeActivePill.Width = _modeSegmentWidth;
+
+        for (int i = 0; i < _activeSlide1Modes.Length; i++)
+        {
+            int idx = i;
+            var mode = _activeSlide1Modes[i];
+            var btn = new Button
+            {
+                Height = 36,
+                Cursor = Cursors.Hand,
+                FocusVisualStyle = null,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                FontFamily = (FontFamily)Application.Current.Resources["AerisTextFont"],
+                FontSize = count >= 4 ? 12.0 : 13.5,
+                Content = FormatSegmentModeLabel(mode, compact: count >= 4),
+                Template = CreateTransparentPillSegmentTemplate()
+            };
+            btn.Click += async (_, _) =>
+            {
+                _selectedModeIndex = idx;
+                UpdateSlide1ModeSelection(snapPill: false);
+                if (_manager.CurrentState.IsConnected && _manager.CurrentState.IsAdvancedControlAvailable)
+                {
+                    await _manager.SetListeningModeAsync(mode);
+                }
+            };
+            _modeButtons.Add(btn);
+            ModeButtonsRow.Children.Add(btn);
+        }
+    }
+
+    private static ControlTemplate CreateTransparentPillSegmentTemplate()
+    {
+        var template = new ControlTemplate(typeof(Button));
+        var grid = new FrameworkElementFactory(typeof(Grid));
+        grid.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
+        var cp = new FrameworkElementFactory(typeof(ContentPresenter));
+        cp.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        cp.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        grid.AppendChild(cp);
+        template.VisualTree = grid;
+        return template;
+    }
+
+    private void UpdateSlide1ModeButtonLabels()
+    {
+        bool compact = _activeSlide1Modes.Length >= 4;
+        for (int i = 0; i < _modeButtons.Count && i < _activeSlide1Modes.Length; i++)
+            _modeButtons[i].Content = FormatSegmentModeLabel(_activeSlide1Modes[i], compact);
+    }
+
+    private static string FormatSegmentModeLabel(ListeningMode mode, bool compact)
+    {
+        var loc = Loc.Current;
+        if (compact && mode == ListeningMode.NoiseCancellation)
+            return loc.IsEn ? "ANC" : "Шумодав";
+        return loc.FormatModeLabel(mode);
+    }
+
+    private void UpdateSlide1ModeSelection(bool snapPill)
+    {
+        if (_activeSlide1Modes.Length == 0 || _modeButtons.Count == 0) return;
+
+        bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        var activeFg = new SolidColorBrush(isDark ? Color.FromRgb(0x11, 0x12, 0x15) : Color.FromRgb(0x14, 0x15, 0x19));
+        activeFg.Freeze();
+        var inactiveFg = new SolidColorBrush(isDark ? Color.FromRgb(0xC8, 0xCC, 0xD4) : Color.FromRgb(0x52, 0x56, 0x62));
+        inactiveFg.Freeze();
+
+        int idx = Math.Clamp(_selectedModeIndex, 0, _activeSlide1Modes.Length - 1);
+        double targetX = idx * _modeSegmentWidth;
+
+        if (snapPill || SpringScheduler.ShouldReduceMotion)
+            _modePillX.SnapTo(targetX);
+        else
+            _modePillX.SetTarget(targetX);
+
+        for (int i = 0; i < _modeButtons.Count; i++)
+        {
+            bool active = i == idx;
+            _modeButtons[i].Foreground = active ? activeFg : inactiveFg;
+            _modeButtons[i].FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
+        }
+
+        UpdateActiveModeDescription(_activeSlide1Modes[idx]);
     }
 
     private void SetupSprings()
     {
-        _backOpacity.Updated = (v, _) =>
-        {
-            double clamped = Math.Clamp(v, 0, 1);
-            BtnBack.Opacity = clamped;
-            BtnBack.IsHitTestVisible = clamped > 0.25;
-        };
-
         _themeSegmentX.Updated = (x, _) => ThemeSegmentX.X = x;
+        _modePillX.Updated = (x, _) => ModeActivePillX.X = x;
 
         for (int i = 0; i < TotalSteps; i++)
         {
             int idx = i;
-            _dotWidths[i] = new SpringValue(i == 0 ? 22.0 : 6.0, 0.80, 0.26)
+            _dotWidths[i] = new SpringValue(i == 0 ? 20.0 : 6.0, 0.82, 0.26)
             {
                 Updated = (w, _) => _dots[idx].Width = Math.Max(6.0, w)
             };
@@ -432,7 +514,6 @@ public partial class WelcomeWindow : Window
         string activeStyle = (_manager.Settings.BackgroundStyle ?? ThemeService.StyleObsidian).Trim();
         bool isObsidian = string.Equals(activeStyle, ThemeService.StyleObsidian, StringComparison.OrdinalIgnoreCase);
 
-        // Calm studio gradient per spec (#24262B -> #111215, text #F7FAFF in Dark; clean edge-defining cool gray in Light)
         if (isObsidian && !useAcrylic)
         {
             var studioBg = isDark
@@ -455,7 +536,27 @@ public partial class WelcomeWindow : Window
             TxtBrandName.SetResourceReference(TextBlock.ForegroundProperty, "PrimaryTextBrush");
         }
 
-        // Keep white plastic case edges distinct in Light theme with a softer shadow
+        // Reference pure-white pill CTA in Dark mode, dark ink pill CTA in Light mode
+        var ctaBg = new SolidColorBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x16, 0x17, 0x1C));
+        var ctaFg = new SolidColorBrush(isDark ? Color.FromRgb(0x11, 0x12, 0x15) : Color.FromRgb(0xF7, 0xFA, 0xFF));
+        ctaBg.Freeze();
+        ctaFg.Freeze();
+        BtnSlide0Start.Background = ctaBg;
+        BtnSlide0Start.Foreground = ctaFg;
+        BtnSlide1Continue.Background = ctaBg;
+        BtnSlide1Continue.Foreground = ctaFg;
+
+        // Reference segmented bar track & active pill colors
+        var trackBg = new SolidColorBrush(isDark ? Color.FromRgb(0x23, 0x25, 0x2B) : Color.FromRgb(0xD3, 0xD8, 0xE2));
+        var trackRim = new SolidColorBrush(isDark ? Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+        var activePillBg = new SolidColorBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0xFF, 0xFF, 0xFF));
+        trackBg.Freeze();
+        trackRim.Freeze();
+        activePillBg.Freeze();
+        ModeSegmentOuter.Background = trackBg;
+        ModeSegmentOuter.BorderBrush = trackRim;
+        ModeActivePill.Background = activePillBg;
+
         CaseShadow.Fill = CreateCaseShadowBrush(isDark);
 
         var palette = ThemeService.GetAuraPalette(
@@ -477,12 +578,12 @@ public partial class WelcomeWindow : Window
             AmbientCanvas.Visibility = Visibility.Collapsed;
         }
 
-        StudioSpotlight.Opacity = isDark ? (useAcrylic ? 0.08 : 0.16) : 0.10;
+        StudioSpotlight.Opacity = isDark ? (useAcrylic ? 0.08 : 0.18) : 0.10;
 
         bool isPureGlass = string.Equals(activeStyle, ThemeService.StylePureGlass, StringComparison.OrdinalIgnoreCase);
         WelcomeGlassLookRow.Visibility = isPureGlass ? Visibility.Visible : Visibility.Collapsed;
 
-        PreviewModeBar.RefreshTheme();
+        UpdateSlide1ModeSelection(snapPill: true);
         UpdateDotBrushes();
         UpdateQuickSelectorHighlights(snapThemePill: !_hasInitializedThemePill);
         _hasInitializedThemePill = true;
@@ -494,8 +595,8 @@ public partial class WelcomeWindow : Window
     {
         var brush = new RadialGradientBrush(new GradientStopCollection
         {
-            new(Color.FromArgb(isDark ? (byte)0x54 : (byte)0x2E, 0, 0, 0), 0.0),
-            new(Color.FromArgb(isDark ? (byte)0x1E : (byte)0x12, 0, 0, 0), 0.56),
+            new(Color.FromArgb(isDark ? (byte)0x5A : (byte)0x30, 0, 0, 0), 0.0),
+            new(Color.FromArgb(isDark ? (byte)0x22 : (byte)0x12, 0, 0, 0), 0.56),
             new(Color.FromArgb(0x00, 0, 0, 0), 1.0)
         });
         brush.Freeze();
@@ -548,8 +649,8 @@ public partial class WelcomeWindow : Window
                     _manager.SaveSettings();
                     ApplyThemeAndBackdrop();
                 },
-                cardHeight: 36);
-            card.Margin = new Thickness(3.5, 2.5, 3.5, 2.5);
+                cardHeight: 46);
+            card.Margin = new Thickness(4, 3.5, 4, 3.5);
             WelcomeBgStyleGrid.Children.Add(card);
         }
     }
@@ -569,8 +670,6 @@ public partial class WelcomeWindow : Window
 
     private void UpdateAmbientLoopState()
     {
-        // Only run CompositionTarget.Rendering for optional user-selected aura orbs;
-        // NEVER animate WelcomeHeroImage float or breath!
         bool shouldRun = !_isClosingAnimated &&
                          !SpringScheduler.ShouldReduceMotion &&
                          _hasAnimatedOrbs &&
@@ -649,7 +748,6 @@ public partial class WelcomeWindow : Window
         if (clamped == _currentStep && !_isTransitioningToReveal)
             return;
 
-        // Guard against duplicate clicks launching a second Reveal animation
         if (_isTransitioningToReveal && clamped == 1)
             return;
 
@@ -659,13 +757,10 @@ public partial class WelcomeWindow : Window
         CancelTransitionCts();
 
         RefreshNavControls();
+        BottomNavBar.Visibility = _currentStep >= 2 ? Visibility.Visible : Visibility.Collapsed;
         UpdateStepIndicators();
         UpdateDotBrushes();
         UpdateAmbientLoopState();
-
-        // Ensure Start/Next button is visible on any step navigation
-        BtnNext.BeginAnimation(OpacityProperty, null);
-        BtnNext.Opacity = 1.0;
 
         if (previousStep == 0 && clamped == 1)
         {
@@ -673,7 +768,6 @@ public partial class WelcomeWindow : Window
             return;
         }
 
-        // Direct step transitions (Back, Dots, Slide 1->2, Slide 2->3, etc.)
         _casePlayer.Stop();
         WelcomeHeroCrossfadeImage.BeginAnimation(OpacityProperty, null);
         WelcomeHeroCrossfadeImage.Opacity = 0.0;
@@ -694,14 +788,14 @@ public partial class WelcomeWindow : Window
                     : Math.Min(CaseAnimationResolver.DefaultOpenStaticFrame, _sequenceSet.OpenFrameCount - 1);
                 _casePlayer.ShowStaticFrame(WelcomeHeroImage, _sequenceSet.OpenDirectory, restFrame);
                 _openCompletedAtFinalFrame = restFrame == _sequenceSet.OpenFrameCount - 1;
-                CaseShadow.Opacity = 0.65;
+                CaseShadow.Opacity = 0.70;
             }
             ShowExclusiveSlide(Slide0);
             Slide0Y.Y = 0;
         }
         else if (clamped == 1)
         {
-            ConfigureSlide1ModesForCurrentDevice();
+            ConfigureSlide1ModesForCurrentDevice(snapPill: true);
             if (_sequenceSet is { HasReveal: true })
             {
                 int lastReveal = _sequenceSet.RevealFrameCount - 1;
@@ -714,20 +808,24 @@ public partial class WelcomeWindow : Window
         else if (clamped == 2)
         {
             ShowExclusiveSlide(Slide2);
+            UpdateQuickSelectorHighlights(snapThemePill: true);
+        }
+        else if (clamped == 3)
+        {
+            ShowExclusiveSlide(Slide3);
             if (!SpringScheduler.ShouldReduceMotion)
                 TriggerFeatureRowsStagger();
         }
         else
         {
-            ShowExclusiveSlide(Slide3);
+            ShowExclusiveSlide(Slide4);
         }
     }
 
     private void TransitionSlide0ToSlide1()
     {
-        ConfigureSlide1ModesForCurrentDevice();
+        ConfigureSlide1ModesForCurrentDevice(snapPill: true);
 
-        // No Reveal frames or Reduce Motion -> calm direct transition
         if (_sequenceSet is not { HasReveal: true } || SpringScheduler.ShouldReduceMotion)
         {
             _casePlayer.Stop();
@@ -751,7 +849,7 @@ public partial class WelcomeWindow : Window
         var cts = ResetTransitionCts();
         var ct = cts.Token;
 
-        // 1. Hide Slide 0 title & controls BEFORE the case begins moving downward
+        // 1. Fade out Slide 0 title, subtitle & button BEFORE the case begins dropping down
         Slide0.IsHitTestVisible = false;
         Slide1.Visibility = Visibility.Visible;
         Slide1.Opacity = 0;
@@ -759,6 +857,7 @@ public partial class WelcomeWindow : Window
         Slide1Y.Y = 10;
         Slide2.Visibility = Visibility.Collapsed;
         Slide3.Visibility = Visibility.Collapsed;
+        Slide4.Visibility = Visibility.Collapsed;
 
         AnimateOpacity(Slide0, Slide0.Opacity, 0.0, 110);
 
@@ -771,19 +870,16 @@ public partial class WelcomeWindow : Window
         {
             try
             {
-                // Let Slide 0 title disappear cleanly before the case drops down
                 await Task.Delay(115, ct);
                 if (ct.IsCancellationRequested || _currentStep != 1) return;
                 Slide0.Visibility = Visibility.Collapsed;
 
                 if (atNaturalSeam)
                 {
-                    // Natural seam Open/379 -> Reveal/000: switch directly!
                     StartRevealSequence(revealDir, lastRevealFrame, titleRevealFrame);
                 }
                 else
                 {
-                    // Early user click: crossfade current Open frame -> Reveal/000 over 140 ms (120-160 ms spec)
                     _casePlayer.Stop();
                     var revealZero = CaseFrameSequencePlayer.TryLoadFrameSync(_sequenceSet.GetRevealFramePath(0));
                     if (revealZero is null)
@@ -817,7 +913,6 @@ public partial class WelcomeWindow : Window
 
     private void StartRevealSequence(string revealDir, int lastRevealFrame, int titleRevealFrame, bool alreadyShowingZero = false)
     {
-        // Fade out grounded case shadow as the case drops below the bottom of the stage
         AnimateOpacity(CaseShadow, CaseShadow.Opacity, 0.0, 320);
 
         bool started = _casePlayer.Play(
@@ -827,6 +922,7 @@ public partial class WelcomeWindow : Window
             endFrame: lastRevealFrame,
             fps: 60.0,
             showFirstFrameImmediately: !alreadyShowingZero,
+            easeOutTailFrames: 0, // Reveal/080..125 already has native Apple ease-out built in
             onFrameShown: frame =>
             {
                 if (!_revealTitleShown && frame >= titleRevealFrame && _currentStep == 1)
@@ -863,14 +959,14 @@ public partial class WelcomeWindow : Window
         }
         else
         {
-            AnimateOpacity(Slide1, 0.0, 1.0, 280);
-            AnimateTranslateY(Slide1Y, 10.0, 0.0, 300);
+            AnimateOpacity(Slide1, 0.0, 1.0, 300);
+            AnimateTranslateY(Slide1Y, 10.0, 0.0, 320);
         }
     }
 
     private void ShowExclusiveSlide(Grid active)
     {
-        Grid[] all = [Slide0, Slide1, Slide2, Slide3];
+        Grid[] all = [Slide0, Slide1, Slide2, Slide3, Slide4];
         foreach (var g in all)
         {
             bool isTarget = ReferenceEquals(g, active);
@@ -895,15 +991,13 @@ public partial class WelcomeWindow : Window
     {
         if (SpringScheduler.ShouldReduceMotion)
         {
-            _backOpacity.SnapTo(_currentStep > 0 ? 1.0 : 0.0);
             for (int i = 0; i < TotalSteps; i++)
-                _dotWidths[i].SnapTo(i == _currentStep ? 22.0 : 6.0);
+                _dotWidths[i].SnapTo(i == _currentStep ? 20.0 : 6.0);
         }
         else
         {
-            _backOpacity.SetTarget(_currentStep > 0 ? 1.0 : 0.0);
             for (int i = 0; i < TotalSteps; i++)
-                _dotWidths[i].SetTarget(i == _currentStep ? 22.0 : 6.0);
+                _dotWidths[i].SetTarget(i == _currentStep ? 20.0 : 6.0);
         }
     }
 
@@ -937,7 +1031,7 @@ public partial class WelcomeWindow : Window
         {
             for (int i = 0; i < 4; i++)
             {
-                if (_currentStep != 2) return;
+                if (_currentStep != 3) return;
                 _featRowY[i].SetTarget(0.0);
                 _featRowOpacity[i].SetTarget(1.0);
                 await Task.Delay(50);
@@ -950,11 +1044,11 @@ public partial class WelcomeWindow : Window
         var loc = Loc.Current;
         TxtActiveModeDesc.Text = mode switch
         {
-            ListeningMode.Off => loc.WelcomeModeDescOff,
-            ListeningMode.Transparency => loc.WelcomeModeDescTransparency,
-            ListeningMode.Adaptive => loc.WelcomeModeDescAdaptive,
-            ListeningMode.NoiseCancellation => loc.WelcomeModeDescAnc,
-            _ => loc.WelcomeModeDescAnc
+            ListeningMode.Off => loc.WelcomeModeShortOff,
+            ListeningMode.Transparency => loc.WelcomeModeShortTransparency,
+            ListeningMode.Adaptive => loc.WelcomeModeShortAdaptive,
+            ListeningMode.NoiseCancellation => loc.WelcomeModeShortAnc,
+            _ => loc.WelcomeModeShortTransparency
         };
     }
 
@@ -963,22 +1057,17 @@ public partial class WelcomeWindow : Window
         var activeBrush = (Brush)Application.Current.Resources["AccentBrush"];
         var inactiveBrush = (Brush)Application.Current.Resources["RingTrackBrush"];
         for (int i = 0; i < TotalSteps; i++)
-        {
             _dots[i].Background = i == _currentStep ? activeBrush : inactiveBrush;
-        }
     }
 
     private void RefreshNavControls()
     {
         var loc = Loc.Current;
+        BtnSlide0Start.Content = loc.WelcomeBegin;
+        BtnSlide1Continue.Content = loc.WelcomeContinue;
+        BtnSlide1Back.Content = loc.Back;
         BtnBack.Content = loc.Back;
-        BtnSkip.Content = loc.WelcomeSkip;
-        BtnNext.Content = _currentStep switch
-        {
-            0 => loc.WelcomeBegin,
-            TotalSteps - 1 => loc.WelcomeStart,
-            _ => loc.WelcomeNext
-        };
+        BtnNext.Content = _currentStep == TotalSteps - 1 ? loc.WelcomeStart : loc.WelcomeContinue;
     }
 
     private void RefreshLocalizedText()
@@ -991,15 +1080,15 @@ public partial class WelcomeWindow : Window
 
         TxtStep1Title.Text = loc.WelcomeStep1Title;
         TxtStep1Body.Text = loc.WelcomeStep1Body;
+        TxtStep2Title.Text = loc.WelcomeListeningModesTitle;
 
+        TxtAppearanceTitle.Text = loc.WelcomeAppearanceTitle;
+        TxtAppearanceBody.Text = loc.WelcomeAppearanceBody;
         BtnThemeSys.Content = loc.ThemeSystem;
         BtnThemeDark.Content = loc.ThemeDark;
         BtnThemeLight.Content = loc.ThemeLight;
         BtnGlassClear.Content = loc.GlassLookClear;
         BtnGlassTinted.Content = loc.GlassLookTinted;
-
-        TxtStep2Title.Text = loc.WelcomeStep2Title;
-        TxtStep2Hint.Text = loc.WelcomeStep2InteractiveHint;
 
         TxtStep3Title.Text = loc.WelcomeStep3Title;
         TxtStep3Body.Text = loc.WelcomeStep3Body;
@@ -1018,8 +1107,7 @@ public partial class WelcomeWindow : Window
         LblQuickStartMin.Text = loc.StartMinimized;
         LblQuickPopup.Text = loc.ConnectionPopupLabel;
 
-        ConfigureSlide1ModesForCurrentDevice();
-        PreviewModeBar.RefreshLocalization();
+        ConfigureSlide1ModesForCurrentDevice(snapPill: true);
         RefreshNavControls();
         UpdateQuickSelectorHighlights(snapThemePill: true);
         RebuildWelcomeStylePicker();
@@ -1052,7 +1140,7 @@ public partial class WelcomeWindow : Window
             _ => 2
         };
 
-        double targetX = idx * SegmentWidth;
+        double targetX = idx * ThemeSegWidth;
         if (snapThemePill || SpringScheduler.ShouldReduceMotion)
             _themeSegmentX.SnapTo(targetX);
         else
@@ -1153,6 +1241,7 @@ public partial class WelcomeWindow : Window
     private void OnDot1Click(object sender, MouseButtonEventArgs e) => GoToStep(1);
     private void OnDot2Click(object sender, MouseButtonEventArgs e) => GoToStep(2);
     private void OnDot3Click(object sender, MouseButtonEventArgs e) => GoToStep(3);
+    private void OnDot4Click(object sender, MouseButtonEventArgs e) => GoToStep(4);
 
     private void OnWindowKeyDown(object sender, KeyEventArgs e)
     {

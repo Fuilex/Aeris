@@ -339,6 +339,16 @@ public sealed class Loc : INotifyPropertyChanged
     public string WelcomeStep1Body => T(
         "Управляйте AirPods прямо из Windows.",
         "Control your AirPods right from Windows.");
+    public string WelcomeListeningModesTitle => T("Режимы прослушивания", "Listening Modes");
+    public string WelcomeContinue => T("Продолжить", "Continue");
+    public string WelcomeAppearanceTitle => T("Внешний вид", "Appearance");
+    public string WelcomeAppearanceBody => T(
+        "Выберите тему и стиль фона. Все настройки можно изменить позже.",
+        "Choose your theme and background style. You can change this anytime.");
+    public string WelcomeModeShortOff => T("Шумоподавление и прозрачность выключены.", "Noise cancellation and transparency are off.");
+    public string WelcomeModeShortTransparency => T("Слышно, что происходит вокруг.", "Hear what's happening around you.");
+    public string WelcomeModeShortAdaptive => T("Динамически подстраивается под окружение.", "Dynamically adapts to your surroundings.");
+    public string WelcomeModeShortAnc => T("Меньше фонового шума.", "Less background noise.");
     public string WelcomeModePreviewBadge => T(
         "Предпросмотр • Наушники не подключены",
         "Preview • No AirPods connected");
