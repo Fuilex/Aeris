@@ -588,6 +588,9 @@ public partial class MainWindow : Window
     internal void ExportDocsFrames(string outDir)
     {
         System.IO.Directory.CreateDirectory(outDir);
+        SpringTicker.ForceMotionForDocs = true;
+        try
+        {
         const int outW = 640;
         const int outH = 820;
         const double dt = 1.0 / 30.0;
@@ -757,6 +760,11 @@ public partial class MainWindow : Window
             enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(finalBmp));
             using var fs = System.IO.File.Create(System.IO.Path.Combine(outDir, $"frame_{f:D4}.png"));
             enc.Save(fs);
+        }
+        }
+        finally
+        {
+            SpringTicker.ForceMotionForDocs = false;
         }
     }
 }

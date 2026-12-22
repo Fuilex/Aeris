@@ -119,9 +119,10 @@ public static class SpringScheduler
     private static long _lastTicks;
 
     public static bool ReduceMotionOverride { get; set; }
+    internal static bool ForceMotionForDocs { get; set; }
 
     public static bool ShouldReduceMotion =>
-        ReduceMotionOverride || !SystemParameters.ClientAreaAnimation;
+        !ForceMotionForDocs && (ReduceMotionOverride || !SystemParameters.ClientAreaAnimation);
 
     public static void Register(SpringValue spring)
     {

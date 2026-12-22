@@ -38,7 +38,9 @@ internal static class DocsShowcaseExporter
     {
         Directory.CreateDirectory(framesDir);
         SpringScheduler.ReduceMotionOverride = false;
-
+        SpringScheduler.ForceMotionForDocs = true;
+        try
+        {
         using var mgr = new AirPodsManager(isDemoMode: true);
         mgr.Settings.Language = "en";
         mgr.Settings.Theme = AppThemePreference.Dark;
@@ -46,6 +48,7 @@ internal static class DocsShowcaseExporter
         mgr.Settings.EnableTransparency = false;
         mgr.Settings.AccentColorHex = "#0A84FF";
         mgr.Settings.ReduceMotion = false;
+        mgr.Settings.AllowOffModeInBar = true;
         Loc.Current.Language = "en";
         mgr.SelectDemoPreset(0);
         ThemeService.Apply(AppThemePreference.Dark, false, 0.85, string.Empty, "#0A84FF", ThemeService.StyleObsidian);
@@ -157,9 +160,11 @@ internal static class DocsShowcaseExporter
             win.Show();
             FlushDispatcher();
             win.ApplyCurrentThemeAndBackdrop();
+            // Prime D3D11 glass renderer & ModeBar layout before frame 0
+            _ = win.CaptureCompositeWindowForDocs(stepGpu: true);
             win.SetModeAnimatedForDocs(ListeningMode.Off);
             win.SetVolumeAnimatedForDocs(0.45f);
-            for (int i = 0; i < 12; i++) win.StepAnimationForDocs(dt);
+            for (int i = 0; i < 18; i++) win.StepAnimationForDocs(dt);
 
             const int mainFrames = 252;
             for (int f = 0; f < mainFrames; f++)
@@ -315,6 +320,11 @@ internal static class DocsShowcaseExporter
                     DrawCaptionPill(dc, "Unified Liquid Glass System Tray Menu", 766.0);
                 });
             }
+        }
+        }
+        finally
+        {
+            SpringScheduler.ForceMotionForDocs = false;
         }
     }
 

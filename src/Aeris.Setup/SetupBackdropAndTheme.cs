@@ -268,7 +268,8 @@ public static class SpringTicker
     private static TimeSpan _lastRenderTime = TimeSpan.MinValue;
     private static long _lastTicks;
 
-    public static bool ReduceMotion => !SystemParameters.ClientAreaAnimation;
+    internal static bool ForceMotionForDocs { get; set; }
+    public static bool ReduceMotion => !ForceMotionForDocs && !SystemParameters.ClientAreaAnimation;
 
     public static void StepManualForDocs(double dt)
     {

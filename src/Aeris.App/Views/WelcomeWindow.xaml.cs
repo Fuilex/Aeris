@@ -374,7 +374,29 @@ public partial class WelcomeWindow : Window
 
     internal CaseAnimationSequenceSet? TryResolveDocsSequenceSet()
     {
-        var roots = CaseAnimationResolver.BuildDefaultSearchRoots(explicitFramesDir: _explicitFramesDir);
+        string? discoveredLocal = _explicitFramesDir;
+        if (string.IsNullOrWhiteSpace(discoveredLocal))
+        {
+            string? dir = AppContext.BaseDirectory;
+            for (int depth = 0; depth < 8 && !string.IsNullOrEmpty(dir); depth++)
+            {
+                string candidate = Path.Combine(dir, "local-assets", "CaseAnimation");
+                if (Directory.Exists(candidate))
+                {
+                    discoveredLocal = candidate;
+                    break;
+                }
+                dir = Directory.GetParent(dir)?.FullName;
+            }
+            if (string.IsNullOrWhiteSpace(discoveredLocal))
+            {
+                string cwdCandidate = Path.Combine(Environment.CurrentDirectory, "local-assets", "CaseAnimation");
+                if (Directory.Exists(cwdCandidate))
+                    discoveredLocal = cwdCandidate;
+            }
+        }
+
+        var roots = CaseAnimationResolver.BuildDefaultSearchRoots(explicitFramesDir: discoveredLocal);
         var set = CaseAnimationResolver.TryResolve(
             AirPodsModel.AirPodsPro2UsbC,
             AirPodsColor.White,
@@ -438,35 +460,55 @@ public partial class WelcomeWindow : Window
         QuietFooterBar.Visibility = clamped is >= 1 and <= 3 ? Visibility.Visible : Visibility.Collapsed;
         QuietFooterBar.Opacity = 1.0;
 
+        Grid active;
+        TranslateTransform activeY;
         if (clamped == 0)
         {
             CaseStageHost.Visibility = Visibility.Visible;
             CaseStageHost.Opacity = 1.0;
-            ShowExclusiveSlide(Slide0, Slide0Y);
+            active = Slide0;
+            activeY = Slide0Y;
         }
         else if (clamped == 1)
         {
             CaseStageHost.Visibility = Visibility.Visible;
             CaseStageHost.Opacity = 1.0;
             ConfigureSlide1ModesForCurrentDevice(snapPill: true);
-            ShowExclusiveSlide(Slide1, Slide1Y);
+            active = Slide1;
+            activeY = Slide1Y;
         }
         else if (clamped == 2)
         {
             CaseStageHost.Visibility = Visibility.Collapsed;
-            ShowExclusiveSlide(Slide2, Slide2Y);
             UpdateQuickSelectorHighlights(snapThemePill: true);
+            active = Slide2;
+            activeY = Slide2Y;
         }
         else if (clamped == 3)
         {
             CaseStageHost.Visibility = Visibility.Collapsed;
-            ShowExclusiveSlide(Slide3, Slide3Y);
+            active = Slide3;
+            activeY = Slide3Y;
         }
         else
         {
             CaseStageHost.Visibility = Visibility.Collapsed;
-            ShowExclusiveSlide(Slide4, Slide4Y);
+            active = Slide4;
+            activeY = Slide4Y;
         }
+
+        // Snap opacity/Y deterministically (no wall-clock WPF DoubleAnimation fighting the 30fps loop)
+        Grid[] allSlides = [Slide0, Slide1, Slide2, Slide3, Slide4];
+        foreach (var g in allSlides)
+        {
+            bool isTarget = ReferenceEquals(g, active);
+            g.BeginAnimation(OpacityProperty, null);
+            g.Visibility = isTarget ? Visibility.Visible : Visibility.Collapsed;
+            g.IsHitTestVisible = isTarget;
+            g.Opacity = isTarget ? 1.0 : 0.0;
+        }
+        activeY.BeginAnimation(TranslateTransform.YProperty, null);
+        activeY.Y = 0.0;
     }
 
     private void RebuildSlide1ModeButtons()
