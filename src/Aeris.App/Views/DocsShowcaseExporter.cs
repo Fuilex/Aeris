@@ -548,9 +548,10 @@ internal static class DocsShowcaseExporter
         };
         win.Show();
         FlushDispatcher();
+        win.PrepareForDocsExport();
         if (step > 0)
         {
-            win.JumpToStep(step);
+            win.SetSlideForDocs(step);
             FlushDispatcher();
         }
         win.UpdateLayout();

@@ -236,6 +236,11 @@ public partial class WelcomeWindow : Window
             var firstBmp = CaseFrameSequencePlayer.TryLoadFrameSync(_sequenceSet.GetOpenFramePath(initialFrame));
             if (firstBmp is not null)
             {
+                WelcomeHeroImage.Width = 428;
+                WelcomeHeroImage.Height = 462;
+                WelcomeHeroImage.Margin = new Thickness(0);
+                WelcomeHeroImage.VerticalAlignment = VerticalAlignment.Center;
+                CaseShadow.Margin = new Thickness(0, 318, 0, 0);
                 WelcomeHeroImage.Source = firstBmp;
                 return;
             }
@@ -253,6 +258,14 @@ public partial class WelcomeWindow : Window
         string? heroPath = isKnown
             ? _manager.AssetManager.GetHeroImagePath(state.ResolvedModel, state.DetectedColor)
             : _manager.AssetManager.GetAppIconPngPath();
+
+        // Static hero.png is tightly cropped (unlike 428x462 uncropped sequence frames),
+        // so size it to 196x196 cleanly above both Slide 0 (302 DIP) and Slide 1 (268 DIP).
+        WelcomeHeroImage.Width = 196;
+        WelcomeHeroImage.Height = 196;
+        WelcomeHeroImage.Margin = new Thickness(0, 108, 0, 0);
+        WelcomeHeroImage.VerticalAlignment = VerticalAlignment.Top;
+        CaseShadow.Margin = new Thickness(0, 304, 0, 0);
 
         if (!string.IsNullOrEmpty(heroPath) && File.Exists(heroPath))
         {
@@ -362,8 +375,7 @@ public partial class WelcomeWindow : Window
     internal void PrepareForDocsExport()
     {
         _sequenceSet = null;
-        _casePlayer.Stop();
-        CaseShadow.Opacity = 0.0;
+        ShowStaticModelHero(fadeIn: false);
         _currentStep = 0;
         ShowExclusiveSlide(Slide0, Slide0Y);
         Slide0.Opacity = 1.0;
@@ -384,24 +396,31 @@ public partial class WelcomeWindow : Window
 
         if (clamped == 0)
         {
+            CaseStageHost.Visibility = Visibility.Visible;
+            CaseStageHost.Opacity = 1.0;
             ShowExclusiveSlide(Slide0, Slide0Y);
         }
         else if (clamped == 1)
         {
+            CaseStageHost.Visibility = Visibility.Visible;
+            CaseStageHost.Opacity = 1.0;
             ConfigureSlide1ModesForCurrentDevice(snapPill: true);
             ShowExclusiveSlide(Slide1, Slide1Y);
         }
         else if (clamped == 2)
         {
+            CaseStageHost.Visibility = Visibility.Collapsed;
             ShowExclusiveSlide(Slide2, Slide2Y);
             UpdateQuickSelectorHighlights(snapThemePill: true);
         }
         else if (clamped == 3)
         {
+            CaseStageHost.Visibility = Visibility.Collapsed;
             ShowExclusiveSlide(Slide3, Slide3Y);
         }
         else
         {
+            CaseStageHost.Visibility = Visibility.Collapsed;
             ShowExclusiveSlide(Slide4, Slide4Y);
         }
     }
