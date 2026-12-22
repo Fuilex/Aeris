@@ -1092,7 +1092,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RenderGpuGlassFrame(double dt)
+    private void RenderGpuGlassFrame(double dt, bool offscreenForDocs = false)
     {
         double wDip = WindowRootGrid.ActualWidth;
         double hDip = WindowRootGrid.ActualHeight;
@@ -1392,7 +1392,10 @@ public partial class MainWindow : Window
             }
         }
 
-        GlassViewport.RenderFrame(in scene, _gpuElements.AsSpan(0, count));
+        if (offscreenForDocs)
+            GlassViewport.RenderOffscreenForDocs(in scene, _gpuElements.AsSpan(0, count));
+        else
+            GlassViewport.RenderFrame(in scene, _gpuElements.AsSpan(0, count));
     }
 
     private bool TryGetElementRect(FrameworkElement element, float slideOffsetX, out Rect rect)
@@ -1574,7 +1577,7 @@ public partial class MainWindow : Window
         SpringScheduler.StepManualForDocs(dt * 0.5);
         SpringScheduler.StepManualForDocs(dt * 0.5);
         UpdateLayout();
-        RenderGpuGlassFrame(dt);
+        RenderGpuGlassFrame(dt, offscreenForDocs: true);
     }
 
     internal BitmapSource CaptureCompositeWindowForDocs(bool stepGpu = true)
@@ -1583,7 +1586,7 @@ public partial class MainWindow : Window
         UpdateHardwareGlassBindings();
         UpdateLayout();
         if (stepGpu)
-            RenderGpuGlassFrame(0.016);
+            RenderGpuGlassFrame(0.016, offscreenForDocs: true);
 
         var dpi = VisualTreeHelper.GetDpi(WindowSurface);
         double wDip = WindowSurface.ActualWidth > 10 ? WindowSurface.ActualWidth : Width;
