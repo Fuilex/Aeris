@@ -9,7 +9,6 @@ namespace Aeris.Setup;
 public partial class MainWindow : Window
 {
     private const int TotalSteps = 5;
-    private static readonly BitmapCache SlideCache = new(1.0);
 
     private readonly bool _isUninstallMode;
     private readonly string? _explicitFramesDir;
@@ -17,8 +16,6 @@ public partial class MainWindow : Window
     private readonly SpringValue _windowScale = new(0.96, 0.92, 0.24);
     private readonly SpringValue _windowOpacity = new(0.0, 1.0, 0.18);
     private readonly SpringValue _stepProgress = new(0.0, 0.94, 0.30);
-    private readonly SpringValue _backOpacity = new(0.0, 1.0, 0.18);
-    private readonly SpringValue _navBarOpacity = new(1.0, 1.0, 0.20);
     private readonly SpringValue _progressSpring = new(0.0, 0.98, 0.36);
     private readonly SpringValue _doneBadgeScale = new(0.84, 0.78, 0.30);
     private readonly SpringValue _doneContentY = new(14.0, 0.88, 0.30);
@@ -53,13 +50,15 @@ public partial class MainWindow : Window
 
         SetupSprings();
 
-        SpringTicker.AttachPressScale(BtnNext, 0.96);
-        SpringTicker.AttachPressScale(BtnBack, 0.96);
+        SpringTicker.AttachPressScale(BtnStep0Start, 0.96);
+        SpringTicker.AttachPressScale(BtnStep1Continue, 0.96);
+        SpringTicker.AttachPressScale(BtnStep2Install, 0.96);
+        SpringTicker.AttachPressScale(BtnBack, 0.95);
         SpringTicker.AttachPressScale(BtnBrowse, 0.96);
         SpringTicker.AttachPressScale(BtnFinishPrimary, 0.96);
-        SpringTicker.AttachPressScale(BtnFinishSecondary, 0.96);
+        SpringTicker.AttachPressScale(BtnFinishSecondary, 0.95);
         SpringTicker.AttachPressScale(BtnUninstConfirm, 0.96);
-        SpringTicker.AttachPressScale(BtnUninstCancel, 0.96);
+        SpringTicker.AttachPressScale(BtnUninstCancel, 0.95);
         SpringTicker.AttachPressScale(BtnLangToggle, 0.93);
         SpringTicker.AttachPressScale(BtnThemeToggle, 0.90);
         SpringTicker.AttachPressScale(BtnClose, 0.90);
@@ -67,7 +66,6 @@ public partial class MainWindow : Window
         if (_isUninstallMode)
         {
             InstallWizardHost.Visibility = Visibility.Collapsed;
-            BottomNavBar.Visibility = Visibility.Collapsed;
             UninstallHost.Visibility = Visibility.Visible;
         }
 
@@ -99,11 +97,9 @@ public partial class MainWindow : Window
                     reduceMotion: SpringTicker.ReduceMotion);
                 if (started)
                 {
-                    // Expand 539x582 sequence canvas so transparent top/bottom margins extend outside the 218 DIP slot
-                    // and the visible AirPods case fills the hero area cleanly at full Apple scale.
-                    SetupHeroImage.Width = 356;
-                    SetupHeroImage.Height = 384;
-                    SetupHeroImage.Margin = new Thickness(0, -80, 0, -86);
+                    // Exact 428 x 462 DIP uncropped full-scale AirPods stage matching WelcomeWindow Slide 0!
+                    SetupHeroImage.Width = 428;
+                    SetupHeroImage.Height = 462;
                 }
             }
         };
@@ -123,31 +119,13 @@ public partial class MainWindow : Window
     private void SetupSprings()
     {
         _windowScale.Updated = (s, _) => { WindowEnterScale.ScaleX = s; WindowEnterScale.ScaleY = s; };
-        _windowScale.Settled = () => WindowSurface.CacheMode = null;
         _windowOpacity.Updated = (o, _) => WindowSurface.Opacity = Math.Clamp(o, 0, 1);
-
-        _backOpacity.Updated = (v, _) =>
-        {
-            double c = Math.Clamp(v, 0, 1);
-            BtnBack.Opacity = c;
-            BtnBack.IsHitTestVisible = c > 0.25 && !_isBusy;
-        };
-
-        _navBarOpacity.Updated = (v, _) =>
-        {
-            double c = Math.Clamp(v, 0, 1);
-            BottomNavBar.Opacity = c;
-            BottomNavBar.IsHitTestVisible = c > 0.25;
-            if (c <= 0.01 && _currentStep >= 3)
-                BottomNavBar.Visibility = Visibility.Collapsed;
-        };
 
         _stepProgress.Updated = (p, _) => UpdateCarousel(p);
         _stepProgress.Settled = () =>
         {
             for (int i = 0; i < TotalSteps; i++)
             {
-                _steps[i].CacheMode = null;
                 bool active = i == _currentStep;
                 _steps[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
                 _steps[i].Opacity = active ? 1.0 : 0.0;
@@ -157,7 +135,6 @@ public partial class MainWindow : Window
             }
         };
 
-        // Pure GPU ScaleTransform.ScaleX progress: zero layout pass, integer-guarded text updates!
         _progressSpring.Updated = (pct, _) =>
         {
             double clamped = Math.Clamp(pct, 0, 100);
@@ -182,9 +159,9 @@ public partial class MainWindow : Window
         for (int i = 0; i < 4; i++)
         {
             int idx = i;
-            _dotWidths[i] = new SpringValue(i == 0 ? 22.0 : 6.0, 0.90, 0.24)
+            _dotWidths[i] = new SpringValue(i == 0 ? 16.0 : 5.0, 0.86, 0.24)
             {
-                Updated = (w, _) => _dots[idx].Width = Math.Max(6.0, w)
+                Updated = (w, _) => _dots[idx].Width = Math.Max(5.0, w)
             };
         }
     }
@@ -192,7 +169,7 @@ public partial class MainWindow : Window
     private void ApplyTheme()
     {
         SetupBackdropAndTheme.Apply(this, _isDark);
-        BackdropGlowTop.Opacity = _isDark ? 0.16 : 0.08;
+        BackdropGlowTop.Opacity = _isDark ? 0.18 : 0.10;
         ThemeToggleIcon.Data = (Geometry)Application.Current.Resources[_isDark ? "IconSun" : "IconMoon"];
         UpdateDotBrushes();
         UpdateInstallStageIndicators(Math.Max(0, _lastPercentShown));
@@ -200,7 +177,7 @@ public partial class MainWindow : Window
 
     private void UpdateInstallStageIndicators(int percent)
     {
-        var accent = (Brush)Application.Current.Resources["AccentBrush"];
+        var activeBrush = (Brush)Application.Current.Resources["HeroCtaBgBrush"];
         var success = (Brush)Application.Current.Resources["SuccessBrush"];
         var track = (Brush)Application.Current.Resources["TrackBrush"];
         var primary = (Brush)Application.Current.Resources["PrimaryTextBrush"];
@@ -219,7 +196,7 @@ public partial class MainWindow : Window
             }
             else if (i == activeStage)
             {
-                dots[i].Fill = accent;
+                dots[i].Fill = activeBrush;
                 lbls[i].Foreground = primary;
             }
             else
@@ -239,19 +216,15 @@ public partial class MainWindow : Window
             _heroFramePlayer.Stop();
         RefreshNavButtons();
 
-        bool showNav = _currentStep < 3;
-        if (showNav)
-            BottomNavBar.Visibility = Visibility.Visible;
+        bool showFooter = _currentStep is 1 or 2;
+        QuietFooterBar.Visibility = showFooter ? Visibility.Visible : Visibility.Collapsed;
         UpdateDotBrushes();
 
         if (SpringTicker.ReduceMotion)
         {
             _stepProgress.SnapTo(_currentStep);
-            _backOpacity.SnapTo(_currentStep is 1 or 2 ? 1.0 : 0.0);
-            _navBarOpacity.SnapTo(showNav ? 1.0 : 0.0);
-            BottomNavBar.Visibility = showNav ? Visibility.Visible : Visibility.Collapsed;
             for (int i = 0; i < 4; i++)
-                _dotWidths[i].SnapTo(i == Math.Min(_currentStep, 3) ? 22.0 : 6.0);
+                _dotWidths[i].SnapTo(i == Math.Min(_currentStep, 3) ? 16.0 : 5.0);
             for (int i = 0; i < TotalSteps; i++)
             {
                 _steps[i].Visibility = i == _currentStep ? Visibility.Visible : Visibility.Collapsed;
@@ -263,17 +236,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        // GPU-cache only the two participating slides during transition
         _steps[prev].Visibility = Visibility.Visible;
         _steps[_currentStep].Visibility = Visibility.Visible;
-        _steps[prev].CacheMode = SlideCache;
-        _steps[_currentStep].CacheMode = SlideCache;
 
         _stepProgress.SetTarget(_currentStep);
-        _backOpacity.SetTarget(_currentStep is 1 or 2 ? 1.0 : 0.0);
-        _navBarOpacity.SetTarget(showNav ? 1.0 : 0.0);
         for (int i = 0; i < 4; i++)
-            _dotWidths[i].SetTarget(i == Math.Min(_currentStep, 3) ? 22.0 : 6.0);
+            _dotWidths[i].SetTarget(i == Math.Min(_currentStep, 3) ? 16.0 : 5.0);
     }
 
     private void UpdateCarousel(double p)
@@ -296,25 +264,22 @@ public partial class MainWindow : Window
 
     private void UpdateDotBrushes()
     {
-        var accent = (Brush)Application.Current.Resources["AccentBrush"];
-        var track = (Brush)Application.Current.Resources["TrackBrush"];
+        var active = new SolidColorBrush(_isDark ? Color.FromArgb(0xE8, 0xF5, 0xF5, 0xF7) : Color.FromArgb(0xCC, 0x16, 0x17, 0x1C));
+        var inactive = new SolidColorBrush(_isDark ? Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x28, 0x00, 0x00, 0x00));
+        active.Freeze();
+        inactive.Freeze();
         int activeIdx = Math.Min(_currentStep, 3);
         for (int i = 0; i < 4; i++)
-            _dots[i].Background = i == activeIdx ? accent : track;
+            _dots[i].Background = i == activeIdx ? active : inactive;
     }
 
     private void RefreshNavButtons()
     {
-        BtnBack.Content = T("Назад", "Back");
-        BtnNext.Content = _currentStep switch
-        {
-            0 => T("Начать установку", "Get Started"),
-            1 => T("Далее", "Continue"),
-            2 => T("Установить", "Install"),
-            _ => T("Далее", "Continue")
-        };
-
-        BtnNext.IsEnabled = _currentStep != 1 || ToggleConsent.IsChecked == true;
+        TxtBackLabel.Text = T("Назад", "Back");
+        BtnStep0Start.Content = T("Начать установку", "Install Aeris");
+        BtnStep1Continue.Content = T("Продолжить", "Continue");
+        BtnStep2Install.Content = T("Установить", "Install");
+        BtnStep1Continue.IsEnabled = ToggleConsent.IsChecked == true;
     }
 
     private void RefreshLocalization()
@@ -322,18 +287,15 @@ public partial class MainWindow : Window
         Title = _isUninstallMode
             ? T("Aeris — Удаление", "Aeris — Uninstall")
             : T("Aeris 3.0 — Установка", "Aeris 3.0 — Setup");
-        TxtLangCode.Text = _isEnglish ? "RU" : "EN";
+        TxtLangCode.Text = _isEnglish ? "EN" : "RU";
 
         TxtWelcomeTitle.Text = T("Добро пожаловать в Aeris", "Welcome to Aeris");
         TxtWelcomeSub.Text = T(
-            "Управление Apple AirPods для Windows 11 с шумоподавлением, аппаратным эквалайзером и точным зарядом 1%.",
-            "Apple AirPods manager for Windows 11 with hardware noise control, custom EQ, and 1% battery readings.");
-        Chip1.Text = T("Эквалайзер iOS 27", "iOS 27 Custom EQ");
-        Chip2.Text = "Secure Boot ON";
-        Chip3.Text = T("Заряд 1% и ANC", "1% Battery & ANC");
+            "Управляйте AirPods прямо из Windows.",
+            "Control your AirPods right from Windows.");
 
-        TxtBtTitle.Text = T("Настройка Bluetooth-адаптера", "Bluetooth Adapter Setup");
-        TxtBtSub.Text = T("Подключение управления AirPods без отключения Secure Boot", "AirPods control without disabling Secure Boot");
+        TxtBtTitle.Text = T("Настройка Bluetooth", "Bluetooth Setup");
+        TxtBtSub.Text = T("Управление AirPods без отключения Secure Boot.", "AirPods control without disabling Secure Boot.");
         TxtBtIntro.Text = T(
             "Aeris использует встроенный драйвер Microsoft WinUSB и подписанный компонент usbip-win2 0.9.8.1 для канала AAP (PSM 0x1001):",
             "Aeris uses Microsoft's built-in WinUSB driver together with signed usbip-win2 0.9.8.1 for the AAP control channel (PSM 0x1001):");
@@ -354,7 +316,7 @@ public partial class MainWindow : Window
             "I understand and consent to configuring the Bluetooth adapter for Aeris");
 
         TxtOptTitle.Text = T("Параметры установки", "Installation Options");
-        TxtOptSub.Text = T("Выберите папку и дополнительные параметры запуска", "Choose install folder and startup preferences");
+        TxtOptSub.Text = T("Выберите папку и дополнительные параметры запуска.", "Choose install folder and startup preferences.");
         TxtOptFolderLabel.Text = T("ПАПКА УСТАНОВКИ", "DESTINATION FOLDER");
         BtnBrowse.Content = T("Обзор…", "Browse…");
         LblOptDesktop.Text = T("Создать ярлык на рабочем столе", "Create a desktop shortcut");
@@ -415,7 +377,7 @@ public partial class MainWindow : Window
         _isBusy = false;
         BtnClose.IsEnabled = true;
 
-        await Task.Delay(420);
+        await Task.Delay(380);
         RenderCompletionState(result);
         GoToStep(4);
 
@@ -541,6 +503,7 @@ public partial class MainWindow : Window
     private async void OnNextClick(object sender, RoutedEventArgs e)
     {
         if (_isBusy) return;
+        if (_currentStep == 1 && ToggleConsent.IsChecked != true) return;
         if (_currentStep == 2)
         {
             await StartInstallationAsync();
@@ -571,8 +534,6 @@ public partial class MainWindow : Window
         }
 
         string dir = string.IsNullOrWhiteSpace(TxtInstallDir.Text) ? SetupEngine.GetDefaultInstallDir() : TxtInstallDir.Text.Trim();
-        // If Step 0 already played the open-case animation, tell Aeris WelcomeWindow to start from open case (frame 077)
-        // so the user doesn't watch the lid open twice in a row!
         string launchArgs = _heroFramePlayer.HasFrames ? "--from-setup" : string.Empty;
         if (!string.IsNullOrWhiteSpace(_explicitFramesDir))
         {

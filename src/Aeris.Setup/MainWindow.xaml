@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Width="560" Height="608"
+        Width="560" Height="644"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="NoResize"
@@ -26,17 +26,17 @@
         </Border.RenderTransform>
 
         <Grid>
-            <!-- Soft neutral studio overhead light (no colored wash) -->
+            <!-- Soft neutral studio overhead light (matches WelcomeWindow identically) -->
             <Ellipse x:Name="BackdropGlowTop"
-                     Width="400" Height="220"
+                     Width="460" Height="250"
                      HorizontalAlignment="Center" VerticalAlignment="Top"
-                     Margin="0,-90,0,0"
-                     Opacity="0.14"
+                     Margin="0,-106,0,0"
+                     Opacity="0.18"
                      IsHitTestVisible="False">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#40FFFFFF" Offset="0.0" />
-                        <GradientStop Color="#10FFFFFF" Offset="0.55" />
+                        <GradientStop Color="#44FFFFFF" Offset="0.0" />
+                        <GradientStop Color="#12FFFFFF" Offset="0.55" />
                         <GradientStop Color="#00000000" Offset="1.0" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -44,49 +44,36 @@
 
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="54" />
+                    <RowDefinition Height="52" />
                     <RowDefinition Height="*" />
-                    <RowDefinition Height="78" />
                 </Grid.RowDefinitions>
 
-                <!-- Minimalist Draggable Header -->
-                <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnTitleBarDrag">
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="24,4,0,0">
+                <!-- Minimalist Draggable Header (matches WelcomeWindow) -->
+                <Grid Grid.Row="0" Background="Transparent" MouseLeftButtonDown="OnTitleBarDrag" Panel.ZIndex="20">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="24,6,0,0">
                         <Image Source="pack://application:,,,/Assets/Aeris.png"
-                               Width="22" Height="22"
+                               Width="20" Height="20"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                VerticalAlignment="Center"
-                               Margin="0,0,9,0" />
+                               Margin="0,0,8,0" />
                         <TextBlock Text="Aeris"
                                    FontFamily="{DynamicResource AerisDisplayFont}"
-                                   FontSize="14.5" FontWeight="SemiBold"
+                                   FontSize="15" FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    VerticalAlignment="Center" />
-                        <TextBlock Text="3.0"
-                                   FontFamily="{DynamicResource AerisDisplayFont}"
-                                   FontSize="12" FontWeight="Medium"
-                                   Foreground="{DynamicResource TertiaryTextBrush}"
-                                   VerticalAlignment="Center"
-                                   Margin="6,1,0,0" />
                     </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,4,18,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,6,18,0">
                         <Button x:Name="BtnLangToggle"
-                                Style="{StaticResource HeaderPillButtonStyle}"
-                                Margin="0,0,7,0"
+                                Style="{StaticResource QuietHeaderButtonStyle}"
+                                Margin="0,0,4,0"
                                 Click="OnLangToggleClick">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Path Data="{StaticResource IconGlobe}"
-                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                      StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                      Width="12" Height="12" Stretch="Uniform"
-                                      Margin="0,0,5,0" />
-                                <TextBlock x:Name="TxtLangCode" Text="EN" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <TextBlock x:Name="TxtLangCode" Text="EN" VerticalAlignment="Center" />
                         </Button>
                         <Button x:Name="BtnThemeToggle"
-                                Style="{StaticResource HeaderIconButtonStyle}"
-                                Margin="0,0,7,0"
+                                Style="{StaticResource QuietHeaderButtonStyle}"
+                                Width="30" Height="30" Padding="0"
+                                Margin="0,0,4,0"
                                 Click="OnThemeToggleClick">
                             <Path x:Name="ThemeToggleIcon"
                                   Data="{StaticResource IconSun}"
@@ -95,288 +82,325 @@
                                   Width="13" Height="13" Stretch="Uniform" />
                         </Button>
                         <Button x:Name="BtnClose"
-                                Style="{StaticResource HeaderIconButtonStyle}"
+                                Style="{StaticResource QuietHeaderButtonStyle}"
+                                Width="30" Height="30" Padding="0"
                                 Click="OnCloseClick">
                             <Path Data="{StaticResource IconClose}"
                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  StrokeThickness="1.75" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   Width="10" Height="10" Stretch="Uniform" />
                         </Button>
                     </StackPanel>
                 </Grid>
 
-                <!-- INSTALL WIZARD CAROUSEL (5 STEPS) -->
+                <!-- INSTALL WIZARD STAGE (592 DIP tall) -->
                 <Grid x:Name="InstallWizardHost" Grid.Row="1" ClipToBounds="True">
 
-                    <!-- STEP 0: APPLE-STYLE HERO WELCOME -->
-                    <Grid x:Name="Step0" Margin="34,0,34,4" RenderTransformOrigin="0.5,0.5">
+                    <!-- STEP 0: PURE APPLE STUDIO HERO WELCOME (identical layout & AirPods scale to WelcomeWindow Slide 0!) -->
+                    <Grid x:Name="Step0" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
                             <TransformGroup>
                                 <ScaleTransform x:Name="Step0Scale" ScaleX="1" ScaleY="1" />
                                 <TranslateTransform x:Name="Step0X" X="0" />
                             </TransformGroup>
                         </Grid.RenderTransform>
-                        <StackPanel VerticalAlignment="Center">
-                            <Grid Height="218" Margin="0,-10,0,8" ClipToBounds="True">
-                                <Ellipse Width="156" Height="18" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,10" IsHitTestVisible="False">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#4C000000" Offset="0.0" />
-                                            <GradientStop Color="#00000000" Offset="1.0" />
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                </Ellipse>
-                                <Image x:Name="SetupHeroImage"
-                                       Source="pack://application:,,,/Assets/hero.png"
-                                       Height="186" Stretch="Uniform"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       RenderOptions.BitmapScalingMode="HighQuality" />
-                            </Grid>
 
+                        <!-- Full-scale 428 x 462 DIP uncropped case stage -->
+                        <Grid Width="428" Height="462"
+                              HorizontalAlignment="Center" VerticalAlignment="Top"
+                              Margin="0,-58,0,0" IsHitTestVisible="False">
+                            <Ellipse Width="192" Height="22"
+                                     HorizontalAlignment="Center" VerticalAlignment="Top"
+                                     Margin="0,318,0,0" Opacity="0.70" IsHitTestVisible="False">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#56000000" Offset="0.0" />
+                                        <GradientStop Color="#1E000000" Offset="0.56" />
+                                        <GradientStop Color="#00000000" Offset="1.0" />
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Image x:Name="SetupHeroImage"
+                                   Source="pack://application:,,,/Assets/hero.png"
+                                   Width="216" Height="216"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   RenderOptions.BitmapScalingMode="Linear" />
+                        </Grid>
+
+                        <StackPanel Margin="36,302,36,24" VerticalAlignment="Top" HorizontalAlignment="Center">
                             <TextBlock x:Name="TxtWelcomeTitle"
                                        Text="Добро пожаловать в Aeris"
                                        FontFamily="{DynamicResource AerisDisplayFont}"
-                                       FontSize="27" FontWeight="SemiBold"
+                                       FontSize="28" FontWeight="SemiBold"
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        TextAlignment="Center" />
 
                             <TextBlock x:Name="TxtWelcomeSub"
-                                       Text="Управление Apple AirPods для Windows 11 с шумоподавлением, аппаратным эквалайзером и точным зарядом 1%."
+                                       Text="Управляйте AirPods прямо из Windows."
                                        FontFamily="{DynamicResource AerisTextFont}"
-                                       FontSize="13.5" LineHeight="20"
+                                       FontSize="14.5" LineHeight="20"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextAlignment="Center" TextWrapping="Wrap"
-                                       MaxWidth="420" Margin="0,8,0,22" />
+                                       MaxWidth="420" Margin="0,10,0,0" />
 
-                            <!-- Clean 3-column feature bento card -->
-                            <Border Style="{StaticResource GlassCardStyle}" Padding="14,14">
-                                <UniformGrid Columns="3">
-                                    <StackPanel HorizontalAlignment="Center" Margin="4,0">
-                                        <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center" Margin="0,0,0,8">
-                                            <Path Data="{StaticResource IconSliders}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="15" Height="15" Stretch="Uniform" />
-                                        </Border>
-                                        <TextBlock x:Name="Chip1" Text="Эквалайзер iOS 27" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <StackPanel HorizontalAlignment="Center" Margin="4,0">
-                                        <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource SuccessSoftBrush}" HorizontalAlignment="Center" Margin="0,0,0,8">
-                                            <Path Data="{StaticResource IconShield}" Stroke="{DynamicResource SuccessBrush}" StrokeThickness="1.8"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="15" Height="15" Stretch="Uniform" />
-                                        </Border>
-                                        <TextBlock x:Name="Chip2" Text="Secure Boot ON" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                    <StackPanel HorizontalAlignment="Center" Margin="4,0">
-                                        <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource AccentSoftBrush}" HorizontalAlignment="Center" Margin="0,0,0,8">
-                                            <Path Data="{StaticResource IconWaves}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.8"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="16" Height="16" Stretch="Uniform" />
-                                        </Border>
-                                        <TextBlock x:Name="Chip3" Text="Заряд 1% и ANC" FontSize="12" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" TextAlignment="Center" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </UniformGrid>
-                            </Border>
+                            <Button x:Name="BtnStep0Start"
+                                    Style="{StaticResource ReferenceHeroPillButtonStyle}"
+                                    Content="Начать установку"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,68,0,0"
+                                    Click="OnNextClick" />
                         </StackPanel>
                     </Grid>
 
-                    <!-- STEP 1: BLUETOOTH SAFETY & CONSENT -->
-                    <Grid x:Name="Step1" Margin="34,0,34,4" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                    <!-- STEP 1: BLUETOOTH SAFETY & CONSENT (calm studio matte cards + monochrome icons) -->
+                    <Grid x:Name="Step1" Margin="36,16,36,20" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
                             <TransformGroup>
                                 <ScaleTransform x:Name="Step1Scale" ScaleX="0.97" ScaleY="0.97" />
                                 <TranslateTransform x:Name="Step1X" X="560" />
                             </TransformGroup>
                         </Grid.RenderTransform>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtBtTitle"
-                                       Text="Настройка Bluetooth-адаптера"
-                                       FontFamily="{DynamicResource AerisDisplayFont}"
-                                       FontSize="23" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource PrimaryTextBrush}"
-                                       TextAlignment="Center" />
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                            <TextBlock x:Name="TxtBtSub"
-                                       Text="Подключение управления AirPods без отключения Secure Boot"
-                                       FontFamily="{DynamicResource AerisTextFont}"
-                                       FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       TextAlignment="Center" TextWrapping="Wrap"
-                                       Margin="0,6,0,18" />
+                            <StackPanel Grid.Row="0" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtBtTitle"
+                                           Text="Настройка Bluetooth"
+                                           FontFamily="{DynamicResource AerisDisplayFont}"
+                                           FontSize="26" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           TextAlignment="Center" />
 
-                            <Border Style="{StaticResource GlassCardStyle}" Padding="16,12" Margin="0,0,0,12">
-                                <StackPanel>
-                                    <TextBlock x:Name="TxtBtIntro"
-                                               Text="Aeris использует встроенный драйвер Microsoft WinUSB и подписанный компонент usbip-win2 0.9.8.1 для канала AAP (PSM 0x1001):"
-                                               FontFamily="{DynamicResource AerisTextFont}"
-                                               FontSize="12.2" LineHeight="17" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource SecondaryTextBrush}"
-                                               Margin="0,0,0,12" />
+                                <TextBlock x:Name="TxtBtSub"
+                                           Text="Управление AirPods без отключения Secure Boot."
+                                           FontFamily="{DynamicResource AerisTextFont}"
+                                           FontSize="13.5" Foreground="{DynamicResource SecondaryTextBrush}"
+                                           TextAlignment="Center" TextWrapping="Wrap"
+                                           Margin="0,8,0,20" />
 
-                                    <Grid Margin="0,0,0,9">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="32" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource SuccessSoftBrush}" VerticalAlignment="Top" HorizontalAlignment="Left">
-                                            <Path Data="{StaticResource IconShield}" Stroke="{DynamicResource SuccessBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" />
-                                        </Border>
-                                        <TextBlock x:Name="TxtBtBullet1" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
-                                                   Text="Secure Boot остаётся включённым; Test Signing Mode никогда не включается." />
-                                    </Grid>
+                                <Border Style="{StaticResource StudioCardStyle}" Padding="18,14" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock x:Name="TxtBtIntro"
+                                                   Text="Aeris использует встроенный драйвер Microsoft WinUSB и подписанный компонент usbip-win2 0.9.8.1 для канала AAP (PSM 0x1001):"
+                                                   FontFamily="{DynamicResource AerisTextFont}"
+                                                   FontSize="12" LineHeight="17" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   Margin="0,0,0,12" />
 
-                                    <Grid Margin="0,0,0,9">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="32" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Top" HorizontalAlignment="Left">
-                                            <Path Data="{StaticResource IconBluetooth}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7" Width="11" Height="11" Stretch="Uniform" />
-                                        </Border>
-                                        <TextBlock x:Name="TxtBtBullet2" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
-                                                   Text="Мыши, клавиатуры, колонки и другие Bluetooth-устройства продолжат работать через штатный стек Windows." />
-                                    </Grid>
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="26" Height="26" CornerRadius="9"
+                                                    Background="{DynamicResource IconTileBgBrush}"
+                                                    BorderBrush="{DynamicResource IconTileRimBrush}" BorderThickness="0.7"
+                                                    VerticalAlignment="Top" HorizontalAlignment="Left">
+                                                <Path Data="{StaticResource IconShield}" Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.6" Width="12" Height="12" Stretch="Uniform" Opacity="0.9" />
+                                            </Border>
+                                            <TextBlock x:Name="TxtBtBullet1" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
+                                                       Text="Secure Boot остаётся включённым; Test Signing Mode никогда не включается." />
+                                        </Grid>
 
-                                    <Grid Margin="0,0,0,9">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="32" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource SuccessSoftBrush}" VerticalAlignment="Top" HorizontalAlignment="Left">
-                                            <Path Data="{StaticResource IconUndo}" Stroke="{DynamicResource SuccessBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" />
-                                        </Border>
-                                        <TextBlock x:Name="TxtBtBullet3" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
-                                                   Text="Снимок исходного драйвера сохраняется автоматически; Guard и деинсталлятор всегда вернут его обратно." />
-                                    </Grid>
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="26" Height="26" CornerRadius="9"
+                                                    Background="{DynamicResource IconTileBgBrush}"
+                                                    BorderBrush="{DynamicResource IconTileRimBrush}" BorderThickness="0.7"
+                                                    VerticalAlignment="Top" HorizontalAlignment="Left">
+                                                <Path Data="{StaticResource IconBluetooth}" Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.6" Width="11" Height="11" Stretch="Uniform" Opacity="0.9" />
+                                            </Border>
+                                            <TextBlock x:Name="TxtBtBullet2" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
+                                                       Text="Мыши, клавиатуры, колонки и другие Bluetooth-устройства продолжат работать через штатный стек Windows." />
+                                        </Grid>
 
+                                        <Grid Margin="0,0,0,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="26" Height="26" CornerRadius="9"
+                                                    Background="{DynamicResource IconTileBgBrush}"
+                                                    BorderBrush="{DynamicResource IconTileRimBrush}" BorderThickness="0.7"
+                                                    VerticalAlignment="Top" HorizontalAlignment="Left">
+                                                <Path Data="{StaticResource IconUndo}" Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.6" Width="12" Height="12" Stretch="Uniform" Opacity="0.9" />
+                                            </Border>
+                                            <TextBlock x:Name="TxtBtBullet3" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
+                                                       Text="Снимок исходного драйвера сохраняется автоматически; Guard и деинсталлятор всегда вернут его обратно." />
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="34" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="26" Height="26" CornerRadius="9"
+                                                    Background="{DynamicResource IconTileBgBrush}"
+                                                    BorderBrush="{DynamicResource IconTileRimBrush}" BorderThickness="0.7"
+                                                    VerticalAlignment="Top" HorizontalAlignment="Left">
+                                                <Path Data="{StaticResource IconCheck}" Stroke="{DynamicResource PrimaryTextBrush}" StrokeThickness="1.9" Width="11" Height="11" Stretch="Uniform" Opacity="0.9" />
+                                            </Border>
+                                            <TextBlock x:Name="TxtBtBullet4" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
+                                                       Text="В меню «Пуск» устанавливается отдельная утилита «Восстановление Bluetooth (Aeris)»." />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource StudioCardStyle}" Padding="18,13" Cursor="Hand" MouseLeftButtonUp="OnConsentCardClick">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="32" />
                                             <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="14" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource AccentSoftBrush}" VerticalAlignment="Top" HorizontalAlignment="Left">
-                                            <Path Data="{StaticResource IconCheck}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="2.0" Width="11" Height="11" Stretch="Uniform" />
-                                        </Border>
-                                        <TextBlock x:Name="TxtBtBullet4" Grid.Column="1" TextWrapping="Wrap" FontSize="12.5" LineHeight="17.5"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center"
-                                                   Text="В меню «Пуск» устанавливается отдельная утилита «Восстановление Bluetooth (Aeris)»." />
+                                        <TextBlock x:Name="TxtBtConsent"
+                                                   Grid.Column="0"
+                                                   Text="Я понимаю и согласен настроить Bluetooth-адаптер для работы Aeris"
+                                                   FontFamily="{DynamicResource AerisTextFont}"
+                                                   FontSize="13" FontWeight="Medium" TextWrapping="Wrap"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        <ToggleButton x:Name="ToggleConsent"
+                                                      Grid.Column="2"
+                                                      Style="{StaticResource AppleToggleSwitchStyle}"
+                                                      VerticalAlignment="Center"
+                                                      Click="OnConsentToggled" />
                                     </Grid>
-                                </StackPanel>
-                            </Border>
+                                </Border>
+                            </StackPanel>
 
-                            <Border Style="{StaticResource GlassCardStyle}" Padding="16,12" Cursor="Hand" MouseLeftButtonUp="OnConsentCardClick">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="14" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="TxtBtConsent"
-                                               Grid.Column="0"
-                                               Text="Я понимаю и согласен настроить Bluetooth-адаптер для работы Aeris"
-                                               FontFamily="{DynamicResource AerisTextFont}"
-                                               FontSize="13" FontWeight="Medium" TextWrapping="Wrap"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" />
-                                    <ToggleButton x:Name="ToggleConsent"
-                                                  Grid.Column="2"
-                                                  Style="{StaticResource AppleToggleSwitchStyle}"
-                                                  VerticalAlignment="Center"
-                                                  Click="OnConsentToggled" />
-                                </Grid>
-                            </Border>
-                        </StackPanel>
+                            <Button x:Name="BtnStep1Continue"
+                                    Grid.Row="1"
+                                    Style="{StaticResource ReferenceHeroPillButtonStyle}"
+                                    Content="Продолжить"
+                                    IsEnabled="False"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,12,0,34"
+                                    Click="OnNextClick" />
+                        </Grid>
                     </Grid>
 
-                    <!-- STEP 2: INSTALL OPTIONS -->
-                    <Grid x:Name="Step2" Margin="34,0,34,4" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                    <!-- STEP 2: INSTALL OPTIONS (same studio matte cards) -->
+                    <Grid x:Name="Step2" Margin="36,16,36,20" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
                             <TransformGroup>
                                 <ScaleTransform x:Name="Step2Scale" ScaleX="0.97" ScaleY="0.97" />
                                 <TranslateTransform x:Name="Step2X" X="1120" />
                             </TransformGroup>
                         </Grid.RenderTransform>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="TxtOptTitle"
-                                       Text="Параметры установки"
-                                       FontFamily="{DynamicResource AerisDisplayFont}"
-                                       FontSize="24" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource PrimaryTextBrush}"
-                                       TextAlignment="Center" />
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                            <TextBlock x:Name="TxtOptSub"
-                                       Text="Выберите папку и дополнительные параметры запуска"
-                                       FontFamily="{DynamicResource AerisTextFont}"
-                                       FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       TextAlignment="Center" Margin="0,6,0,22" />
+                            <StackPanel Grid.Row="0" VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtOptTitle"
+                                           Text="Параметры установки"
+                                           FontFamily="{DynamicResource AerisDisplayFont}"
+                                           FontSize="27" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           TextAlignment="Center" />
 
-                            <Border Style="{StaticResource GlassCardStyle}" Padding="16,14" Margin="0,0,0,14">
-                                <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="2,0,0,9">
-                                        <Path Data="{StaticResource IconFolder}" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.7"
-                                              Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                        <TextBlock x:Name="TxtOptFolderLabel"
-                                                   Text="ПАПКА УСТАНОВКИ"
-                                                   FontSize="11" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource SecondaryTextBrush}"
-                                                   VerticalAlignment="Center" />
+                                <TextBlock x:Name="TxtOptSub"
+                                           Text="Выберите папку и дополнительные параметры запуска."
+                                           FontFamily="{DynamicResource AerisTextFont}"
+                                           FontSize="14" Foreground="{DynamicResource SecondaryTextBrush}"
+                                           TextAlignment="Center" Margin="0,9,0,24" />
+
+                                <Border Style="{StaticResource StudioCardStyle}" Padding="18,16" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
+                                            <Path Data="{StaticResource IconFolder}" Stroke="{DynamicResource SecondaryTextBrush}" StrokeThickness="1.6"
+                                                  Width="13" Height="13" Stretch="Uniform" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                            <TextBlock x:Name="TxtOptFolderLabel"
+                                                       Text="ПАПКА УСТАНОВКИ"
+                                                       FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="10" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" CornerRadius="14"
+                                                    Background="{DynamicResource SurfaceMutedBrush}"
+                                                    BorderBrush="{DynamicResource StudioCardRimBrush}" BorderThickness="0.8"
+                                                    Padding="12,8">
+                                                <TextBox x:Name="TxtInstallDir"
+                                                         Background="Transparent" BorderThickness="0"
+                                                         Foreground="{DynamicResource PrimaryTextBrush}"
+                                                         CaretBrush="{DynamicResource PrimaryTextBrush}"
+                                                         FontFamily="{DynamicResource AerisTextFont}" FontSize="13"
+                                                         VerticalContentAlignment="Center" />
+                                            </Border>
+                                            <Button x:Name="BtnBrowse" Grid.Column="2"
+                                                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                                                    Content="Обзор…" Padding="16,8"
+                                                    Click="OnBrowseClick" />
+                                        </Grid>
                                     </StackPanel>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="10" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" CornerRadius="12"
-                                                Background="{DynamicResource SurfaceMutedBrush}"
-                                                BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="0.8"
-                                                Padding="12,8">
-                                            <TextBox x:Name="TxtInstallDir"
-                                                     Background="Transparent" BorderThickness="0"
-                                                     Foreground="{DynamicResource PrimaryTextBrush}"
-                                                     CaretBrush="{DynamicResource AccentBrush}"
-                                                     FontFamily="{DynamicResource AerisTextFont}" FontSize="13"
-                                                     VerticalContentAlignment="Center" />
-                                        </Border>
-                                        <Button x:Name="BtnBrowse" Grid.Column="2"
-                                                Style="{StaticResource AppleSecondaryButtonStyle}"
-                                                Content="Обзор…" Padding="16,8"
-                                                Click="OnBrowseClick" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
+                                </Border>
 
-                            <Border Style="{StaticResource GlassCardStyle}" Padding="16,4">
-                                <StackPanel>
-                                    <Grid Height="48">
-                                        <TextBlock x:Name="LblOptDesktop" Text="Создать ярлык на рабочем столе"
-                                                   FontSize="13.5" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
-                                        <ToggleButton x:Name="ToggleDesktop" Style="{StaticResource AppleToggleSwitchStyle}"
-                                                      HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" />
-                                    </Grid>
-                                    <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
-                                    <Grid Height="48">
-                                        <TextBlock x:Name="LblOptAutoStart" Text="Запускать Aeris вместе с Windows"
-                                                   FontSize="13.5" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource PrimaryTextBrush}" />
-                                        <ToggleButton x:Name="ToggleAutoStart" Style="{StaticResource AppleToggleSwitchStyle}"
-                                                      HorizontalAlignment="Right" VerticalAlignment="Center" IsChecked="True" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
+                                <Border Style="{StaticResource StudioCardStyle}" Padding="20,6">
+                                    <StackPanel>
+                                        <Grid Height="50">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblOptDesktop" Grid.Column="0" Text="Создать ярлык на рабочем столе"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <ToggleButton x:Name="ToggleDesktop" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                                          VerticalAlignment="Center" IsChecked="True" />
+                                        </Grid>
+                                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
+                                        <Grid Height="50">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblOptAutoStart" Grid.Column="0" Text="Запускать Aeris вместе с Windows"
+                                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            <ToggleButton x:Name="ToggleAutoStart" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                                          VerticalAlignment="Center" IsChecked="True" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
 
-                            <TextBlock x:Name="TxtOptLicenseNote"
-                                       Text="Aeris распространяется под открытой лицензией GNU GPL-3.0."
-                                       FontSize="11.5" Foreground="{DynamicResource TertiaryTextBrush}"
-                                       HorizontalAlignment="Center" Margin="0,16,0,0" />
-                        </StackPanel>
+                                <TextBlock x:Name="TxtOptLicenseNote"
+                                           Text="Aeris распространяется под открытой лицензией GNU GPL-3.0."
+                                           FontSize="11.5" Foreground="{DynamicResource TertiaryTextBrush}"
+                                           HorizontalAlignment="Center" Margin="0,16,0,0" />
+                            </StackPanel>
+
+                            <Button x:Name="BtnStep2Install"
+                                    Grid.Row="1"
+                                    Style="{StaticResource ReferenceHeroPillButtonStyle}"
+                                    Content="Установить"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,12,0,34"
+                                    Click="OnNextClick" />
+                        </Grid>
                     </Grid>
 
-                    <!-- STEP 3: MINIMALIST APPLE macOS TAHOE INSTALL PROGRESS -->
-                    <Grid x:Name="Step3" Margin="34,0,34,4" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                    <!-- STEP 3: STUDIO MINIMALIST INSTALL PROGRESS -->
+                    <Grid x:Name="Step3" Margin="36,16,36,20" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
                             <TransformGroup>
                                 <ScaleTransform x:Name="Step3Scale" ScaleX="0.97" ScaleY="0.97" />
@@ -384,30 +408,35 @@
                             </TransformGroup>
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="380">
-
-                            <!-- Clean glass icon medallion -->
-                            <Border Width="96" Height="96" CornerRadius="26"
-                                    Background="{DynamicResource SurfaceBrush}"
-                                    BorderBrush="{DynamicResource GlassRimBrush}"
-                                    BorderThickness="1.0"
-                                    HorizontalAlignment="Center"
-                                    Margin="0,0,0,22">
-                                <Image Source="pack://application:,,,/Assets/Aeris.png"
-                                       Width="66" Height="66"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       RenderOptions.BitmapScalingMode="HighQuality" />
-                            </Border>
+                            <Grid Height="96" Margin="0,0,0,16">
+                                <Ellipse Width="84" Height="14" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,2" IsHitTestVisible="False">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush>
+                                            <GradientStop Color="#44000000" Offset="0.0" />
+                                            <GradientStop Color="#00000000" Offset="1.0" />
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <Border Width="78" Height="78" CornerRadius="22"
+                                        Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource StudioCardRimBrush}" BorderThickness="0.9"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Image Source="pack://application:,,,/Assets/Aeris.png"
+                                           Width="52" Height="52"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Border>
+                            </Grid>
 
                             <TextBlock x:Name="TxtProgTitle"
                                        Text="Установка Aeris"
                                        FontFamily="{DynamicResource AerisDisplayFont}"
-                                       FontSize="24" FontWeight="SemiBold"
+                                       FontSize="26" FontWeight="SemiBold"
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        TextAlignment="Center" />
 
-                            <!-- Crisp thin Apple progress capsule (100% GPU ScaleX) -->
                             <Border Width="340" Height="6" CornerRadius="3"
-                                    Margin="0,24,0,12"
+                                    Margin="0,26,0,12"
                                     Background="{DynamicResource TrackBrush}"
                                     HorizontalAlignment="Center">
                                 <Border.Clip>
@@ -417,7 +446,7 @@
                                            Width="340" Height="6"
                                            RadiusX="3" RadiusY="3"
                                            HorizontalAlignment="Left"
-                                           Fill="{DynamicResource AccentBrush}"
+                                           Fill="{DynamicResource HeroCtaBgBrush}"
                                            RenderTransformOrigin="0,0.5">
                                     <Rectangle.RenderTransform>
                                         <ScaleTransform x:Name="ProgressScaleX" ScaleX="0.02" ScaleY="1" />
@@ -425,8 +454,7 @@
                                 </Rectangle>
                             </Border>
 
-                            <!-- Status & Percentage -->
-                            <Grid Width="340" HorizontalAlignment="Center" Margin="0,0,0,22">
+                            <Grid Width="340" HorizontalAlignment="Center" Margin="0,0,0,24">
                                 <TextBlock x:Name="TxtProgStatus"
                                            Text="Подготовка…"
                                            FontFamily="{DynamicResource AerisTextFont}"
@@ -443,32 +471,31 @@
                                            HorizontalAlignment="Right" />
                             </Grid>
 
-                            <!-- Live 4-phase minimalist milestone bar -->
-                            <Border Style="{StaticResource GlassCardStyle}" Padding="14,10" Width="340">
+                            <Border Style="{StaticResource StudioCardStyle}" Padding="14,12" Width="340">
                                 <UniformGrid Columns="4">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <Ellipse x:Name="StageDot0" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,5" />
-                                        <TextBlock x:Name="StageLbl0" Text="Файлы" FontSize="10.5" Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" />
+                                        <Ellipse x:Name="StageDot0" Width="6.5" Height="6.5" Fill="{DynamicResource HeroCtaBgBrush}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                        <TextBlock x:Name="StageLbl0" Text="Файлы" FontSize="11" Foreground="{DynamicResource PrimaryTextBrush}" HorizontalAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel HorizontalAlignment="Center">
-                                        <Ellipse x:Name="StageDot1" Width="7" Height="7" Fill="{DynamicResource TrackBrush}" HorizontalAlignment="Center" Margin="0,0,0,5" />
-                                        <TextBlock x:Name="StageLbl1" Text="Драйвер" FontSize="10.5" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" />
+                                        <Ellipse x:Name="StageDot1" Width="6.5" Height="6.5" Fill="{DynamicResource TrackBrush}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                        <TextBlock x:Name="StageLbl1" Text="Драйвер" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel HorizontalAlignment="Center">
-                                        <Ellipse x:Name="StageDot2" Width="7" Height="7" Fill="{DynamicResource TrackBrush}" HorizontalAlignment="Center" Margin="0,0,0,5" />
-                                        <TextBlock x:Name="StageLbl2" Text="Служба" FontSize="10.5" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" />
+                                        <Ellipse x:Name="StageDot2" Width="6.5" Height="6.5" Fill="{DynamicResource TrackBrush}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                        <TextBlock x:Name="StageLbl2" Text="Служба" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" />
                                     </StackPanel>
                                     <StackPanel HorizontalAlignment="Center">
-                                        <Ellipse x:Name="StageDot3" Width="7" Height="7" Fill="{DynamicResource TrackBrush}" HorizontalAlignment="Center" Margin="0,0,0,5" />
-                                        <TextBlock x:Name="StageLbl3" Text="Готово" FontSize="10.5" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" />
+                                        <Ellipse x:Name="StageDot3" Width="6.5" Height="6.5" Fill="{DynamicResource TrackBrush}" HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                        <TextBlock x:Name="StageLbl3" Text="Готово" FontSize="11" Foreground="{DynamicResource TertiaryTextBrush}" HorizontalAlignment="Center" />
                                     </StackPanel>
                                 </UniformGrid>
                             </Border>
                         </StackPanel>
                     </Grid>
 
-                    <!-- STEP 4: COMPLETE / ERROR -->
-                    <Grid x:Name="Step4" Margin="34,0,34,4" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                    <!-- STEP 4: STUDIO COMPLETE / ERROR -->
+                    <Grid x:Name="Step4" Margin="36,16,36,20" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
                             <TransformGroup>
                                 <ScaleTransform x:Name="Step4Scale" ScaleX="0.97" ScaleY="0.97" />
@@ -480,7 +507,7 @@
                                 <TranslateTransform x:Name="DoneContentY" Y="0" />
                             </StackPanel.RenderTransform>
                             <Border x:Name="DoneBadge" Width="76" Height="76" CornerRadius="38"
-                                    Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1.4"
+                                    Background="{DynamicResource SuccessSoftBrush}" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1.3"
                                     HorizontalAlignment="Center" Margin="0,0,0,22" RenderTransformOrigin="0.5,0.5">
                                 <Border.RenderTransform>
                                     <ScaleTransform x:Name="DoneBadgeScale" ScaleX="0.86" ScaleY="0.86" />
@@ -495,60 +522,89 @@
                             <TextBlock x:Name="TxtDoneTitle"
                                        Text="Aeris установлен"
                                        FontFamily="{DynamicResource AerisDisplayFont}"
-                                       FontSize="26" FontWeight="SemiBold"
+                                       FontSize="28" FontWeight="SemiBold"
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        TextAlignment="Center" />
 
                             <TextBlock x:Name="TxtDoneBody"
                                        Text="Всё готово. Запустите Aeris, чтобы подключить AirPods."
                                        FontFamily="{DynamicResource AerisTextFont}"
-                                       FontSize="13.5" LineHeight="20"
+                                       FontSize="14" LineHeight="20"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextAlignment="Center" TextWrapping="Wrap"
-                                       MaxWidth="410" Margin="0,10,0,28" />
+                                       MaxWidth="410" Margin="0,10,0,34" />
 
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                <Button x:Name="BtnFinishSecondary"
-                                        Style="{StaticResource AppleSecondaryButtonStyle}"
-                                        Content="Закрыть" MinWidth="130" Margin="0,0,10,0"
-                                        Click="OnFinishSecondaryClick" />
-                                <Button x:Name="BtnFinishPrimary"
-                                        Style="{StaticResource ApplePrimaryButtonStyle}"
-                                        Content="Запустить Aeris" MinWidth="172"
-                                        Click="OnFinishPrimaryClick" />
+                            <Button x:Name="BtnFinishPrimary"
+                                    Style="{StaticResource ReferenceHeroPillButtonStyle}"
+                                    Content="Запустить Aeris"
+                                    HorizontalAlignment="Center"
+                                    Click="OnFinishPrimaryClick" />
+
+                            <Button x:Name="BtnFinishSecondary"
+                                    Style="{StaticResource QuietHeaderButtonStyle}"
+                                    Content="Закрыть"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,12,0,0"
+                                    Click="OnFinishSecondaryClick" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- QUIET UNIFIED FOOTER (Steps 1 & 2 only; hidden on Step 0, Step 3, Step 4) -->
+                    <Grid x:Name="QuietFooterBar"
+                          VerticalAlignment="Bottom"
+                          Margin="22,0,22,12"
+                          Height="30"
+                          Visibility="Collapsed">
+                        <Button x:Name="BtnBack"
+                                Style="{StaticResource QuietHeaderButtonStyle}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Click="OnBackClick">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{StaticResource IconBack}"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="10" Height="10" Stretch="Uniform" Margin="0,0,5,0" />
+                                <TextBlock x:Name="TxtBackLabel" Text="Назад" VerticalAlignment="Center" />
                             </StackPanel>
+                        </Button>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border x:Name="Dot0" Width="5" Height="5" CornerRadius="2.5" Margin="3.5,0" Background="#40FFFFFF" />
+                            <Border x:Name="Dot1" Width="5" Height="5" CornerRadius="2.5" Margin="3.5,0" Background="#40FFFFFF" />
+                            <Border x:Name="Dot2" Width="5" Height="5" CornerRadius="2.5" Margin="3.5,0" Background="#40FFFFFF" />
+                            <Border x:Name="Dot3" Width="5" Height="5" CornerRadius="2.5" Margin="3.5,0" Background="#40FFFFFF" />
                         </StackPanel>
                     </Grid>
                 </Grid>
 
-                <!-- UNINSTALL MODE VIEW -->
-                <Grid x:Name="UninstallHost" Grid.Row="1" Grid.RowSpan="2" Visibility="Collapsed" Margin="34,0,34,24">
+                <!-- UNINSTALL MODE VIEW (same calm studio aesthetic) -->
+                <Grid x:Name="UninstallHost" Grid.Row="1" Visibility="Collapsed" Margin="36,16,36,24">
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                        <Border Width="88" Height="88" CornerRadius="24"
+                        <Border Width="82" Height="82" CornerRadius="22"
                                 Background="{DynamicResource SurfaceBrush}"
-                                BorderBrush="{DynamicResource GlassRimBrush}"
-                                BorderThickness="1.0"
+                                BorderBrush="{DynamicResource StudioCardRimBrush}" BorderThickness="0.9"
                                 HorizontalAlignment="Center" Margin="0,0,0,20">
-                            <Image Source="pack://application:,,,/Assets/Aeris.png" Width="60" Height="60"
+                            <Image Source="pack://application:,,,/Assets/Aeris.png" Width="54" Height="54"
                                    RenderOptions.BitmapScalingMode="HighQuality" />
                         </Border>
 
                         <TextBlock x:Name="TxtUninstTitle"
                                    Text="Удаление Aeris"
                                    FontFamily="{DynamicResource AerisDisplayFont}"
-                                   FontSize="25" FontWeight="SemiBold"
+                                   FontSize="27" FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    TextAlignment="Center" />
 
                         <TextBlock x:Name="TxtUninstBody"
                                    Text="Служба AerisService будет остановлена и удалена, а Bluetooth-адаптер вернётся на штатный драйвер Windows."
                                    FontFamily="{DynamicResource AerisTextFont}"
-                                   FontSize="13.5" LineHeight="20"
+                                   FontSize="14" LineHeight="20"
                                    Foreground="{DynamicResource SecondaryTextBrush}"
                                    TextAlignment="Center" TextWrapping="Wrap"
-                                   MaxWidth="420" Margin="0,10,0,24" />
+                                   MaxWidth="420" Margin="0,10,0,28" />
 
-                        <Border x:Name="UninstProgressWrap" Visibility="Collapsed" Margin="0,0,0,22" Width="340">
+                        <Border x:Name="UninstProgressWrap" Visibility="Collapsed" Margin="0,0,0,24" Width="340">
                             <StackPanel>
                                 <Border Height="6" CornerRadius="3" Background="{DynamicResource TrackBrush}">
                                     <Border.Clip>
@@ -568,40 +624,13 @@
                             </StackPanel>
                         </Border>
 
-                        <StackPanel x:Name="UninstButtons" Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button x:Name="BtnUninstCancel" Style="{StaticResource AppleSecondaryButtonStyle}"
-                                    Content="Отмена" MinWidth="126" Margin="0,0,10,0" Click="OnCloseClick" />
+                        <StackPanel x:Name="UninstButtons" HorizontalAlignment="Center">
                             <Button x:Name="BtnUninstConfirm" Style="{StaticResource AppleDangerButtonStyle}"
-                                    Content="Удалить Aeris" MinWidth="160" Click="OnConfirmUninstallClick" />
+                                    Width="228" Content="Удалить Aeris" Click="OnConfirmUninstallClick" />
+                            <Button x:Name="BtnUninstCancel" Style="{StaticResource QuietHeaderButtonStyle}"
+                                    Content="Отмена" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCloseClick" />
                         </StackPanel>
                     </StackPanel>
-                </Grid>
-
-                <!-- BOTTOM NAVIGATION BAR (INSTALL MODE) -->
-                <Grid x:Name="BottomNavBar" Grid.Row="2" Margin="32,0,32,20" VerticalAlignment="Bottom">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="184" />
-                    </Grid.ColumnDefinitions>
-
-                    <Button x:Name="BtnBack" Grid.Column="0"
-                            Style="{StaticResource AppleSecondaryButtonStyle}"
-                            Content="Назад" HorizontalAlignment="Left" Padding="18,10"
-                            Opacity="0" IsHitTestVisible="False"
-                            Click="OnBackClick" />
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <Border x:Name="Dot0" Width="22" Height="5.5" CornerRadius="2.75" Margin="3.5,0" Background="{DynamicResource AccentBrush}" />
-                        <Border x:Name="Dot1" Width="5.5" Height="5.5" CornerRadius="2.75" Margin="3.5,0" Background="{DynamicResource TrackBrush}" />
-                        <Border x:Name="Dot2" Width="5.5" Height="5.5" CornerRadius="2.75" Margin="3.5,0" Background="{DynamicResource TrackBrush}" />
-                        <Border x:Name="Dot3" Width="5.5" Height="5.5" CornerRadius="2.75" Margin="3.5,0" Background="{DynamicResource TrackBrush}" />
-                    </StackPanel>
-
-                    <Button x:Name="BtnNext" Grid.Column="2"
-                            Style="{StaticResource ApplePrimaryButtonStyle}"
-                            Content="Начать установку" HorizontalAlignment="Right" MinWidth="158"
-                            Click="OnNextClick" />
                 </Grid>
             </Grid>
         </Grid>

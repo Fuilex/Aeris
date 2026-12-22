@@ -53,7 +53,7 @@
                       HorizontalAlignment="Center" VerticalAlignment="Center">
                     <Image x:Name="HeroImage"
                            Stretch="Uniform"
-                           RenderOptions.BitmapScalingMode="HighQuality"
+                           RenderOptions.BitmapScalingMode="Linear"
                            VerticalAlignment="Center"
                            HorizontalAlignment="Center" />
                 </Grid>
