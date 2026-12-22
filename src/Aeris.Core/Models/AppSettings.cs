@@ -56,6 +56,33 @@ public sealed class HotkeySettings
     }
 }
 
+public enum MicRoutingMode
+{
+    Auto = 0,
+    HandsFreeNative = 1,
+    VirtualMicExperimental = 2,
+    ExternalMic = 3
+}
+
+public enum MicDspModePreference
+{
+    Raw = 0,
+    Standard = 1,
+    VoiceIsolation = 2,
+    WideSpectrum = 3
+}
+
+public sealed class MixerSourcePreference
+{
+    public string DeviceId { get; set; } = string.Empty;
+    public string DisplayName { get; set; } = string.Empty;
+    public bool IsOutputLoopback { get; set; }
+    public bool Enabled { get; set; }
+    public float Gain01 { get; set; } = 0.15f;
+    public bool Muted { get; set; }
+    public bool Solo { get; set; }
+}
+
 public sealed class PairProfileSettings
 {
     public bool ConversationWindowsDuckingEnabled { get; set; } = true;
@@ -78,6 +105,25 @@ public sealed class PairProfileSettings
     public string? CustomAlias { get; set; }
     public bool Pinned { get; set; }
     public bool SuppressAutoReconnect { get; set; }
+
+    // Stage 4 (W11-W17) per-pair audio & microphone settings
+    public MicRoutingMode MicRoutingMode { get; set; } = MicRoutingMode.Auto;
+    public string? ExternalMicDeviceId { get; set; }
+    public bool DisableWindowsHandsFree { get; set; } = false;
+    public bool VirtualMicExperimentalOptIn { get; set; } = false;
+    public MicDspModePreference MicDspMode { get; set; } = MicDspModePreference.Standard;
+    public bool MicHighPassFilter { get; set; } = true;
+    public bool MicBackgroundSuppression { get; set; } = true;
+    public bool MicAutoLevelAgc { get; set; } = true;
+    public bool MicPeakLimiter { get; set; } = true;
+    public bool MicFullRangePresence { get; set; } = false;
+    public float MicSuppressionStrength { get; set; } = 0.65f;
+    public bool LowAudioLatencyEnabled { get; set; } = false;
+    public bool LowMicLatencyEnabled { get; set; } = false;
+    public int LowMicLatencyTimeoutMinutes { get; set; } = 30;
+    public bool HdVoiceExperimentalEnabled { get; set; } = false;
+    public bool AudioMixerEnabled { get; set; } = false;
+    public List<MixerSourcePreference> AudioMixerSources { get; set; } = [];
 }
 
 public sealed class AppSettings

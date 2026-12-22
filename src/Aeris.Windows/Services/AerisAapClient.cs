@@ -10,6 +10,8 @@ using Aeris.Core.Services;
 
 namespace Aeris.Windows.Services;
 
+public readonly record struct VoiceLinkStateEvent(byte State, ushort CodecId, byte IntervalSlots, ushort RxLength, ushort TxLength);
+
 /// <summary>
 /// Manages the live AAP L2CAP session to the connected AirPods through AerisService's named pipe.
 /// Implements IListeningModeTransport and provides real bidirectional control + event notifications.
@@ -35,8 +37,11 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
     public bool CallAudioActive { get; private set; }
 
     public event EventHandler<AacpParsedEvent>? PacketParsed;
+    public event Action<ReadOnlyMemory<byte>>? RawPacketReceived;
     public event EventHandler<DriverIntegrationStatus>? StatusChanged;
     public event EventHandler<bool>? CallAudioChanged;
+    public event EventHandler<VoiceLinkStateEvent>? VoiceLinkStateChanged;
+    public event Action<ReadOnlyMemory<byte>>? VoiceDataReceived;
 
     public void UpdateServiceAvailability(AerisServiceStatus serviceStatus)
     {
@@ -225,6 +230,15 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
     public Task<bool> SendCustomEqAsync(CustomEqSettings settings, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetCustomEq(settings), ct);
 
+    public Task<bool> SendStartStereoMicAsync(CancellationToken ct = default) =>
+        SendRawAsync(Aeris.Audio.AapMicProtocol.BuildStartMicrophone(), ct);
+
+    public Task<bool> SendStopStereoMicAsync(CancellationToken ct = default) =>
+        SendRawAsync(Aeris.Audio.AapMicProtocol.BuildStopMicrophone(), ct);
+
+    public Task<bool> SendVoiceControlAsync(bool start, CancellationToken ct = default) =>
+        SendRawAsync([AerisServicePipes.VoiceControlMessage, start ? (byte)1 : (byte)0], ct);
+
     public async Task<bool> SendRawAsync(byte[] packet, CancellationToken ct = default)
     {
         NamedPipeClientStream? pipe;
@@ -275,6 +289,12 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
                 {
                     case AerisServicePipes.AapPacket when n > 1:
                         _firstPacketTcs?.TrySetResult(true);
+                        if (RawPacketReceived is { } rawHandler)
+                        {
+                            byte[] copy = new byte[n - 1];
+                            Buffer.BlockCopy(buffer, 1, copy, 0, n - 1);
+                            rawHandler.Invoke(copy);
+                        }
                         if (AacpPacketParser.TryParse(buffer.AsSpan(1, n - 1), out var parsed) && parsed is not null)
                         {
                             PacketParsed?.Invoke(this, parsed);
@@ -294,6 +314,24 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
                         {
                             CallAudioActive = active;
                             CallAudioChanged?.Invoke(this, active);
+                        }
+                        break;
+
+                    case AerisServicePipes.VoiceStateMessage when n >= 9:
+                        byte st = buffer[1];
+                        ushort codec = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(2, 2));
+                        byte slots = buffer[4];
+                        ushort rxLen = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(5, 2));
+                        ushort txLen = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(7, 2));
+                        VoiceLinkStateChanged?.Invoke(this, new VoiceLinkStateEvent(st, codec, slots, rxLen, txLen));
+                        break;
+
+                    case AerisServicePipes.VoiceDataMessage when n > 1:
+                        if (VoiceDataReceived is { } vHandler)
+                        {
+                            byte[] vcopy = new byte[n - 1];
+                            Buffer.BlockCopy(buffer, 1, vcopy, 0, n - 1);
+                            vHandler.Invoke(vcopy);
                         }
                         break;
                 }

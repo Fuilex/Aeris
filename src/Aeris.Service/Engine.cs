@@ -30,6 +30,13 @@ internal sealed class Engine
     private Timer? _unusedTimer;
     private readonly StatusPipeServer _status;
     private readonly AapPipeServer _aapPipe;
+    private readonly MicPipeServer _micPipe;
+    private readonly Lock _micLock = new();
+    private readonly HashSet<ulong> _hdVoicePairs = [];
+    private MicDevice? _micDevice;
+    private TcpClient? _micClient;
+    private int _micPort;
+    private string? _micBusId;
     private UsbIpServer? _server;
     private Thread? _supervisor;
     private ServiceState _state = ServiceState.Starting;
@@ -46,9 +53,183 @@ internal sealed class Engine
 
     public Engine()
     {
-        _hci.HdVoiceOn = static _ => false;
+        LoadHdVoicePairs();
+        _hci.HdVoiceOn = IsHdVoiceEnabled;
         _status = new StatusPipeServer(this);
         _aapPipe = new AapPipeServer(_hci);
+        _micPipe = new MicPipeServer(this);
+    }
+
+    private void LoadHdVoicePairs()
+    {
+        try
+        {
+            using RegistryKey? key = Registry.LocalMachine.OpenSubKey(RadioDriver.StateKey + @"\HdVoice");
+            if (key is null) return;
+            foreach (string name in key.GetValueNames())
+            {
+                if (key.GetValue(name) is int v && v == 1 &&
+                    ulong.TryParse(name, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out ulong addr))
+                {
+                    _hdVoicePairs.Add(addr);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Warn("hfp", $"failed to read HD voice pairs: {e.Message}");
+        }
+    }
+
+    public bool IsHdVoiceEnabled(ulong address)
+    {
+        lock (_lock)
+            return _hdVoicePairs.Contains(address);
+    }
+
+    public void SetHdVoice(ulong address, bool enabled)
+    {
+        if (address == 0) return;
+        bool changed;
+        lock (_lock)
+        {
+            changed = enabled ? _hdVoicePairs.Add(address) : _hdVoicePairs.Remove(address);
+        }
+        try
+        {
+            using RegistryKey key = Registry.LocalMachine.CreateSubKey(RadioDriver.StateKey + @"\HdVoice");
+            string name = $"{address:X12}";
+            if (enabled)
+                key.SetValue(name, 1, RegistryValueKind.DWord);
+            else
+                key.DeleteValue(name, throwOnMissingValue: false);
+        }
+        catch (Exception e)
+        {
+            Log.Warn("hfp", $"failed to persist HD voice flag: {e.Message}");
+        }
+
+        if (changed)
+        {
+            Log.Info("hfp", $"HD voice {(enabled ? "enabled" : "disabled")} for {address:X12}");
+            _hci.HdVoiceChanged(address);
+        }
+    }
+
+    public void PushMicPcm(long position, ReadOnlySpan<byte> pcm)
+    {
+        MicDevice? dev;
+        lock (_micLock) dev = _micDevice;
+        dev?.Push(position, pcm);
+    }
+
+    public void SetMicDevice(ulong address, string name, bool reported, bool hdVoice, bool experimentalUsbOptIn)
+    {
+        if (address == 0 || string.IsNullOrWhiteSpace(name))
+        {
+            DetachVirtualMic();
+            _micPipe.ReportCaptureState(0);
+            return;
+        }
+
+        if (!MicDevice.TryResolveConfiguredUsbId(experimentalUsbOptIn, out ushort vid, out ushort pid, out string gateReason))
+        {
+            Log.Info("mic", $"virtual USB mic not attached ({gateReason})");
+            DetachVirtualMic();
+            _micPipe.ReportCaptureState(2); // unavailable / not opted-in
+            return;
+        }
+
+        lock (_micLock)
+        {
+            if (_micDevice is { } existing &&
+                existing.Address == address &&
+                existing.Hd == hdVoice &&
+                string.Equals(existing.Name, name, StringComparison.Ordinal))
+            {
+                return;
+            }
+            if (_micDevice is { Capturing: true } active && active.Address == address)
+            {
+                // Defer rename until capture stops so active recordings don't break.
+                return;
+            }
+        }
+
+        DetachVirtualMic();
+
+        if (!UsbIpServer.ClientInstalled || _server is null || _stop.IsCancellationRequested)
+        {
+            _micPipe.ReportCaptureState(2);
+            return;
+        }
+
+        _ = Task.Run(() => AttachVirtualMic(address, name, hdVoice, vid, pid), _stop.Token);
+    }
+
+    private void AttachVirtualMic(ulong address, string name, bool hdVoice, ushort vid, ushort pid)
+    {
+        var server = _server;
+        if (server is null || _stop.IsCancellationRequested)
+        {
+            _micPipe.ReportCaptureState(2);
+            return;
+        }
+
+        var mic = new MicDevice(address, name, hdVoice, vid, pid);
+        mic.CaptureChanged += capturing => _micPipe.ReportCaptureState(capturing ? (byte)1 : (byte)0);
+        string bus = NextBusId();
+        byte[] info = UsbIp.DeviceInfo(bus, mic.Device, mic.Config, speed: 2 /* USB Full Speed */);
+        try
+        {
+            (TcpClient client, int port) = server.AttachAsync(bus, info, _stop.Token).GetAwaiter().GetResult();
+            lock (_micLock)
+            {
+                _micDevice = mic;
+                _micClient = client;
+                _micPort = port;
+                _micBusId = bus;
+            }
+            _micPipe.ReportCaptureState(0);
+            Log.Info("mic", $"virtual USB mic attached ({mic.Serial}, port {port}, VID=0x{vid:X4} PID=0x{pid:X4})");
+            mic.Serve(client);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Log.Warn("mic", $"virtual USB mic attach failed: {e.Message}");
+            _micPipe.ReportCaptureState(2);
+        }
+        finally
+        {
+            DetachVirtualMic();
+        }
+    }
+
+    private void DetachVirtualMic()
+    {
+        TcpClient? client;
+        int port;
+        string? bus;
+        lock (_micLock)
+        {
+            client = _micClient;
+            port = _micPort;
+            bus = _micBusId;
+            _micDevice = null;
+            _micClient = null;
+            _micPort = 0;
+            _micBusId = null;
+        }
+
+        try { client?.Dispose(); } catch { }
+        if (port != 0)
+        {
+            try { UsbIpServer.Detach(port); } catch { }
+        }
+        if (!string.IsNullOrEmpty(bus) && _server is { } srv)
+        {
+            try { srv.StopReconnect(bus); } catch { }
+        }
     }
 
     public (ServiceState State, string Detail) State
@@ -239,6 +420,7 @@ internal sealed class Engine
             }
         });
         _ = _aapPipe.RunAsync(_stop.Token);
+        _ = _micPipe.RunAsync(_stop.Token);
         _supervisor = new Thread(Supervise) { IsBackground = true, Name = "aeris supervisor" };
         _supervisor.Start();
         _unusedTimer = new Timer(_ => RestoreUnused(), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
@@ -248,6 +430,7 @@ internal sealed class Engine
     {
         _unusedTimer?.Dispose();
         _removedWatch?.Dispose();
+        DetachVirtualMic();
         _stop.Cancel();
         _supervisor?.Join(10000);
         _server?.Dispose();

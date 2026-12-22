@@ -181,6 +181,7 @@ public partial class SettingsView : UserControl
                 ComboScenarioProfile.SelectedIndex = 0;
 
             RefreshAutomationAuditAndSessions();
+            RefreshAudioPipelineSection();
             LblConvDuckLevel.Text = loc.ConvDuckLevelLabel;
             LblAllowOff.Text = loc.AllowOffModeTitle;
             LblOneBudAnc.Text = loc.OneBudAncLabel;
@@ -1294,5 +1295,230 @@ public partial class SettingsView : UserControl
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
         }
         catch { }
+    }
+
+    // ─────────────────────────── Stage 4 (W11-W17) Audio & Mic Pipeline ───────────────────────────
+
+    private void RefreshAudioPipelineSection()
+    {
+        if (_manager is null) return;
+        bool en = Loc.Current.IsEn;
+        var pair = _manager.GetActivePairSettings();
+
+        HdrAudioPipeline.Text = en ? "MICROPHONE & AUDIO PIPELINE" : "МИКРОФОН И АУДИОТРАКТ";
+        LblMicRoute.Text = en ? "Microphone Route" : "Маршрут микрофона";
+        LblExternalMic.Text = en ? "External Microphone" : "Внешний микрофон";
+        LblMicDspMode.Text = en ? "Voice Processing" : "Обработка голоса";
+        LblVoiceEnhance.Text = en ? "Voice Enhancement (48 kHz DSP)" : "Улучшение голоса (DSP 48 кГц)";
+        LblLowAudioLatency.Text = en ? "Low Audio Latency" : "Низкая задержка звука";
+        LblLowMicLatency.Text = en ? "Low Mic Latency (30m cap)" : "Прогрев микрофона (лимит 30м)";
+        LblHdVoiceExp.Text = en ? "HD Voice eSCO (Experimental)" : "HD Voice eSCO (эксп.)";
+        LblAudioMixer.Text = en ? "Device Audio Mixer" : "Микшер источников";
+        ChkMicNs.Content = en ? "Noise Supp." : "Шумодав";
+        ChkMicLimiter.Content = en ? "Limiter" : "Лимитер";
+
+        SelectComboByTag(ComboMicRoute, pair.MicRoutingMode.ToString());
+        SelectComboByTag(ComboMicDspMode, pair.MicDspMode.ToString());
+
+        bool showExt = pair.MicRoutingMode == MicRoutingMode.ExternalMic;
+        RowExternalMic.Visibility = showExt ? Visibility.Visible : Visibility.Collapsed;
+        DivExternalMic.Visibility = showExt ? Visibility.Visible : Visibility.Collapsed;
+        if (showExt)
+        {
+            ComboExternalMic.Items.Clear();
+            int sel = -1;
+            var caps = _manager.MicRouting.EnumerateCaptureDevices();
+            for (int i = 0; i < caps.Count; i++)
+            {
+                var c = caps[i];
+                ComboExternalMic.Items.Add(new ComboBoxItem { Tag = c.DeviceId, Content = c.FriendlyName });
+                if (string.Equals(c.DeviceId, pair.ExternalMicDeviceId, StringComparison.OrdinalIgnoreCase))
+                    sel = i;
+            }
+            if (sel >= 0) ComboExternalMic.SelectedIndex = sel;
+        }
+
+        ChkMicHpf.IsChecked = pair.MicHighPassFilter;
+        ChkMicNs.IsChecked = pair.MicBackgroundSuppression;
+        ChkMicAgc.IsChecked = pair.MicAutoLevelAgc;
+        ChkMicLimiter.IsChecked = pair.MicPeakLimiter;
+        ToggleLowAudioLatency.IsChecked = pair.LowAudioLatencyEnabled;
+        ToggleLowMicLatency.IsChecked = pair.LowMicLatencyEnabled;
+        ToggleHdVoiceExp.IsChecked = pair.HdVoiceExperimentalEnabled;
+        ToggleAudioMixer.IsChecked = pair.AudioMixerEnabled;
+
+        var route = _manager.GetCurrentMicRouteDecision();
+        var snap = _manager.MicPipeline.GetSnapshot();
+        var ll = _manager.LowLatency.Snapshot;
+        string dspSummary = snap.DspMetrics.FramesProcessed > 0
+            ? $" | DSP p50={snap.DspMetrics.P50Microseconds:F0}us p95={snap.DspMetrics.P95Microseconds:F0}us"
+            : string.Empty;
+        string llSummary = ll.AudioKeepAliveRunning
+            ? (en ? " | Audio keep-alive ON" : " | Аудио активно")
+            : string.Empty;
+        TxtMicPipelineStatus.Text = $"{route.EffectiveRouteLabel}{dspSummary}{llSummary}" +
+            (string.IsNullOrWhiteSpace(route.WarningReason) ? string.Empty : $"\n{route.WarningReason}");
+
+        RebuildMixerSourcesPanel(pair, en);
+    }
+
+    private void RebuildMixerSourcesPanel(PairProfileSettings pair, bool en)
+    {
+        MixerSourcesPanel.Children.Clear();
+        if (!pair.AudioMixerEnabled || _manager is null)
+            return;
+
+        var candidates = _manager.GetMixerCandidates();
+        if (candidates.Count == 0)
+        {
+            MixerSourcesPanel.Children.Add(new TextBlock
+            {
+                Text = en ? "No extra audio sources found." : "Дополнительные аудиоисточники не найдены.",
+                FontSize = 11.5,
+                Foreground = (Brush)Application.Current.Resources["SecondaryTextBrush"],
+                Margin = new Thickness(0, 2, 0, 2)
+            });
+            return;
+        }
+
+        foreach (var cand in candidates.Take(6))
+        {
+            if (cand.IsTargetAirPodsOutput) continue; // Feedback loop protection
+            var pref = pair.AudioMixerSources.FirstOrDefault(x => string.Equals(x.DeviceId, cand.DeviceId, StringComparison.OrdinalIgnoreCase));
+            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+
+            var chk = new CheckBox
+            {
+                Content = (cand.IsOutputLoopback ? "[Loop] " : "[Mic] ") + cand.FriendlyName,
+                IsChecked = pref?.Enabled == true,
+                FontSize = 11.5,
+                Foreground = (Brush)Application.Current.Resources["PrimaryTextBrush"],
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            chk.Click += (_, _) =>
+            {
+                if (_isLoading || _manager is null) return;
+                _manager.TryToggleMixerSource(cand.DeviceId, cand.FriendlyName, cand.IsOutputLoopback, chk.IsChecked == true, out _);
+                RefreshAudioPipelineSection();
+            };
+
+            var sl = new Slider
+            {
+                Minimum = 0,
+                Maximum = 100,
+                Value = Math.Round((pref?.Gain01 ?? 0.15f) * 100.0),
+                IsEnabled = pref?.Enabled == true,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            sl.ValueChanged += (_, args) =>
+            {
+                if (_isLoading || _manager is null) return;
+                _manager.SetMixerSourceGain(cand.DeviceId, (float)(args.NewValue / 100.0));
+            };
+
+            Grid.SetColumn(chk, 0);
+            Grid.SetColumn(sl, 1);
+            row.Children.Add(chk);
+            row.Children.Add(sl);
+            MixerSourcesPanel.Children.Add(row);
+        }
+    }
+
+    private static void SelectComboByTag(ComboBox combo, string tag)
+    {
+        for (int i = 0; i < combo.Items.Count; i++)
+        {
+            if (combo.Items[i] is ComboBoxItem item && string.Equals(item.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedIndex = i;
+                return;
+            }
+        }
+    }
+
+    private void OnMicRouteChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboMicRoute.SelectedItem is ComboBoxItem item &&
+            Enum.TryParse<MicRoutingMode>(item.Tag?.ToString(), out var mode))
+        {
+            var pair = _manager.GetActivePairSettings();
+            pair.MicRoutingMode = mode;
+            pair.VirtualMicExperimentalOptIn = mode == MicRoutingMode.VirtualMicExperimental;
+            _manager.SaveSettings();
+            RefreshAudioPipelineSection();
+        }
+    }
+
+    private void OnExternalMicChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboExternalMic.SelectedItem is ComboBoxItem item)
+        {
+            _manager.GetActivePairSettings().ExternalMicDeviceId = item.Tag?.ToString();
+            _manager.SaveSettings();
+            RefreshAudioPipelineSection();
+        }
+    }
+
+    private void OnMicDspModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboMicDspMode.SelectedItem is ComboBoxItem item &&
+            Enum.TryParse<MicDspModePreference>(item.Tag?.ToString(), out var mode))
+        {
+            _manager.GetActivePairSettings().MicDspMode = mode;
+            _manager.SaveSettings();
+            RefreshAudioPipelineSection();
+        }
+    }
+
+    private void OnMicEnhanceChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        var pair = _manager.GetActivePairSettings();
+        pair.MicHighPassFilter = ChkMicHpf.IsChecked == true;
+        pair.MicBackgroundSuppression = ChkMicNs.IsChecked == true;
+        pair.MicAutoLevelAgc = ChkMicAgc.IsChecked == true;
+        pair.MicPeakLimiter = ChkMicLimiter.IsChecked == true;
+        _manager.SaveSettings();
+        RefreshAudioPipelineSection();
+    }
+
+    private void OnLowAudioLatencyToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.GetActivePairSettings().LowAudioLatencyEnabled = ToggleLowAudioLatency.IsChecked == true;
+        _manager.SaveSettings();
+        RefreshAudioPipelineSection();
+    }
+
+    private void OnLowMicLatencyToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.GetActivePairSettings().LowMicLatencyEnabled = ToggleLowMicLatency.IsChecked == true;
+        _manager.SaveSettings();
+        RefreshAudioPipelineSection();
+    }
+
+    private void OnHdVoiceExpToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        var pair = _manager.GetActivePairSettings();
+        bool on = ToggleHdVoiceExp.IsChecked == true;
+        pair.HdVoiceExperimentalEnabled = on;
+        if (on) pair.DisableWindowsHandsFree = true;
+        _manager.SaveSettings();
+        RefreshAudioPipelineSection();
+    }
+
+    private void OnAudioMixerToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.GetActivePairSettings().AudioMixerEnabled = ToggleAudioMixer.IsChecked == true;
+        _manager.SaveSettings();
+        RefreshAudioPipelineSection();
     }
 }

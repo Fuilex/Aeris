@@ -275,6 +275,21 @@ internal sealed class StatusPipeServer(Engine engine)
                 {
                     engine.Retry();
                 }
+                else if (buffer[0] == Protocol.SetHdVoice && n >= 10)
+                {
+                    ulong address = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(1));
+                    bool enabled = buffer[9] != 0;
+                    engine.SetHdVoice(address, enabled);
+                }
+                else if (buffer[0] == Protocol.VersionInfo)
+                {
+                    string ver = typeof(StatusPipeServer).Assembly.GetName().Version?.ToString() ?? "3.0.0.0";
+                    byte[] reply = new byte[3 + Encoding.UTF8.GetByteCount(ver)];
+                    reply[0] = Protocol.VersionInfo;
+                    BinaryPrimitives.WriteUInt16LittleEndian(reply.AsSpan(1), Protocol.CurrentVersion);
+                    Encoding.UTF8.GetBytes(ver, reply.AsSpan(3));
+                    TrySend(pipe, reply);
+                }
             }
         }
         finally
@@ -283,6 +298,89 @@ internal sealed class StatusPipeServer(Engine engine)
             {
                 _clients.Remove(pipe);
             }
+        }
+    }
+}
+
+/// <summary>\\.\pipe\Aeris.Mic: virtual USB microphone PCM bridge (one active app client at a time).</summary>
+internal sealed class MicPipeServer(Engine engine)
+{
+    private readonly Lock _lock = new();
+    private NamedPipeServerStream? _client;
+    private byte _lastCaptureState;
+
+    public Task RunAsync(CancellationToken stop) =>
+        Pipes.AcceptAsync(Protocol.MicPipe, 1, p => ServeAsync(p, stop), stop, outBuffer: 4096);
+
+    public void ReportCaptureState(byte state)
+    {
+        NamedPipeServerStream? pipe;
+        lock (_lock)
+        {
+            _lastCaptureState = state;
+            pipe = _client;
+        }
+        if (pipe is null) return;
+        try
+        {
+            pipe.Write([Protocol.MicCapture, state]);
+        }
+        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            // Read loop cleans up closed client.
+        }
+    }
+
+    private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken stop)
+    {
+        lock (_lock)
+        {
+            _client = pipe;
+            try
+            {
+                pipe.Write([Protocol.MicCapture, _lastCaptureState]);
+            }
+            catch
+            {
+                // Ignored; read loop will exit.
+            }
+        }
+
+        byte[] buffer = new byte[1 + 8 + Protocol.MaxPcm];
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                int n = await Pipes.ReadMessageAsync(pipe, buffer, stop).ConfigureAwait(false);
+                if (n == 0)
+                    break;
+
+                byte kind = buffer[0];
+                if (kind == Protocol.MicDevice && n >= 10)
+                {
+                    ulong address = BinaryPrimitives.ReadUInt64LittleEndian(buffer.AsSpan(1, 8));
+                    byte flags = buffer[9];
+                    string name = n > 10 ? Encoding.UTF8.GetString(buffer, 10, n - 10) : string.Empty;
+                    bool reported = (flags & Protocol.MicNameReported) != 0;
+                    bool hdVoice = (flags & Protocol.MicHdVoice) != 0;
+                    bool expOptIn = (flags & Protocol.MicExperimentalUsbOptIn) != 0;
+                    engine.SetMicDevice(address, name, reported, hdVoice, expOptIn);
+                }
+                else if (kind == Protocol.MicPcm && n >= 9)
+                {
+                    long pos = BinaryPrimitives.ReadInt64LittleEndian(buffer.AsSpan(1, 8));
+                    engine.PushMicPcm(pos, buffer.AsSpan(9, n - 9));
+                }
+            }
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                if (ReferenceEquals(_client, pipe))
+                    _client = null;
+            }
+            engine.SetMicDevice(0, string.Empty, reported: false, hdVoice: false, experimentalUsbOptIn: false);
         }
     }
 }

@@ -446,6 +446,101 @@
                     </StackPanel>
                 </Border>
 
+                <!-- 2.45. MICROPHONE PIPELINE, DSP, LOW LATENCY & MIXER (W11-W17) -->
+                <TextBlock x:Name="HdrAudioPipeline" Text="МИКРОФОН И АУДИОТРАКТ" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
+                <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
+                    <StackPanel>
+                        <Grid Height="42">
+                            <TextBlock x:Name="LblMicRoute" Text="Маршрут микрофона" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboMicRoute" Width="156" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnMicRouteChanged">
+                                <ComboBoxItem Tag="Auto" Content="Авто" />
+                                <ComboBoxItem Tag="HandsFreeNative" Content="Hands-Free (Windows)" />
+                                <ComboBoxItem Tag="ExternalMic" Content="Внешний микрофон" />
+                                <ComboBoxItem Tag="VirtualMicExperimental" Content="Вирт. мик. (эксп.)" />
+                            </ComboBox>
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid x:Name="RowExternalMic" Height="42" Visibility="Collapsed">
+                            <TextBlock x:Name="LblExternalMic" Text="Внешний микрофон" VerticalAlignment="Center"
+                                       FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <ComboBox x:Name="ComboExternalMic" Width="168" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnExternalMicChanged" />
+                        </Grid>
+                        <Border x:Name="DivExternalMic" Height="0.8" Background="{DynamicResource DividerBrush}" Visibility="Collapsed" />
+
+                        <Grid Height="42">
+                            <TextBlock x:Name="LblMicDspMode" Text="Обработка голоса" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboMicDspMode" Width="156" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnMicDspModeChanged">
+                                <ComboBoxItem Tag="Raw" Content="Raw (без обработки)" />
+                                <ComboBoxItem Tag="Standard" Content="Стандартный DSP" />
+                                <ComboBoxItem Tag="VoiceIsolation" Content="Изоляция голоса" />
+                                <ComboBoxItem Tag="WideSpectrum" Content="Широкий спектр" />
+                            </ComboBox>
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <StackPanel Margin="0,6,0,6">
+                            <TextBlock x:Name="LblVoiceEnhance" Text="Улучшение голоса (DSP)"
+                                       FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,5" />
+                            <WrapPanel>
+                                <CheckBox x:Name="ChkMicHpf" Content="HPF" Margin="0,0,12,4" Foreground="{DynamicResource PrimaryTextBrush}" Click="OnMicEnhanceChanged" />
+                                <CheckBox x:Name="ChkMicNs" Content="Шумодав" Margin="0,0,12,4" Foreground="{DynamicResource PrimaryTextBrush}" Click="OnMicEnhanceChanged" />
+                                <CheckBox x:Name="ChkMicAgc" Content="AGC" Margin="0,0,12,4" Foreground="{DynamicResource PrimaryTextBrush}" Click="OnMicEnhanceChanged" />
+                                <CheckBox x:Name="ChkMicLimiter" Content="Лимитер" Margin="0,0,8,4" Foreground="{DynamicResource PrimaryTextBrush}" Click="OnMicEnhanceChanged" />
+                            </WrapPanel>
+                            <TextBlock x:Name="TxtMicPipelineStatus" Text="—"
+                                       FontSize="11.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,2" />
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="42">
+                            <TextBlock x:Name="LblLowAudioLatency" Text="Низкая задержка звука" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleLowAudioLatency" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnLowAudioLatencyToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="42">
+                            <TextBlock x:Name="LblLowMicLatency" Text="Прогрев микрофона (30 мин)" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleLowMicLatency" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnLowMicLatencyToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="42">
+                            <TextBlock x:Name="LblHdVoiceExp" Text="HD Voice eSCO (эксп.)" VerticalAlignment="Center"
+                                       FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleHdVoiceExp" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnHdVoiceExpToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="42">
+                            <TextBlock x:Name="LblAudioMixer" Text="Микшер источников (W17)" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleAudioMixer" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnAudioMixerToggled" />
+                        </Grid>
+                        <StackPanel x:Name="MixerSourcesPanel" Margin="0,2,0,6" />
+                    </StackPanel>
+                </Border>
+
                 <!-- 2.5. FIND MY AIRPODS -->
                 <TextBlock x:Name="HdrAudioFindMy" Text="ПОИСК AIRPODS" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />

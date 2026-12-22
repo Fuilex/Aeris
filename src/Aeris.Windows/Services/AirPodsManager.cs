@@ -19,6 +19,10 @@ public sealed class AirPodsManager : IDisposable
     private readonly AerisAapClient _aapClient = new();
     private readonly AudioEndpointService _audioService = new();
     private readonly AudioSessionController _sessionController;
+    private readonly MicRoutingService _micRouting = new();
+    private readonly LowLatencyKeepAliveService _lowLatency = new();
+    private readonly AudioDeviceMixerService _deviceMixer = new();
+    private readonly MicPipelineService _micPipeline;
     private readonly EarDetectionMediaService _mediaService = new();
     private readonly ConversationDuckerService _conversationDucker;
     private readonly StateCoordinator _stateCoordinator = new();
@@ -67,6 +71,10 @@ public sealed class AirPodsManager : IDisposable
     public AudioSessionController SessionController => _sessionController;
     public HoldTransparencyController HoldTransparency => _holdTransparency;
     public AutomationRuleEngine AutomationEngine => _automationEngine;
+    public MicRoutingService MicRouting => _micRouting;
+    public LowLatencyKeepAliveService LowLatency => _lowLatency;
+    public AudioDeviceMixerService DeviceMixer => _deviceMixer;
+    public MicPipelineService MicPipeline => _micPipeline;
     public string? PreviousPcOutputName => _previousPcOutputName;
     public string? PausedByLongSpeechSessionId => _pausedByLongSpeechSessionId;
 
@@ -90,6 +98,7 @@ public sealed class AirPodsManager : IDisposable
         }
         _assetManager = new DeviceAssetManager();
         _sessionController = new AudioSessionController(_audioService);
+        _micPipeline = new MicPipelineService(_aapClient);
         _holdTransparency = new HoldTransparencyController(_stateCoordinator);
         _automationEngine = new AutomationRuleEngine(_stateCoordinator);
         _conversationDucker = new ConversationDuckerService(_audioService, () => _aapClient.CallAudioActive);
@@ -442,11 +451,13 @@ public sealed class AirPodsManager : IDisposable
         {
             _wasConnected = true;
             _otherDeviceToastSnoozeUntilUtc = DateTimeOffset.MinValue;
+            SyncStage4AudioServices(primary.BluetoothAddress, nextState);
             DeviceConnected?.Invoke(this, nextState);
         }
         else if (!isConnected && _wasConnected)
         {
             _wasConnected = false;
+            SyncStage4AudioServices(null, nextState);
             DeviceDisconnected?.Invoke(this, nextState);
         }
     }
@@ -1720,6 +1731,8 @@ public sealed class AirPodsManager : IDisposable
         if (IsDemoMode || _disposed) return;
         _ = ReleaseHoldTransparencyAsync("system-suspend");
         _sessionController.RestoreTargetedConversationDucks();
+        _lowLatency.SetPowerSuppression(true);
+        _deviceMixer.Stop();
         _stateCoordinator.AdvanceGeneration();
         _conversationDucker.OnSystemSuspend();
     }
@@ -1735,8 +1748,91 @@ public sealed class AirPodsManager : IDisposable
         if (IsDemoMode || _disposed) return;
         long gen = Interlocked.Increment(ref _connectionGeneration);
         _stateCoordinator.AdvanceGeneration();
+        _lowLatency.SetPowerSuppression(false);
         _conversationDucker.BindEndpoint(null, null, gen, "system-resume");
         _ = RefreshRealDevicesAsync();
+    }
+
+    public MicRouteDecision GetCurrentMicRouteDecision()
+    {
+        var pair = GetActivePairSettings();
+        bool hfpBusy = !IsDemoMode && _state.IsConnected &&
+            _micRouting.IsHandsFreeMicRecording(_state.ContainerId, _state.FriendlyName);
+        var captures = IsDemoMode ? [] : _micRouting.EnumerateCaptureDevices();
+        var snap = _micPipeline.GetSnapshot();
+        return MicRoutingService.ResolvePolicy(
+            pair,
+            MicPipelineService.ModelSupportsStereoMic(_state.ResolvedModel),
+            hfpBusy,
+            snap.VirtualUsbMicAttached,
+            captures);
+    }
+
+    public IReadOnlyList<MixerEndpointCandidate> GetMixerCandidates() =>
+        IsDemoMode ? [] : _deviceMixer.EnumerateCandidateSources(_audioService.ActiveEndpointId);
+
+    public bool TryToggleMixerSource(string deviceId, string displayName, bool isLoopback, bool enabled, out string? blockReason)
+    {
+        blockReason = null;
+        var pair = GetActivePairSettings();
+        if (enabled &&
+            !string.IsNullOrWhiteSpace(_audioService.ActiveEndpointId) &&
+            string.Equals(deviceId, _audioService.ActiveEndpointId, StringComparison.OrdinalIgnoreCase))
+        {
+            blockReason = "feedback-loop-blocked";
+            return false;
+        }
+
+        var existing = pair.AudioMixerSources.FirstOrDefault(s => string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+        if (existing is null)
+        {
+            pair.AudioMixerSources.Add(new MixerSourcePreference
+            {
+                DeviceId = deviceId,
+                DisplayName = displayName,
+                IsOutputLoopback = isLoopback,
+                Enabled = enabled,
+                Gain01 = 0.15f // safe initial monitoring level (W17)
+            });
+        }
+        else
+        {
+            existing.Enabled = enabled;
+            if (!string.IsNullOrWhiteSpace(displayName)) existing.DisplayName = displayName;
+        }
+        SaveSettings();
+        return true;
+    }
+
+    public void SetMixerSourceGain(string deviceId, float gain01)
+    {
+        var pair = GetActivePairSettings();
+        var existing = pair.AudioMixerSources.FirstOrDefault(s => string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+        if (existing is null) return;
+        existing.Gain01 = Math.Clamp(gain01, 0f, 1.5f);
+        SaveSettings();
+    }
+
+    private void SyncStage4AudioServices(string? btAddress, AirPodsDeviceState state)
+    {
+        var pair = _settings.GetOrCreatePairSettings(btAddress);
+        _micPipeline.ApplyDspSettings(pair);
+
+        if (IsDemoMode)
+            return;
+
+        string? epId = state.IsConnected ? _audioService.ActiveEndpointId : null;
+        string? epName = state.IsConnected ? _audioService.ActiveEndpointName : null;
+
+        _lowLatency.Configure(pair.LowAudioLatencyEnabled, pair.LowMicLatencyEnabled, pair.LowMicLatencyTimeoutMinutes);
+        _lowLatency.UpdateTargetEndpoint(epId, epName, state.IsConnected);
+
+        _deviceMixer.ApplyConfiguration(epId, state.IsConnected && pair.AudioMixerEnabled, pair.AudioMixerSources);
+
+        ulong addr = 0;
+        AerisAapClient.TryParseBluetoothAddress(btAddress, out addr);
+        var route = GetCurrentMicRouteDecision();
+        _micPipeline.UpdateConnection(addr, state.FriendlyName, state.ResolvedModel, pair, route, state.IsConnected);
     }
 
     private void ApplyActivePairOptions(string? btAddress)
@@ -1761,6 +1857,8 @@ public sealed class AirPodsManager : IDisposable
             DebounceMs = pair.EarPauseDebounceMs,
             ResumeWindowSeconds = pair.EarResumeWindowSeconds
         });
+
+        SyncStage4AudioServices(btAddress, _state);
     }
 
     public async Task<bool> RenameDeviceAsync(string newName)
@@ -2082,6 +2180,9 @@ public sealed class AirPodsManager : IDisposable
         _connectionWatchTimer?.Dispose();
         _automationTimer.Dispose();
         _sessionController.RestoreTargetedConversationDucks();
+        _lowLatency.Dispose();
+        _deviceMixer.Dispose();
+        _micPipeline.Dispose();
         _conversationDucker.Dispose();
         _bleDiscovery.Dispose();
         _serviceMonitor.Dispose();

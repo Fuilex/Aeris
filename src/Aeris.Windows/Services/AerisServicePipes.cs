@@ -16,16 +16,33 @@ public static partial class AerisServicePipes
     public const string ServiceName = "AerisService";
     public const string StateRegistryKey = @"SOFTWARE\Aeris\Service";
 
+    public const ushort ExpectedProtocolVersion = 3;
+
     public const string AapPipe = "Aeris.Aap";
+    public const string MicPipe = "Aeris.Mic";
     public const string ServicePipe = "Aeris.Service";
 
     public const byte AapPacket = 0x00;
     public const byte AapEnded = 0x01;
     private const byte AapOpenReply = 0x02;
     public const byte AapCallAudio = 0x03;
+    public const byte VoiceStateMessage = 0x04;
+    public const byte VoiceDataMessage = 0x05;
+    public const byte VoiceControlMessage = 0xF1;
+    public const byte VoiceDownlinkMessage = 0xF2;
+    public const byte VoiceSilenceMessage = 0xF3;
+
+    public const byte MicDeviceMessage = 0x10;
+    public const byte MicFlagNameReported = 1;
+    public const byte MicFlagHdVoice = 2;
+    public const byte MicFlagExperimentalUsbOptIn = 4;
+    public const byte MicPcmMessage = 0x11;
+    public const byte MicCaptureMessage = 0x12;
 
     public const byte ServiceStateMessage = 0x20;
     public const byte ServiceRetryMessage = 0x21;
+    public const byte ServiceSetHdVoiceMessage = 0x27;
+    public const byte ServiceVersionMessage = 0x28;
 
     public const int ErrorSuccess = 0;
     public const int ErrorFileNotFound = 2;
@@ -160,6 +177,56 @@ public static partial class AerisServicePipes
         }
         while (!pipe.IsMessageComplete);
         return total;
+    }
+
+    /// <summary>Sends 0x27 SetHdVoice over Aeris.Service pipe for a specific pair.</summary>
+    public static bool SendSetHdVoice(ulong address, bool enabled)
+    {
+        using var pipe = Connect(ServicePipe, out _);
+        if (pipe is null) return false;
+        try
+        {
+            Span<byte> msg = stackalloc byte[10];
+            msg[0] = ServiceSetHdVoiceMessage;
+            BinaryPrimitives.WriteUInt64LittleEndian(msg[1..9], address);
+            msg[9] = enabled ? (byte)1 : (byte)0;
+            pipe.Write(msg);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Queries the running service's protocol version and binary version (0x28).</summary>
+    public static (bool Ok, ushort ProtocolVersion, string ServiceVersion) QueryServiceVersion()
+    {
+        using var pipe = Connect(ServicePipe, out _);
+        if (pipe is null) return (false, 0, string.Empty);
+        try
+        {
+            pipe.Write([ServiceVersionMessage]);
+            byte[] buf = new byte[128];
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            // Drain initial 0x20 status if it arrives first
+            for (int i = 0; i < 3; i++)
+            {
+                int n = ReadMessageAsync(pipe, buf, cts.Token).GetAwaiter().GetResult();
+                if (n <= 0) break;
+                if (buf[0] == ServiceVersionMessage && n >= 3)
+                {
+                    ushort proto = BinaryPrimitives.ReadUInt16LittleEndian(buf.AsSpan(1, 2));
+                    string ver = n > 3 ? System.Text.Encoding.UTF8.GetString(buf, 3, n - 3) : string.Empty;
+                    return (true, proto, ver);
+                }
+            }
+            return (false, 0, string.Empty);
+        }
+        catch
+        {
+            return (false, 0, string.Empty);
+        }
     }
 
     /// <summary>Inspects SCM and registry without elevated privileges to classify offline AerisService state.</summary>
