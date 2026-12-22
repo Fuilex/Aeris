@@ -30,11 +30,20 @@ public partial class SettingsView : UserControl
     private readonly SpringValue _devChevronAngle = new(0.0, 0.84, 0.24);
     private readonly SpringValue _devPanelOpacity = new(0.0, 1.0, 0.22);
     private readonly SpringValue _devPanelY = new(-6.0, 0.88, 0.24);
+    private readonly SpringValue _scenariosChevronAngle = new(0.0, 0.84, 0.24);
+    private readonly SpringValue _scenariosPanelOpacity = new(0.0, 1.0, 0.22);
+    private readonly SpringValue _scenariosPanelY = new(-6.0, 0.88, 0.24);
+    private readonly SpringValue _audioChevronAngle = new(0.0, 0.84, 0.24);
+    private readonly SpringValue _audioPanelOpacity = new(0.0, 1.0, 0.22);
+    private readonly SpringValue _audioPanelY = new(-6.0, 0.88, 0.24);
     private int? _pendingAdaptiveLevel;
     private int? _pendingToneVolume;
     private bool _isRecordingHotkey;
     private HotkeyActionKind _selectedHotkeyAction = HotkeyActionKind.CycleListeningMode;
     private bool _isDevOpen;
+    private bool _isScenariosOpen;
+    private bool _isAudioPipelineOpen;
+    private bool _isPairingGuideOpen;
     private bool _isLoading;
     private string? _latestReleaseUrl;
 
@@ -76,6 +85,26 @@ public partial class SettingsView : UserControl
                 DevDiagnosticsPanel.Visibility = Visibility.Collapsed;
         };
         _devPanelY.Updated = (y, _) => DevPanelY.Y = y;
+
+        _scenariosChevronAngle.Updated = (a, _) => ScenariosChevronRotate.Angle = a;
+        _scenariosPanelOpacity.Updated = (o, _) =>
+        {
+            double c = Math.Clamp(o, 0.0, 1.0);
+            ScenariosPanel.Opacity = c;
+            if (!_isScenariosOpen && c <= 0.02)
+                ScenariosPanel.Visibility = Visibility.Collapsed;
+        };
+        _scenariosPanelY.Updated = (y, _) => ScenariosPanelY.Y = y;
+
+        _audioChevronAngle.Updated = (a, _) => AudioChevronRotate.Angle = a;
+        _audioPanelOpacity.Updated = (o, _) =>
+        {
+            double c = Math.Clamp(o, 0.0, 1.0);
+            AudioPipelinePanel.Opacity = c;
+            if (!_isAudioPipelineOpen && c <= 0.02)
+                AudioPipelinePanel.Visibility = Visibility.Collapsed;
+        };
+        _audioPanelY.Updated = (y, _) => AudioPanelY.Y = y;
 
         _aapSliderDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(160) };
         _aapSliderDebounce.Tick += async (_, _) =>
@@ -162,8 +191,10 @@ public partial class SettingsView : UserControl
                 ((ComboBoxItem)ComboConvActionMode.Items[3]).Content = loc.IsEn ? "Pause Media" : "Пауза";
                 ((ComboBoxItem)ComboConvActionMode.Items[4]).Content = loc.IsEn ? "Hardware Only" : "Только аппаратно";
             }
-            HdrScenarios.Text = loc.IsEn ? "SCENARIOS & APPS" : "СЦЕНАРИИ И ПРОГРАММЫ";
-            LblScenarioProfile.Text = loc.IsEn ? "Scenario Profile" : "Профиль сценария";
+            HdrScenarios.Text = loc.IsEn ? "SCENARIOS & AUDIO" : "СЦЕНАРИИ И АУДИО";
+            LblScenariosExpand.Text = loc.IsEn ? "Scenarios & App Volume" : "Сценарии и громкость программ";
+            TxtScenariosSummary.Text = loc.IsEn ? $"{s.ScenarioProfiles.Count} profiles" : $"{s.ScenarioProfiles.Count} проф.";
+            LblScenarioProfile.Text = loc.IsEn ? "Profile" : "Профиль";
             BtnApplyScenario.Content = loc.IsEn ? "Apply" : "Применить";
             LblQuickTransparency.Text = loc.IsEn ? "Timed Transparency" : "Временная прозрачность";
             BtnReleaseDevice.Content = loc.IsEn ? "Release" : "Отпустить";
@@ -185,6 +216,11 @@ public partial class SettingsView : UserControl
             RefreshHearingAndHeartRateSection();
             SelectComboByTag(ComboUpdateChannel, s.UpdateChannel.ToString());
             LblUpdateChannel.Text = loc.IsEn ? "Update Channel" : "Канал обновлений";
+            if (ComboUpdateChannel.Items.Count >= 2)
+            {
+                ((ComboBoxItem)ComboUpdateChannel.Items[0]).Content = loc.IsEn ? "Stable" : "Стабильный";
+                ((ComboBoxItem)ComboUpdateChannel.Items[1]).Content = loc.IsEn ? "Beta / Test" : "Бета / тест";
+            }
             LblConvDuckLevel.Text = loc.ConvDuckLevelLabel;
             LblAllowOff.Text = loc.AllowOffModeTitle;
             LblOneBudAnc.Text = loc.OneBudAncLabel;
@@ -776,17 +812,24 @@ public partial class SettingsView : UserControl
         foreach (var sess in sessions.Take(8))
         {
             var row = new Grid { Height = 34 };
-            row.Children.Add(new TextBlock
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var nameTxt = new TextBlock
             {
                 Text = sess.DisplayName,
                 FontSize = 12,
+                HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
-                MaxWidth = 148,
+                Margin = new Thickness(0, 0, 10, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Foreground = (Brush)Application.Current.Resources["PrimaryTextBrush"]
-            });
+            };
+            Grid.SetColumn(nameTxt, 0);
+            row.Children.Add(nameTxt);
 
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(right, 1);
             var valText = new TextBlock
             {
                 Text = $"{(int)Math.Round(sess.Volume01 * 100)}%",
@@ -1132,6 +1175,53 @@ public partial class SettingsView : UserControl
         _manager.SaveSettings();
     }
 
+    private void OnToggleScenariosAccordion(object sender, MouseButtonEventArgs e)
+    {
+        _isScenariosOpen = !_isScenariosOpen;
+        if (_isScenariosOpen)
+        {
+            ScenariosPanel.Visibility = Visibility.Visible;
+            RefreshAutomationAuditAndSessions();
+        }
+        AnimateAccordion(_isScenariosOpen, ScenariosPanel, _scenariosChevronAngle, _scenariosPanelOpacity, _scenariosPanelY);
+    }
+
+    private void OnToggleAudioPipelineAccordion(object sender, MouseButtonEventArgs e)
+    {
+        _isAudioPipelineOpen = !_isAudioPipelineOpen;
+        if (_isAudioPipelineOpen)
+        {
+            AudioPipelinePanel.Visibility = Visibility.Visible;
+            RefreshAudioPipelineSection();
+        }
+        AnimateAccordion(_isAudioPipelineOpen, AudioPipelinePanel, _audioChevronAngle, _audioPanelOpacity, _audioPanelY);
+    }
+
+    private void OnTogglePairingGuide(object sender, MouseButtonEventArgs e)
+    {
+        _isPairingGuideOpen = !_isPairingGuideOpen;
+        PairingGuidePanel.Visibility = _isPairingGuideOpen ? Visibility.Visible : Visibility.Collapsed;
+        PairingGuideChevronRotate.Angle = _isPairingGuideOpen ? 90.0 : 0.0;
+    }
+
+    private static void AnimateAccordion(bool isOpen, UIElement panel, SpringValue chevron, SpringValue opacity, SpringValue y)
+    {
+        if (SpringScheduler.ShouldReduceMotion)
+        {
+            chevron.SnapTo(isOpen ? 90.0 : 0.0);
+            opacity.SnapTo(isOpen ? 1.0 : 0.0);
+            y.SnapTo(0.0);
+            panel.Visibility = isOpen ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else
+        {
+            chevron.SetTarget(isOpen ? 90.0 : 0.0);
+            if (isOpen) y.SnapTo(-6.0);
+            opacity.SetTarget(isOpen ? 1.0 : 0.0);
+            y.SetTarget(isOpen ? 0.0 : -4.0);
+        }
+    }
+
     private void OnToggleDevDiagnostics(object sender, MouseButtonEventArgs e)
     {
         _isDevOpen = !_isDevOpen;
@@ -1312,10 +1402,31 @@ public partial class SettingsView : UserControl
         bool en = Loc.Current.IsEn;
         var pair = _manager.GetActivePairSettings();
 
-        HdrAudioPipeline.Text = en ? "MICROPHONE & AUDIO PIPELINE" : "МИКРОФОН И АУДИОТРАКТ";
+        HdrAudioPipeline.Text = en ? "Microphone, DSP & Tools" : "Микрофон, DSP и инструменты";
+        TxtAudioSummary.Text = pair.MicRoutingMode switch
+        {
+            MicRoutingMode.HandsFreeNative => "HFP",
+            MicRoutingMode.ExternalMic => en ? "External" : "Внешн.",
+            MicRoutingMode.VirtualMicExperimental => "Virt.",
+            _ => en ? "Auto" : "Авто"
+        };
         LblMicRoute.Text = en ? "Microphone Route" : "Маршрут микрофона";
+        if (ComboMicRoute.Items.Count >= 4)
+        {
+            ((ComboBoxItem)ComboMicRoute.Items[0]).Content = en ? "Automatic" : "Авто";
+            ((ComboBoxItem)ComboMicRoute.Items[1]).Content = "Hands-Free (Windows)";
+            ((ComboBoxItem)ComboMicRoute.Items[2]).Content = en ? "External Mic" : "Внешний микрофон";
+            ((ComboBoxItem)ComboMicRoute.Items[3]).Content = en ? "Virtual Mic (Exp.)" : "Вирт. мик. (эксп.)";
+        }
         LblExternalMic.Text = en ? "External Microphone" : "Внешний микрофон";
         LblMicDspMode.Text = en ? "Voice Processing" : "Обработка голоса";
+        if (ComboMicDspMode.Items.Count >= 4)
+        {
+            ((ComboBoxItem)ComboMicDspMode.Items[0]).Content = en ? "Raw (Bypass)" : "Raw (без обработки)";
+            ((ComboBoxItem)ComboMicDspMode.Items[1]).Content = en ? "Standard DSP" : "Стандартный DSP";
+            ((ComboBoxItem)ComboMicDspMode.Items[2]).Content = en ? "Voice Isolation" : "Изоляция голоса";
+            ((ComboBoxItem)ComboMicDspMode.Items[3]).Content = en ? "Wide Spectrum" : "Широкий спектр";
+        }
         LblVoiceEnhance.Text = en ? "Voice Enhancement (48 kHz DSP)" : "Улучшение голоса (DSP 48 кГц)";
         LblLowAudioLatency.Text = en ? "Low Audio Latency" : "Низкая задержка звука";
         LblLowMicLatency.Text = en ? "Low Mic Latency (30m cap)" : "Прогрев микрофона (лимит 30м)";
@@ -1566,7 +1677,8 @@ public partial class SettingsView : UserControl
                 Content = (cand.IsOutputLoopback ? "[Loop] " : "[Mic] ") + cand.FriendlyName,
                 IsChecked = pref?.Enabled == true,
                 FontSize = 11.5,
-                Foreground = (Brush)Application.Current.Resources["PrimaryTextBrush"],
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 10, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
             chk.Click += (_, _) =>

@@ -285,7 +285,7 @@ public partial class TrayMenuWindow : Window
                 }
                 TxtMiniTrack.Text = info.Title;
                 TxtMiniArtist.Text = info.Artist;
-                BtnMiniPlayPause.Content = info.IsPlaying ? "❚❚" : "▶";
+                MiniPlayPauseIcon.Data = (Geometry)Application.Current.Resources[info.IsPlaying ? "IconPause" : "IconPlay"];
                 BtnMiniPrev.IsEnabled = info.CanPrevious;
                 BtnMiniNext.IsEnabled = info.CanNext;
                 MiniPlayerSection.Visibility = Visibility.Visible;

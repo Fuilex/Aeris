@@ -151,9 +151,19 @@
                             <ColumnDefinition Width="4" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="BtnMiniPrev" Grid.Column="0" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,5" HorizontalContentAlignment="Center" Content="◀◀" Click="OnMiniPrevClick" />
-                        <Button x:Name="BtnMiniPlayPause" Grid.Column="2" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,5" HorizontalContentAlignment="Center" Content="▶ / ❚❚" Click="OnMiniPlayPauseClick" />
-                        <Button x:Name="BtnMiniNext" Grid.Column="4" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,5" HorizontalContentAlignment="Center" Content="▶▶" Click="OnMiniNextClick" />
+                        <Button x:Name="BtnMiniPrev" Grid.Column="0" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,6" HorizontalContentAlignment="Center" Click="OnMiniPrevClick">
+                            <Path Data="M 10,2 L 4.5,6 L 10,10 Z M 4.5,2 L 0,6 L 4.5,10 Z"
+                                  Fill="{DynamicResource PrimaryTextBrush}" Width="11" Height="10" Stretch="Uniform" />
+                        </Button>
+                        <Button x:Name="BtnMiniPlayPause" Grid.Column="2" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,6" HorizontalContentAlignment="Center" Click="OnMiniPlayPauseClick">
+                            <Path x:Name="MiniPlayPauseIcon"
+                                  Data="{StaticResource IconPlay}"
+                                  Fill="{DynamicResource PrimaryTextBrush}" Width="11" Height="11" Stretch="Uniform" />
+                        </Button>
+                        <Button x:Name="BtnMiniNext" Grid.Column="4" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,6" HorizontalContentAlignment="Center" Click="OnMiniNextClick">
+                            <Path Data="M 0,2 L 5.5,6 L 0,10 Z M 5.5,2 L 10,6 L 5.5,10 Z"
+                                  Fill="{DynamicResource PrimaryTextBrush}" Width="11" Height="10" Stretch="Uniform" />
+                        </Button>
                     </Grid>
                     <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,5,0,2" />
                 </StackPanel>
