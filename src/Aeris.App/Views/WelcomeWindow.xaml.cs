@@ -45,7 +45,9 @@ public partial class WelcomeWindow : Window
         ListeningMode.NoiseCancellation
     ];
     private readonly List<Button> _modeButtons = new(4);
-    private double _modeSegmentWidth = 148.0;
+    private readonly List<System.Windows.Shapes.Path> _modeIconPaths = new(4);
+    private readonly List<TextBlock> _modeLabels = new(4);
+    private double _modeSegmentWidth = 104.0;
 
     private CancellationTokenSource? _transitionCts;
     private int _currentStep;
@@ -312,7 +314,7 @@ public partial class WelcomeWindow : Window
 
             if (modes.Count == 0)
             {
-                ModeSegmentOuter.Visibility = Visibility.Collapsed;
+                ModeSegmentStack.Visibility = Visibility.Collapsed;
                 TxtActiveModeDesc.Visibility = Visibility.Collapsed;
                 NoModesCard.Visibility = Visibility.Visible;
                 TxtNoModesNotice.Text = loc.WelcomeNoModesNotice(AirPodsModelCatalog.GetInfo(state.ResolvedModel).DisplayName);
@@ -323,10 +325,10 @@ public partial class WelcomeWindow : Window
         }
         else
         {
-            desiredModes = [ListeningMode.Transparency, ListeningMode.NoiseCancellation];
+            desiredModes = [ListeningMode.Off, ListeningMode.Transparency, ListeningMode.Adaptive, ListeningMode.NoiseCancellation];
         }
 
-        ModeSegmentOuter.Visibility = Visibility.Visible;
+        ModeSegmentStack.Visibility = Visibility.Visible;
         TxtActiveModeDesc.Visibility = Visibility.Visible;
         NoModesCard.Visibility = Visibility.Collapsed;
 
@@ -350,33 +352,56 @@ public partial class WelcomeWindow : Window
     private void RebuildSlide1ModeButtons()
     {
         ModeButtonsRow.Children.Clear();
+        ModeLabelsRow.Children.Clear();
         _modeButtons.Clear();
+        _modeIconPaths.Clear();
+        _modeLabels.Clear();
 
         int count = Math.Max(1, _activeSlide1Modes.Length);
         _modeSegmentWidth = count switch
         {
-            <= 2 => 162.0,
-            3 => 136.0,
-            _ => 112.0
+            <= 2 => 138.0,
+            3 => 116.0,
+            _ => 104.0
         };
 
-        ModeSegmentGrid.Width = _modeSegmentWidth * count;
+        double totalWidth = _modeSegmentWidth * count;
+        ModeSegmentGrid.Width = totalWidth;
+        ModeLabelsRow.Width = totalWidth;
         ModeActivePill.Width = _modeSegmentWidth;
 
         for (int i = 0; i < _activeSlide1Modes.Length; i++)
         {
             int idx = i;
             var mode = _activeSlide1Modes[i];
+            string iconKey = mode switch
+            {
+                ListeningMode.Off => "IconModeOff",
+                ListeningMode.Transparency => "IconModeTransparency",
+                ListeningMode.Adaptive => "IconModeAdaptive",
+                ListeningMode.NoiseCancellation => "IconModeAnc",
+                _ => "IconModeOff"
+            };
+
+            var iconPath = new System.Windows.Shapes.Path
+            {
+                Data = (Geometry)Application.Current.Resources[iconKey],
+                Width = 23,
+                Height = 23,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
             var btn = new Button
             {
-                Height = 36,
+                Height = 48,
                 Cursor = Cursors.Hand,
                 FocusVisualStyle = null,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                FontFamily = (FontFamily)Application.Current.Resources["AerisTextFont"],
-                FontSize = count >= 4 ? 12.0 : 13.5,
-                Content = FormatSegmentModeLabel(mode, compact: count >= 4),
+                Content = iconPath,
+                ToolTip = Loc.Current.FormatModeLabel(mode),
                 Template = CreateTransparentPillSegmentTemplate()
             };
             btn.Click += async (_, _) =>
@@ -388,8 +413,32 @@ public partial class WelcomeWindow : Window
                     await _manager.SetListeningModeAsync(mode);
                 }
             };
+
+            var lbl = new TextBlock
+            {
+                Text = Loc.Current.FormatModeLabel(mode),
+                FontFamily = (FontFamily)Application.Current.Resources["AerisTextFont"],
+                FontSize = count >= 4 ? 11.2 : 12.0,
+                TextAlignment = TextAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(2, 0, 2, 0),
+                Cursor = Cursors.Hand
+            };
+            lbl.MouseLeftButtonUp += async (_, _) =>
+            {
+                _selectedModeIndex = idx;
+                UpdateSlide1ModeSelection(snapPill: false);
+                if (_manager.CurrentState.IsConnected && _manager.CurrentState.IsAdvancedControlAvailable)
+                {
+                    await _manager.SetListeningModeAsync(mode);
+                }
+            };
+
             _modeButtons.Add(btn);
+            _modeIconPaths.Add(iconPath);
+            _modeLabels.Add(lbl);
             ModeButtonsRow.Children.Add(btn);
+            ModeLabelsRow.Children.Add(lbl);
         }
     }
 
@@ -408,17 +457,12 @@ public partial class WelcomeWindow : Window
 
     private void UpdateSlide1ModeButtonLabels()
     {
-        bool compact = _activeSlide1Modes.Length >= 4;
-        for (int i = 0; i < _modeButtons.Count && i < _activeSlide1Modes.Length; i++)
-            _modeButtons[i].Content = FormatSegmentModeLabel(_activeSlide1Modes[i], compact);
-    }
-
-    private static string FormatSegmentModeLabel(ListeningMode mode, bool compact)
-    {
-        var loc = Loc.Current;
-        if (compact && mode == ListeningMode.NoiseCancellation)
-            return loc.IsEn ? "ANC" : "Шумодав";
-        return loc.FormatModeLabel(mode);
+        for (int i = 0; i < _modeLabels.Count && i < _activeSlide1Modes.Length; i++)
+        {
+            string label = Loc.Current.FormatModeLabel(_activeSlide1Modes[i]);
+            _modeLabels[i].Text = label;
+            _modeButtons[i].ToolTip = label;
+        }
     }
 
     private void UpdateSlide1ModeSelection(bool snapPill)
@@ -426,10 +470,10 @@ public partial class WelcomeWindow : Window
         if (_activeSlide1Modes.Length == 0 || _modeButtons.Count == 0) return;
 
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
-        var activeFg = new SolidColorBrush(isDark ? Color.FromRgb(0x11, 0x12, 0x15) : Color.FromRgb(0x14, 0x15, 0x19));
-        activeFg.Freeze();
-        var inactiveFg = new SolidColorBrush(isDark ? Color.FromRgb(0xC8, 0xCC, 0xD4) : Color.FromRgb(0x52, 0x56, 0x62));
-        inactiveFg.Freeze();
+        var activeIconFill = FreezeBrush(isDark ? Color.FromRgb(0x11, 0x12, 0x15) : Color.FromRgb(0x14, 0x15, 0x19));
+        var inactiveIconFill = FreezeBrush(isDark ? Color.FromRgb(0xC8, 0xCC, 0xD4) : Color.FromRgb(0x52, 0x56, 0x62));
+        var activeLblFg = FreezeBrush(isDark ? Color.FromRgb(0xF7, 0xFA, 0xFF) : Color.FromRgb(0x14, 0x15, 0x19));
+        var inactiveLblFg = FreezeBrush(isDark ? Color.FromRgb(0x8E, 0x92, 0x9E) : Color.FromRgb(0x66, 0x6A, 0x76));
 
         int idx = Math.Clamp(_selectedModeIndex, 0, _activeSlide1Modes.Length - 1);
         double targetX = idx * _modeSegmentWidth;
@@ -439,11 +483,15 @@ public partial class WelcomeWindow : Window
         else
             _modePillX.SetTarget(targetX);
 
-        for (int i = 0; i < _modeButtons.Count; i++)
+        for (int i = 0; i < _modeIconPaths.Count; i++)
         {
             bool active = i == idx;
-            _modeButtons[i].Foreground = active ? activeFg : inactiveFg;
-            _modeButtons[i].FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
+            _modeIconPaths[i].Fill = active ? activeIconFill : inactiveIconFill;
+            if (i < _modeLabels.Count)
+            {
+                _modeLabels[i].Foreground = active ? activeLblFg : inactiveLblFg;
+                _modeLabels[i].FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            }
         }
 
         UpdateActiveModeDescription(_activeSlide1Modes[idx]);

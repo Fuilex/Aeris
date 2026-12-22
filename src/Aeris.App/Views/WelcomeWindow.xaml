@@ -290,8 +290,8 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- SLIDE 1: PURE REFERENCE LISTENING MODES (00:07–00:09) -->
-                    <Grid x:Name="Slide1" Margin="36,282,36,20" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
+                    <!-- SLIDE 1: PURE REFERENCE LISTENING MODES (taller white-pill bar with crisp Apple icons + labels below) -->
+                    <Grid x:Name="Slide1" Margin="36,268,36,20" Opacity="0" Visibility="Collapsed" IsHitTestVisible="False">
                         <Grid.RenderTransform>
                             <TranslateTransform x:Name="Slide1Y" Y="10" />
                         </Grid.RenderTransform>
@@ -304,28 +304,31 @@
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        TextAlignment="Center" />
 
-                            <Border x:Name="ModeSegmentOuter"
-                                    CornerRadius="21"
-                                    Background="#22242A"
-                                    BorderBrush="#1AFFFFFF"
-                                    BorderThickness="0.8"
-                                    Padding="4"
-                                    HorizontalAlignment="Center"
-                                    Margin="0,20,0,0">
-                                <Grid x:Name="ModeSegmentGrid" Height="36">
-                                    <Border x:Name="ModeActivePill"
-                                            Height="36"
-                                            HorizontalAlignment="Left"
-                                            CornerRadius="18"
-                                            Background="#F5F5F7"
-                                            IsHitTestVisible="False">
-                                        <Border.RenderTransform>
-                                            <TranslateTransform x:Name="ModeActivePillX" X="0" />
-                                        </Border.RenderTransform>
-                                    </Border>
-                                    <UniformGrid x:Name="ModeButtonsRow" Rows="1" />
-                                </Grid>
-                            </Border>
+                            <StackPanel x:Name="ModeSegmentStack" HorizontalAlignment="Center" Margin="0,16,0,0">
+                                <Border x:Name="ModeSegmentOuter"
+                                        CornerRadius="28"
+                                        Background="#22242A"
+                                        BorderBrush="#1AFFFFFF"
+                                        BorderThickness="0.8"
+                                        Padding="4"
+                                        HorizontalAlignment="Center">
+                                    <Grid x:Name="ModeSegmentGrid" Height="48">
+                                        <Border x:Name="ModeActivePill"
+                                                Height="48"
+                                                HorizontalAlignment="Left"
+                                                CornerRadius="24"
+                                                Background="#F5F5F7"
+                                                IsHitTestVisible="False">
+                                            <Border.RenderTransform>
+                                                <TranslateTransform x:Name="ModeActivePillX" X="0" />
+                                            </Border.RenderTransform>
+                                        </Border>
+                                        <UniformGrid x:Name="ModeButtonsRow" Rows="1" />
+                                    </Grid>
+                                </Border>
+
+                                <UniformGrid x:Name="ModeLabelsRow" Rows="1" Margin="4,8,4,0" HorizontalAlignment="Center" />
+                            </StackPanel>
 
                             <Border x:Name="NoModesCard"
                                     CornerRadius="18"
@@ -347,14 +350,14 @@
                             <TextBlock x:Name="TxtActiveModeDesc"
                                        Text="Слышно, что происходит вокруг."
                                        FontFamily="{DynamicResource AerisTextFont}"
-                                       FontSize="14"
+                                       FontSize="13.5"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextAlignment="Center"
                                        TextWrapping="Wrap"
                                        MaxWidth="420"
-                                       Margin="0,18,0,0" />
+                                       Margin="0,14,0,0" />
 
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0" Opacity="0.72">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,5,0,0" Opacity="0.72">
                                 <Ellipse x:Name="ModeSourceDot"
                                          Width="6" Height="6"
                                          Fill="{DynamicResource TertiaryTextBrush}"
@@ -371,7 +374,7 @@
                                     Style="{StaticResource ReferenceHeroPillButtonStyle}"
                                     Content="Продолжить"
                                     HorizontalAlignment="Center"
-                                    Margin="0,34,0,0"
+                                    Margin="0,22,0,0"
                                     Click="OnNextClick" />
                         </StackPanel>
                     </Grid>
