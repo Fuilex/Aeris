@@ -559,174 +559,191 @@ public sealed class AudioEndpointService :
     }
 
     /// <summary>
+    /// Creates a same-apartment local IAudioSessionManager2 + IAudioSessionEnumerator for the currently bound
+    /// AirPods render endpoint so callers on BOTH WPF STA and background MTA threads never hit COM E_NOINTERFACE
+    /// cross-apartment marshaling errors on IAudioSessionEnumerator.
+    /// </summary>
+    private void WithLocalSessionEnumerator(Action<CoreAudioInterop.IAudioSessionEnumerator> action)
+    {
+        string? endpointId;
+        lock (_gate)
+        {
+            endpointId = _activeEndpointId;
+        }
+        if (string.IsNullOrWhiteSpace(endpointId)) return;
+
+        CoreAudioInterop.IMMDeviceEnumerator? enumerator = null;
+        CoreAudioInterop.IMMDevice? dev = null;
+        CoreAudioInterop.IAudioSessionManager2? sm = null;
+        CoreAudioInterop.IAudioSessionEnumerator? sessEnum = null;
+        try
+        {
+            enumerator = (CoreAudioInterop.IMMDeviceEnumerator)new CoreAudioInterop.MMDeviceEnumeratorComObject();
+            if (enumerator.GetDevice(endpointId, out dev) != 0 || dev is null)
+                return;
+
+            Guid smIid = CoreAudioInterop.IID_IAudioSessionManager2;
+            if (dev.Activate(ref smIid, CoreAudioInterop.CLSCTX_ALL, IntPtr.Zero, out object smObj) != 0 ||
+                smObj is not CoreAudioInterop.IAudioSessionManager2 manager)
+                return;
+            sm = manager;
+
+            if (sm.GetSessionEnumerator(out sessEnum) != 0 || sessEnum is null)
+                return;
+
+            action(sessEnum);
+        }
+        catch
+        {
+            // Ignore transient Core Audio / COM topology errors cleanly
+        }
+        finally
+        {
+            if (sessEnum is not null) try { Marshal.ReleaseComObject(sessEnum); } catch { }
+            if (sm is not null) try { Marshal.ReleaseComObject(sm); } catch { }
+            if (dev is not null) try { Marshal.ReleaseComObject(dev); } catch { }
+            if (enumerator is not null) try { Marshal.ReleaseComObject(enumerator); } catch { }
+        }
+    }
+
+    /// <summary>
     /// Enumerates and groups Core Audio render sessions on the currently bound AirPods endpoint (A02/A03/A13).
     /// </summary>
     public IReadOnlyList<Aeris.Core.Services.AppAudioSessionGroup> EnumerateAppSessionGroups()
     {
-        lock (_gate)
+        var grouped = new Dictionary<string, (string Display, float Vol, bool Muted, bool Active, int Count)>(StringComparer.OrdinalIgnoreCase);
+
+        WithLocalSessionEnumerator(sessEnum =>
         {
-            if (_activeSessionManager is null) return [];
-            if (_activeSessionManager.GetSessionEnumerator(out var sessEnum) != 0 || sessEnum is null)
-                return [];
-
-            var grouped = new Dictionary<string, (string Display, float Vol, bool Muted, bool Active, int Count)>(StringComparer.OrdinalIgnoreCase);
-            try
+            if (sessEnum.GetCount(out int count) != 0) return;
+            for (int i = 0; i < count; i++)
             {
-                if (sessEnum.GetCount(out int count) != 0) return [];
-                for (int i = 0; i < count; i++)
+                if (sessEnum.GetSession(i, out var ctrl) != 0 || ctrl is null) continue;
+                try
                 {
-                    if (sessEnum.GetSession(i, out var ctrl) != 0 || ctrl is null) continue;
-                    try
+                    if (ctrl.GetState(out int state) != 0 || state == CoreAudioInterop.AudioSessionStateExpired)
+                        continue;
+                    bool isActive = state == CoreAudioInterop.AudioSessionStateActive;
+                    uint pid = 0;
+                    string display = string.Empty;
+                    if (ctrl is CoreAudioInterop.IAudioSessionControl2 c2)
                     {
-                        if (ctrl.GetState(out int state) != 0 || state == CoreAudioInterop.AudioSessionStateExpired)
-                            continue;
-                        bool isActive = state == CoreAudioInterop.AudioSessionStateActive;
-                        uint pid = 0;
-                        string display = string.Empty;
-                        if (ctrl is CoreAudioInterop.IAudioSessionControl2 c2)
-                        {
-                            if (c2.IsSystemSoundsSession() == 0) continue;
-                            c2.GetProcessId(out pid);
-                        }
-                        string appId = AudioSessionController.ResolveProcessNameSafe(pid);
-                        try { ctrl.GetDisplayName(out display); } catch { }
-                        if (string.IsNullOrWhiteSpace(display) || display.StartsWith("@", StringComparison.Ordinal))
-                            display = appId;
-
-                        float vol = 1f;
-                        bool muted = false;
-                        if (ctrl is CoreAudioInterop.ISimpleAudioVolume simple)
-                        {
-                            simple.GetMasterVolume(out vol);
-                            simple.GetMute(out muted);
-                        }
-
-                        if (grouped.TryGetValue(appId, out var prev))
-                        {
-                            grouped[appId] = (
-                                prev.Display,
-                                isActive ? vol : prev.Vol,
-                                prev.Muted && muted,
-                                prev.Active || isActive,
-                                prev.Count + 1);
-                        }
-                        else
-                        {
-                            grouped[appId] = (display, Math.Clamp(vol, 0f, 1f), muted, isActive, 1);
-                        }
+                        if (c2.IsSystemSoundsSession() == 0) continue;
+                        c2.GetProcessId(out pid);
                     }
-                    finally
+                    string appId = AudioSessionController.ResolveProcessNameSafe(pid);
+                    try { ctrl.GetDisplayName(out display); } catch { }
+                    if (string.IsNullOrWhiteSpace(display) || display.StartsWith("@", StringComparison.Ordinal))
+                        display = appId;
+
+                    float vol = 1f;
+                    bool muted = false;
+                    if (ctrl is CoreAudioInterop.ISimpleAudioVolume simple)
                     {
-                        Marshal.ReleaseComObject(ctrl);
+                        simple.GetMasterVolume(out vol);
+                        simple.GetMute(out muted);
+                    }
+
+                    if (grouped.TryGetValue(appId, out var prev))
+                    {
+                        grouped[appId] = (
+                            prev.Display,
+                            isActive ? vol : prev.Vol,
+                            prev.Muted && muted,
+                            prev.Active || isActive,
+                            prev.Count + 1);
+                    }
+                    else
+                    {
+                        grouped[appId] = (display, Math.Clamp(vol, 0f, 1f), muted, isActive, 1);
                     }
                 }
+                finally
+                {
+                    Marshal.ReleaseComObject(ctrl);
+                }
             }
-            catch { }
-            finally
-            {
-                Marshal.ReleaseComObject(sessEnum);
-            }
+        });
 
-            return grouped.Select(kv => new Aeris.Core.Services.AppAudioSessionGroup(
-                kv.Key,
-                kv.Value.Display,
-                kv.Value.Vol,
-                kv.Value.Muted,
-                kv.Value.Active,
-                kv.Value.Count,
-                Aeris.Core.Services.AppSessionClassifier.IsMusicApp(kv.Key),
-                Aeris.Core.Services.AppSessionClassifier.IsCommunicationApp(kv.Key)))
-                .OrderByDescending(g => g.IsActive)
-                .ThenBy(g => g.DisplayName, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
+        return grouped.Select(kv => new Aeris.Core.Services.AppAudioSessionGroup(
+            kv.Key,
+            kv.Value.Display,
+            kv.Value.Vol,
+            kv.Value.Muted,
+            kv.Value.Active,
+            kv.Value.Count,
+            Aeris.Core.Services.AppSessionClassifier.IsMusicApp(kv.Key),
+            Aeris.Core.Services.AppSessionClassifier.IsCommunicationApp(kv.Key)))
+            .OrderByDescending(g => g.IsActive)
+            .ThenBy(g => g.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public bool SetAppSessionVolume(string appId, float volume01, Guid eventContext)
     {
         if (string.IsNullOrWhiteSpace(appId)) return false;
         float clamped = Math.Clamp(volume01, 0f, 1f);
-        lock (_gate)
-        {
-            if (_activeSessionManager is null) return false;
-            if (_activeSessionManager.GetSessionEnumerator(out var sessEnum) != 0 || sessEnum is null)
-                return false;
+        bool any = false;
 
-            bool any = false;
-            try
+        WithLocalSessionEnumerator(sessEnum =>
+        {
+            if (sessEnum.GetCount(out int count) != 0) return;
+            for (int i = 0; i < count; i++)
             {
-                if (sessEnum.GetCount(out int count) != 0) return false;
-                for (int i = 0; i < count; i++)
+                if (sessEnum.GetSession(i, out var ctrl) != 0 || ctrl is null) continue;
+                try
                 {
-                    if (sessEnum.GetSession(i, out var ctrl) != 0 || ctrl is null) continue;
-                    try
+                    if (ctrl is CoreAudioInterop.IAudioSessionControl2 c2 &&
+                        c2.GetProcessId(out uint pid) == 0 &&
+                        string.Equals(AudioSessionController.ResolveProcessNameSafe(pid), appId, StringComparison.OrdinalIgnoreCase) &&
+                        ctrl is CoreAudioInterop.ISimpleAudioVolume simple)
                     {
-                        if (ctrl is CoreAudioInterop.IAudioSessionControl2 c2 &&
-                            c2.GetProcessId(out uint pid) == 0 &&
-                            string.Equals(AudioSessionController.ResolveProcessNameSafe(pid), appId, StringComparison.OrdinalIgnoreCase) &&
-                            ctrl is CoreAudioInterop.ISimpleAudioVolume simple)
-                        {
-                            Guid ctx = eventContext;
-                            if (simple.SetMasterVolume(clamped, ref ctx) == 0)
-                                any = true;
-                        }
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(ctrl);
+                        Guid ctx = eventContext;
+                        if (simple.SetMasterVolume(clamped, ref ctx) == 0)
+                            any = true;
                     }
                 }
+                finally
+                {
+                    Marshal.ReleaseComObject(ctrl);
+                }
             }
-            catch { }
-            finally
-            {
-                Marshal.ReleaseComObject(sessEnum);
-            }
-            return any;
-        }
+        });
+
+        return any;
     }
 
     public bool SetAppSessionMute(string appId, bool muted, Guid eventContext)
     {
         if (string.IsNullOrWhiteSpace(appId)) return false;
-        lock (_gate)
-        {
-            if (_activeSessionManager is null) return false;
-            if (_activeSessionManager.GetSessionEnumerator(out var sessEnum) != 0 || sessEnum is null)
-                return false;
+        bool any = false;
 
-            bool any = false;
-            try
+        WithLocalSessionEnumerator(sessEnum =>
+        {
+            if (sessEnum.GetCount(out int count) != 0) return;
+            for (int i = 0; i < count; i++)
             {
-                if (sessEnum.GetCount(out int count) != 0) return false;
-                for (int i = 0; i < count; i++)
+                if (sessEnum.GetSession(i, out var ctrl) != 0 || ctrl is null) continue;
+                try
                 {
-                    if (sessEnum.GetSession(i, out var ctrl) != 0 || ctrl is null) continue;
-                    try
+                    if (ctrl is CoreAudioInterop.IAudioSessionControl2 c2 &&
+                        c2.GetProcessId(out uint pid) == 0 &&
+                        string.Equals(AudioSessionController.ResolveProcessNameSafe(pid), appId, StringComparison.OrdinalIgnoreCase) &&
+                        ctrl is CoreAudioInterop.ISimpleAudioVolume simple)
                     {
-                        if (ctrl is CoreAudioInterop.IAudioSessionControl2 c2 &&
-                            c2.GetProcessId(out uint pid) == 0 &&
-                            string.Equals(AudioSessionController.ResolveProcessNameSafe(pid), appId, StringComparison.OrdinalIgnoreCase) &&
-                            ctrl is CoreAudioInterop.ISimpleAudioVolume simple)
-                        {
-                            Guid ctx = eventContext;
-                            if (simple.SetMute(muted, ref ctx) == 0)
-                                any = true;
-                        }
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(ctrl);
+                        Guid ctx = eventContext;
+                        if (simple.SetMute(muted, ref ctx) == 0)
+                            any = true;
                     }
                 }
+                finally
+                {
+                    Marshal.ReleaseComObject(ctrl);
+                }
             }
-            catch { }
-            finally
-            {
-                Marshal.ReleaseComObject(sessEnum);
-            }
-            return any;
-        }
+        });
+
+        return any;
     }
 
     public (string? Id, string? Name) GetDefaultConsoleRenderEndpointInfo()
@@ -837,50 +854,34 @@ public sealed class AudioEndpointService :
 
     private bool ApplySessionBalanceLocked(float balance)
     {
-        if (_activeSessionManager is null) return false;
-        try
+        float leftGain = balance > 0f ? Math.Clamp(1f - balance, 0f, 1f) : 1f;
+        float rightGain = balance < 0f ? Math.Clamp(1f + balance, 0f, 1f) : 1f;
+        Guid ctx = AerisVolumeContext;
+        bool anyApplied = false;
+        int seenCount = -1;
+
+        WithLocalSessionEnumerator(enumerator =>
         {
-            if (_activeSessionManager.GetSessionEnumerator(out var enumerator) != 0 || enumerator is null)
-                return false;
-
-            try
+            if (enumerator.GetCount(out int count) != 0)
+                return;
+            seenCount = count;
+            for (int i = 0; i < count; i++)
             {
-                if (enumerator.GetCount(out int count) != 0)
-                    return false;
-
-                float leftGain = balance > 0f ? Math.Clamp(1f - balance, 0f, 1f) : 1f;
-                float rightGain = balance < 0f ? Math.Clamp(1f + balance, 0f, 1f) : 1f;
-                Guid ctx = AerisVolumeContext;
-                bool anyApplied = false;
-
-                for (int i = 0; i < count; i++)
+                if (enumerator.GetSession(i, out var session) != 0 || session is null)
+                    continue;
+                try
                 {
-                    if (enumerator.GetSession(i, out var session) != 0 || session is null)
-                        continue;
-
-                    try
-                    {
-                        if (ApplyBalanceToSessionControl(session, leftGain, rightGain, ref ctx))
-                            anyApplied = true;
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(session);
-                    }
+                    if (ApplyBalanceToSessionControl(session, leftGain, rightGain, ref ctx))
+                        anyApplied = true;
                 }
+                finally
+                {
+                    Marshal.ReleaseComObject(session);
+                }
+            }
+        });
 
-                // Return true even if 0 apps are currently playing — OnSessionCreated will apply it as soon as audio starts!
-                return anyApplied || count == 0;
-            }
-            finally
-            {
-                Marshal.ReleaseComObject(enumerator);
-            }
-        }
-        catch
-        {
-            return false;
-        }
+        return anyApplied || seenCount == 0;
     }
 
     private static bool ApplyBalanceToSessionControl(

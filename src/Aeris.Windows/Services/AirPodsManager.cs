@@ -1345,6 +1345,29 @@ public sealed class AirPodsManager : IDisposable
         }
         if (!_state.IsAdvancedControlAvailable)
             return NoiseControlTransitionResult.DriverUnavailable;
+
+        // AirPods Pro 2 / Pro 3 / 4 ANC reject ListeningMode.Off (0x0D 0x01) with an error chime
+        // whenever AllowOff (0x34) is not enabled in AirPods memory. Because we never write 0x34
+        // silently on connect, enable 0x34 on-demand ONLY when the user explicitly requests Off.
+        if (!IsDemoMode && mode == ListeningMode.Off)
+        {
+            var caps = GetHardwareCapabilities();
+            if (caps.RequiresAllowOffSetting && _state.EffectiveAllowOff != true)
+            {
+                bool allowedSent = await _aapClient.SendAllowOffOptionAsync(true).ConfigureAwait(false);
+                if (allowedSent)
+                {
+                    long seq = Interlocked.Increment(ref _settingSequence);
+                    UpdateState(_state with
+                    {
+                        AllowOffListeningMode = true,
+                        AllowOffSync = _state.AllowOffSync.WithPending(true, DateTimeOffset.UtcNow, seq)
+                    });
+                    await Task.Delay(45).ConfigureAwait(false);
+                }
+            }
+        }
+
         return await _noiseCoordinator.RequestModeAsync(mode).ConfigureAwait(false);
     }
 
