@@ -80,7 +80,7 @@ internal static class DocsShowcaseExporter
             dc.DrawText(ft, new Point(pillX + 14.0, pillY + (pillH - ft.Height) * 0.5));
         }
 
-        // --- Part A: Welcome Menu Animation (2.8s = 84 frames) ---
+        // --- Part A: Welcome Menu Animation with REAL Case Open & Reveal (3.6s = 108 frames) ---
         {
             var welcome = new WelcomeWindow(mgr, () => { })
             {
@@ -90,16 +90,34 @@ internal static class DocsShowcaseExporter
             };
             welcome.Show();
             FlushDispatcher();
-            welcome.PrepareForDocsExport();
+            welcome.PrepareForDocsExport(keepSequenceIfAvailable: true);
+            var seq = welcome.TryResolveDocsSequenceSet();
             FlushDispatcher();
 
-            for (int f = 0; f < 84; f++)
+            for (int f = 0; f < 108; f++)
             {
-                if (f == 18) welcome.SetSlideForDocs(1);
-                if (f == 30) welcome.SelectModeForDocs(1);
-                if (f == 42 && welcome.ActiveSlide1ModeCount > 2) welcome.SelectModeForDocs(2);
-                if (f == 52 && welcome.ActiveSlide1ModeCount > 3) welcome.SelectModeForDocs(3);
-                if (f == 60) welcome.SetSlideForDocs(2);
+                if (seq is not null)
+                {
+                    if (f < 42)
+                    {
+                        double u = f / 41.0;
+                        double eased = 1.0 - Math.Pow(1.0 - u, 2.2);
+                        int openIdx = Math.Clamp((int)Math.Round(eased * (seq.OpenFrameCount - 1)), 0, seq.OpenFrameCount - 1);
+                        welcome.ShowDocsSequenceFrame(seq.OpenDirectory, openIdx, 0.70);
+                    }
+                    else if (f < 72 && seq.HasReveal)
+                    {
+                        double u = (f - 42) / 29.0;
+                        int revIdx = Math.Clamp((int)Math.Round(u * (seq.RevealFrameCount - 1)), 0, seq.RevealFrameCount - 1);
+                        welcome.ShowDocsSequenceFrame(seq.RevealDirectory!, revIdx, Math.Max(0.0, 0.70 * (1.0 - u)));
+                    }
+                }
+
+                if (f == 42) welcome.SetSlideForDocs(1);
+                if (f == 52) welcome.SelectModeForDocs(1);
+                if (f == 60 && welcome.ActiveSlide1ModeCount > 2) welcome.SelectModeForDocs(2);
+                if (f == 68 && welcome.ActiveSlide1ModeCount > 3) welcome.SelectModeForDocs(3);
+                if (f == 80) welcome.SetSlideForDocs(2);
 
                 SpringScheduler.StepManualForDocs(dt * 0.5);
                 SpringScheduler.StepManualForDocs(dt * 0.5);

@@ -591,7 +591,27 @@ public partial class MainWindow : Window
         const int outW = 640;
         const int outH = 820;
         const double dt = 1.0 / 30.0;
-        const int totalFrames = 72; // 2.4s
+        const int totalFrames = 90; // 3.0s
+
+        string? openDir = null;
+        int openCount = 0;
+        string candidateOpen = System.IO.Path.GetFullPath(
+            System.IO.Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "local-assets", "CaseAnimation", "Frames", "Open"));
+        if (!System.IO.Directory.Exists(candidateOpen))
+            candidateOpen = @"C:\Users\serge\Downloads\Projects\Aeris\local-assets\CaseAnimation\Frames\Open";
+        if (System.IO.Directory.Exists(candidateOpen))
+        {
+            openCount = System.IO.Directory.GetFiles(candidateOpen, "*.png").Length;
+            if (openCount > 0) openDir = candidateOpen;
+        }
+
+        if (openDir is not null)
+        {
+            SetupHeroImage.Width = 428;
+            SetupHeroImage.Height = 462;
+            SetupHeroImage.Margin = new Thickness(0);
+            SetupHeroImage.VerticalAlignment = VerticalAlignment.Center;
+        }
 
         ApplyTheme();
         RefreshLocalization();
@@ -611,11 +631,30 @@ public partial class MainWindow : Window
 
         for (int f = 0; f < totalFrames; f++)
         {
-            if (f == 14) GoToStep(1);
-            if (f == 28) GoToStep(3);
-            if (f is >= 30 and <= 54)
+            if (openDir is not null && f < 46)
             {
-                double u = (f - 30) / 24.0;
+                double u = f / 45.0;
+                // Smooth C1 ease-out matching the native player feel
+                double eased = 1.0 - Math.Pow(1.0 - u, 2.2);
+                int frameNum = Math.Clamp((int)Math.Round(eased * (openCount - 1)), 0, openCount - 1);
+                string frameFile = System.IO.Path.Combine(openDir, $"{frameNum:D3}.png");
+                if (System.IO.File.Exists(frameFile))
+                {
+                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bmp.UriSource = new Uri(frameFile);
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    SetupHeroImage.Source = bmp;
+                }
+            }
+
+            if (f == 46) GoToStep(1);
+            if (f == 58) GoToStep(3);
+            if (f is >= 60 and <= 78)
+            {
+                double u = (f - 60) / 18.0;
                 double pct = u * u * (3.0 - 2.0 * u) * 100.0;
                 _progressSpring.SetTarget(pct);
                 TxtProgStatus.Text = pct < 35
@@ -626,7 +665,7 @@ public partial class MainWindow : Window
                             ? "Configuring Secure Boot safe drivers…"
                             : "Finishing setup…";
             }
-            if (f == 56)
+            if (f == 80)
             {
                 _installResult = new InstallResult(true, false, null);
                 TxtDoneTitle.Text = "Aeris Is Ready";

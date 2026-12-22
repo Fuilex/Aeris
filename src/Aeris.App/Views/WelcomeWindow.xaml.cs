@@ -372,8 +372,52 @@ public partial class WelcomeWindow : Window
         UpdateSlide1ModeSelection(snapPill: false);
     }
 
-    internal void PrepareForDocsExport()
+    internal CaseAnimationSequenceSet? TryResolveDocsSequenceSet()
     {
+        var roots = CaseAnimationResolver.BuildDefaultSearchRoots(explicitFramesDir: _explicitFramesDir);
+        var set = CaseAnimationResolver.TryResolve(
+            AirPodsModel.AirPodsPro2UsbC,
+            AirPodsColor.White,
+            isDeviceKnown: true,
+            roots,
+            requireReveal: false);
+        if (set is not null)
+        {
+            _sequenceSet = set;
+            _casePlayer.Stop();
+            WelcomeHeroImage.Width = 428;
+            WelcomeHeroImage.Height = 462;
+            WelcomeHeroImage.Margin = new Thickness(0);
+            WelcomeHeroImage.VerticalAlignment = VerticalAlignment.Center;
+            CaseShadow.Margin = new Thickness(0, 318, 0, 0);
+            CaseShadow.Opacity = 0.70;
+            CaseStageHost.Visibility = Visibility.Visible;
+            CaseStageHost.Opacity = 1.0;
+        }
+        return set;
+    }
+
+    internal void ShowDocsSequenceFrame(string directory, int frameIndex, double shadowOpacity)
+    {
+        _casePlayer.ShowStaticFrame(WelcomeHeroImage, directory, frameIndex);
+        WelcomeHeroImage.Opacity = 1.0;
+        CaseShadow.Opacity = shadowOpacity;
+    }
+
+    internal void PrepareForDocsExport(bool keepSequenceIfAvailable = false)
+    {
+        if (keepSequenceIfAvailable && TryResolveDocsSequenceSet() is not null)
+        {
+            _currentStep = 0;
+            ShowExclusiveSlide(Slide0, Slide0Y);
+            Slide0.Opacity = 1.0;
+            Slide0Y.Y = 0.0;
+            QuietFooterBar.Visibility = Visibility.Collapsed;
+            UpdateStepIndicators();
+            UpdateDotBrushes();
+            return;
+        }
+
         _sequenceSet = null;
         ShowStaticModelHero(fadeIn: false);
         _currentStep = 0;
