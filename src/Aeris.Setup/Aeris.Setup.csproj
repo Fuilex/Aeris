@@ -17,10 +17,10 @@
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\Aeris.App\Assets\AppIcon\Aeris.ico</ApplicationIcon>
-    <Version>2.3.0</Version>
+    <Version>3.0.0</Version>
     <Company>Aeris</Company>
     <Product>Aeris Setup</Product>
-    <Description>Aeris 2.3 Liquid Glass Installer for Windows 11</Description>
+    <Description>Aeris 3.0 Liquid Glass Installer for Windows 11</Description>
   </PropertyGroup>
 
   <ItemGroup>

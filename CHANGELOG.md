@@ -1,5 +1,29 @@
 # Changelog
 
+## [3.0.0] - 2026-12-22
+
+### Fixed (Stage 1)
+- Implemented full Conversation Awareness Windows audio ducking via inbound AACP `0x004B` (`ConversationDuckerEngine` + Core Audio `AerisConversationDuckContext`, 60%→18%→60% ramps, 2s quiet restore, manual volume override detection, call/mute/suspend/endpoint-switch guards).
+- Fixed hardware toggle state accuracy with `HardwareSettingState<T>` (`Pending`/`Confirmed`/`SentUnconfirmed`/`Failed`), removed automatic `AllowOff` (`0x34`) write on connect, and fixed swapped Left/Right Microphone ComboBox tags.
+- Fixed Chime / Tone Volume (`0x1F`) packet format (`frame[8] = 0x50`).
+- Added configurable Ear Detection auto-pause modes (`OnBothBudsRemoved` preserved as default, `OnOneBudRemoved`, `OnSelectedBudRemoved`) with `Unknown` safety and exact GSMTC session Pause/Play.
+- Modernized `tools/HardwareProbe` to read-only diagnostics on current `AerisService` architecture.
+
+### Added — WPods Parity (Stages 2, 4, 5: `W01–W22`)
+- Multi-pair support with isolated per-pair profiles, model-specific 3-step pairing guide, BLE case-open popup with 15s deduplication & DND/fullscreen guard, and battery timestamps/stale fallback.
+- Press Speed (`0x17`), Hold Duration (`0x18`), Stem Modes bitmask (`0x1A` + `AllowOff` constraint), expanded multi-action hotkeys with conflict detection, Windows accent sync, and 4 validated external JSON locale packs (`ru`, `en`, `uk`, `de`).
+- New isolated `Aeris.Audio` library: zero-allocation `AdaptiveJitterBuffer`, real-time 48 kHz `VoiceDspChain` (`Raw`/`Standard`/`VoiceIsolation`/`WideSpectrum`, HPF, adaptive noise suppression, AGC, presence, soft limiter, lock-free atomic swap, p50/p95 telemetry), `AapMicProtocol` (`0x58`/`0x0E`), `AudioMixerEngine` (safe 15% initial gain, feedback-loop guard, mute/solo), and deterministic L/R stereo test signal analyzer.
+- Extended `Aeris.Service` with protocol version handshake (`0x28`), `Aeris.Mic` pipe (`0x10`/`0x11`/`0x12`), persisted experimental HD Voice (`0x27`), and `AERIS*`-serial UAC1 virtual USB mic gated behind dedicated VID/PID or explicit opt-in.
+- Added independent Low Audio Latency (silent WASAPI render) and Low Mic Latency keep-alive toggles (OFF by default).
+- Added AirPods 5 (`0x2030`/`0x2036`, `A3531..A3441`) and AirPods Max 2 (`A3454`), separated `HardwareModel` from visual artwork overrides, split Custom EQ `FirmwareHypothesis` from confirmed `0x63`, added Hearing Aid (`0x2C`/`0x33`) & Media Assist (`0x53`) safe flag writes, opt-in volatile RAM-only AirPods Pro 3 Heart Rate (`0x17`/`0x30`), and SHA-256 / channel-aware `UpdateVerificationService`.
+
+### Added — Aeris 3 Native Capabilities & Experiments (Stages 3, 6, 7: `A01–A26`, `X01–X05`)
+- Unified `StateCoordinator` (priority leases, non-compounding ducks, manual-override preservation, 100-entry audit log, targeted Undo, 1h pause), Hold/Timed Transparency (15/30/60s), per-app Core Audio session volume sliders, selective Conversation Awareness actions, 6 draft Scenario Profiles, and local scriptless Automation Rules.
+- Per-model hardware EQ Preset Library (`0..100` native units, CRUD, favorites, Undo, rate-limited TX) and Hold-to-Compare A/B in `EqualizerView`.
+- Game/Chat Balance, Pre-Call Check with zero-disk RAM-only voice audition (Raw vs DSP), honest Link Quality inspector, Tray GSMTC Mini-Player, Sleep Timer with smooth fade, Battery Runtime Forecast, Smart Battery Alerts, Case Seating Check, Local Usage History, Hearing-Safe Find My guard (blocks `InEar`/`Unknown`), sanitized JSON Config Export/Import, Self-Diagnostics + interactive `0x4B` voice test, and Laptop Power Lifecycle optimization.
+- Local `aeris-cli.exe` + user-SID-scoped IPC server (`Aeris.Ipc.<SID>`, JSON schema v1) + sanitized OBS text export.
+- Flag-gated experimental prototypes (`ExperimentalFeaturesEnabled = false` by default): `HeadGestureDetector` (`X01`), `SpatialDemoEngine` (`X02`), `DualOutputSyncEngine` (`X03`), `AvSyncCalibrator` (`X04`), and `WorkplaceHandoffService` (`X05`).
+
 ## [2.3.0] - 2026-12-20
 
 ### Added

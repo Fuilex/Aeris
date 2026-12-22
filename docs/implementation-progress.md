@@ -66,5 +66,19 @@
   - Implemented `BatteryForecastService` (`A18`), `BatteryAlertEngine` (`A19`), `ChargingCheckEngine` (`A20`), `UsageHistoryService` (`A21`), and hearing-protection `FindMySafetyGuard` (blocks `InEar` & `Unknown`) (`A22`).
   - Built `src/Aeris.Cli` (`aeris-cli.exe`) + user-SID-scoped `AerisIpcServer` (`Aeris.Ipc.<SID>`, JSON schema v1, sanitized OBS export) (`A23`), sanitized `ConfigPortabilityService` (`A24`), structured `SelfDiagnosticsService` + interactive `0x4B` voice test (`A25`), and `PowerLifecycleMonitor` laptop battery-saver support (`A26`).
   - **Verification:** `dotnet test` → **90/90 passed**; `Aeris.Cli` and `Aeris.App` Release x64 builds verified.
-- **Next concrete step:** Execute Stage 7 (`X01–X05` flag-gated experimental prototypes, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`, `build.ps1` updates, full Release x64 + `dist\Aeris-Setup.exe` build, SHA-256 verification, and final report + 5-minute owner guide).
+- **Stage 7 (`X01–X05`, Packaging, Installer, Verification — Completed):**
+  - Implemented flag-gated experimental prototypes (`ExperimentalFeaturesEnabled = false` by default): `HeadGestureDetector` (`X01`), `SpatialDemoEngine` (`X02`, ITD+ILD local binaural demo with sensor-loss neutral fallback), `DualOutputSyncEngine` (`X03`, 2-output local sync with drift estimator & single-output survival), `AvSyncCalibrator` (`X04`, median latency & player hints), and `WorkplaceHandoffService` (`X05`, HMAC-authenticated handoff intent with 30s TTL, call guard, zero keys/MACs/audio).
+  - Updated `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`, `src/Aeris.Setup/Aeris.Setup.csproj` (`3.0.0`), and `build.ps1` (bundles `aeris-cli.exe` + 4 verified locales + `Aeris.App` + `Aeris.Service` + `Aeris.Recovery` + signed `usbip-win2 0.9.8.1`).
+  - Executed full end-to-end `.\build.ps1` cleanly with 0 errors:
+    - `usbip-win2 0.9.8.1`: SHA-256 & Authenticode Valid
+    - HLSL SM5.0 Liquid Glass shaders: 6/6 compiled via `fxc.exe`
+    - Automated tests: **96/96 passed** (0 failed, 0 skipped)
+    - Verified `aeris-cli.exe --help`
+  - **Release Artifacts & SHA-256 Checksums:**
+    - `dist\Aeris-Setup.exe` (`243.62 MB`): `87F385E4D15B0AA119AAEC2820F6ADCCD5768CAFCA06B8C70E3FA5DE39E33A2C`
+    - `.build\stage\app\Aeris.exe` (`0.34 MB`): `D366C450F4CCDEE7D8BF373E7DEDAC74BF3AD4F5D4D4924F886FF6D9A79BB1E9`
+    - `.build\stage\cli\aeris-cli.exe` (`64.70 MB`, standalone single-file): `4F05D54993E0C303BB105A1ABBA03A7F719A565E107DE718F72B32664FF9A90D`
+    - `.build\stage\service\Aeris.Service.exe` (`0.16 MB`): `1BFC7E5DE8EC9281D37FD313E7834C15942606CE1082F711322CD9CB5CCF1ADE`
+    - `.build\stage\service\Aeris.Recovery.exe` (`0.35 MB`): `70D6B9BFA3E7D77A596502CF0A5C71B537D76F73997ADC4BC3F97FEF3F2EF9DF`
+  - **Backup Integrity:** `backup/aeris-v2.3-before-v3` untouched at `4b27586`; all Aeris 3 work committed cleanly on `feat/aeris-v3`. No external push performed.
 

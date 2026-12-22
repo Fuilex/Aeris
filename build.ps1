@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds Aeris 2.2 (App + Service + Recovery + Tests + Liquid Glass WPF Setup)
+    Builds Aeris 3.0 (App + Audio + CLI + Service + Recovery + Tests + Liquid Glass WPF Setup)
     and outputs the unified single-file installer dist\Aeris-Setup.exe.
 .EXAMPLE
     .\build.ps1
@@ -70,16 +70,20 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
 }
 
-Write-Host '=== 3. Publishing Aeris.App, Aeris.Service, and Aeris.Recovery ===' -ForegroundColor Cyan
+Write-Host '=== 3. Publishing Aeris.App, Aeris.Cli, Aeris.Service, and Aeris.Recovery ===' -ForegroundColor Cyan
 $stageDir = Join-Path $root '.build\stage'
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stageDir
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
 $appStage = Join-Path $stageDir 'app'
+$cliStage = Join-Path $stageDir 'cli'
 $svcStage = Join-Path $stageDir 'service'
 
 dotnet publish src\Aeris.App\Aeris.App.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en%3Bru -p:DebugType=None -p:DebugSymbols=false -o $appStage --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Failed to publish Aeris.App.' }
+
+dotnet publish src\Aeris.Cli\Aeris.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $cliStage --nologo
+if ($LASTEXITCODE -ne 0) { throw 'Failed to publish Aeris.Cli.' }
 
 dotnet publish src\Aeris.Service\Aeris.Service.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en%3Bru -p:DebugType=None -p:DebugSymbols=false -o $svcStage --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Failed to publish Aeris.Service.' }
@@ -94,6 +98,7 @@ if (-not $SkipInstaller) {
     New-Item -ItemType Directory -Force -Path $payloadRoot | Out-Null
 
     Copy-Item -Recurse -Force (Join-Path $appStage '*') $payloadRoot
+    Copy-Item -Force (Join-Path $cliStage 'aeris-cli.exe') $payloadRoot
     $payloadSvc = Join-Path $payloadRoot 'service'
     New-Item -ItemType Directory -Force -Path $payloadSvc | Out-Null
     Copy-Item -Recurse -Force (Join-Path $svcStage '*') $payloadSvc
@@ -125,5 +130,7 @@ if (-not $SkipInstaller) {
     Copy-Item -Force (Join-Path $setupOut 'Aeris-Setup.exe') $setupExe
 
     $sizeMb = [Math]::Round((Get-Item $setupExe).Length / 1MB, 1)
+    $setupHash = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash.ToUpperInvariant()
     Write-Host "Built Liquid Glass installer: $setupExe ($sizeMb MB)" -ForegroundColor Green
+    Write-Host "SHA-256 (Aeris-Setup.exe): $setupHash" -ForegroundColor Cyan
 }
