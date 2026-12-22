@@ -10,15 +10,14 @@ using System.Windows.Media.Imaging;
 namespace Aeris.Setup;
 
 /// <summary>
-/// Lightweight offline 60 fps PNG sequence player for Aeris.Setup Step 0 (Open/000..077).
-/// Supports local frames directory (--frames-dir / AERIS_FRAMES_DIR / LocalAppData) and an optional
-/// embedded preview zip when built with -p:IncludeLocalCaseAnimation=true.
-/// Never downloads anything from the network, uses a small sliding decode buffer, and stops rendering on frame 077.
+/// Locked 60 fps offline streaming PNG sequence player for Aeris.Setup Step 0.
+/// Keeps the embedded zip stream open ONCE inside the background decoder loop (instead of re-opening per frame),
+/// decodes off the UI thread with a small bounded sliding window, and stops cleanly on the final frame.
 /// </summary>
 public sealed class SetupFramePlayer : IDisposable
 {
     private const string EmbeddedPreviewZipName = "Aeris.Setup.case_open_preview.zip";
-    private const int LookaheadFrames = 10;
+    private const int LookaheadFrames = 24;
     private const int KeepBehindFrames = 2;
 
     private readonly ConcurrentDictionary<int, BitmapSource?> _buffer = new();
@@ -27,7 +26,6 @@ public sealed class SetupFramePlayer : IDisposable
     private double _fps = 60.0;
     private int _startFrame;
     private int _endFrame;
-    private int _easeOutTailFrames;
     private int _lastDisplayedFrame = -1;
     private volatile int _cursorFrame;
     private long _startTimestamp;
@@ -39,12 +37,12 @@ public sealed class SetupFramePlayer : IDisposable
     private int _runGeneration;
 
     public bool HasFrames { get; private set; }
+    public int LastPlayedFrame => _lastDisplayedFrame;
 
     public bool TryStartOpenSequence(
         Image target,
         string? explicitFramesDir,
-        bool reduceMotion,
-        int stopFrame = 77)
+        bool reduceMotion)
     {
         Stop();
         if (_disposed) return false;
@@ -58,24 +56,38 @@ public sealed class SetupFramePlayer : IDisposable
             return false;
         }
 
-        Func<int, BitmapSource?> loader = openDir is not null
-            ? idx => TryLoadFromDisk(Path.Combine(openDir, $"{idx:D3}.png"))
-            : idx => TryLoadFromEmbeddedZip(idx);
+        int frameCount = openDir is not null
+            ? CountDiskFrames(openDir)
+            : CountEmbeddedZipFrames();
+
+        if (frameCount <= 0)
+        {
+            HasFrames = false;
+            return false;
+        }
+
+        int lastFrame = frameCount - 1;
+        int staticFrame = Math.Min(77, lastFrame);
 
         if (reduceMotion)
         {
-            var staticBmp = loader(stopFrame) ?? loader(0);
+            var staticBmp = openDir is not null
+                ? TryLoadFromDisk(Path.Combine(openDir, $"{staticFrame:D3}.png"))
+                : TryLoadSingleFromEmbeddedZip(staticFrame);
             if (staticBmp is null)
             {
                 HasFrames = false;
                 return false;
             }
             target.Source = staticBmp;
+            _lastDisplayedFrame = staticFrame;
             HasFrames = true;
             return true;
         }
 
-        var firstBmp = loader(0);
+        var firstBmp = openDir is not null
+            ? TryLoadFromDisk(Path.Combine(openDir, "000.png"))
+            : TryLoadSingleFromEmbeddedZip(0);
         if (firstBmp is null)
         {
             HasFrames = false;
@@ -85,9 +97,8 @@ public sealed class SetupFramePlayer : IDisposable
         HasFrames = true;
         _targetImage = target;
         _startFrame = 0;
-        _endFrame = Math.Max(0, stopFrame);
+        _endFrame = lastFrame;
         _fps = 60.0;
-        _easeOutTailFrames = Math.Min(22, _endFrame / 2);
         _lastDisplayedFrame = 0;
         _cursorFrame = 0;
         _pausedElapsedSeconds = 0.0;
@@ -105,7 +116,11 @@ public sealed class SetupFramePlayer : IDisposable
 
         var cts = new CancellationTokenSource();
         _decodeCts = cts;
-        StartDecoderLoop(loader, _startFrame, _endFrame, gen, cts.Token);
+        if (openDir is not null)
+            StartDiskDecoderLoop(openDir, _startFrame, _endFrame, gen, cts.Token);
+        else
+            StartEmbeddedZipDecoderLoop(_startFrame, _endFrame, gen, cts.Token);
+
         HookRendering();
         return true;
     }
@@ -189,6 +204,38 @@ public sealed class SetupFramePlayer : IDisposable
         return null;
     }
 
+    private static int CountDiskFrames(string dir)
+    {
+        if (!File.Exists(Path.Combine(dir, "000.png"))) return 0;
+        int lo = 0, hi = 1;
+        while (hi < 4096 && File.Exists(Path.Combine(dir, $"{hi:D3}.png"))) { lo = hi; hi *= 2; }
+        int left = lo, right = Math.Min(hi, 4095);
+        while (left < right)
+        {
+            int mid = left + (right - left + 1) / 2;
+            if (File.Exists(Path.Combine(dir, $"{mid:D3}.png"))) left = mid; else right = mid - 1;
+        }
+        return left + 1;
+    }
+
+    private static int CountEmbeddedZipFrames()
+    {
+        try
+        {
+            using var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedPreviewZipName);
+            if (resStream is null) return 0;
+            using var zip = new ZipArchive(resStream, ZipArchiveMode.Read);
+            int count = 0;
+            while (zip.GetEntry($"{count:D3}.png") is not null || zip.GetEntry($"Open/{count:D3}.png") is not null)
+                count++;
+            return count;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
     private static BitmapSource? TryLoadFromDisk(string path)
     {
         if (!File.Exists(path)) return null;
@@ -203,17 +250,29 @@ public sealed class SetupFramePlayer : IDisposable
         }
     }
 
-    private static BitmapSource? TryLoadFromEmbeddedZip(int index)
+    private static BitmapSource? TryLoadSingleFromEmbeddedZip(int index)
     {
         try
         {
             using var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedPreviewZipName);
             if (resStream is null) return null;
             using var zip = new ZipArchive(resStream, ZipArchiveMode.Read);
+            return TryLoadEntryFromOpenZip(zip, index);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static BitmapSource? TryLoadEntryFromOpenZip(ZipArchive zip, int index)
+    {
+        try
+        {
             var entry = zip.GetEntry($"{index:D3}.png") ?? zip.GetEntry($"Open/{index:D3}.png");
             if (entry is null) return null;
             using var entryStream = entry.Open();
-            using var ms = new MemoryStream();
+            using var ms = new MemoryStream((int)Math.Min(entry.Length, 262144));
             entryStream.CopyTo(ms);
             ms.Position = 0;
             return DecodeFrozenBitmap(ms);
@@ -253,7 +312,7 @@ public sealed class SetupFramePlayer : IDisposable
         CompositionTarget.Rendering -= OnCompositionRendering;
     }
 
-    private void StartDecoderLoop(Func<int, BitmapSource?> loader, int startFrame, int endFrame, int generation, CancellationToken ct)
+    private void StartDiskDecoderLoop(string openDir, int startFrame, int endFrame, int generation, CancellationToken ct)
     {
         _ = Task.Run(async () =>
         {
@@ -261,9 +320,7 @@ public sealed class SetupFramePlayer : IDisposable
             while (!ct.IsCancellationRequested && generation == _runGeneration)
             {
                 int cursor = _cursorFrame;
-                if (nextToDecode < cursor)
-                    nextToDecode = cursor;
-
+                if (nextToDecode < cursor) nextToDecode = cursor;
                 int maxAhead = Math.Min(endFrame, cursor + LookaheadFrames);
                 bool decodedAny = false;
 
@@ -271,51 +328,69 @@ public sealed class SetupFramePlayer : IDisposable
                 {
                     int idx = nextToDecode++;
                     if (_buffer.ContainsKey(idx)) continue;
-
-                    var bmp = loader(idx);
-                    if (ct.IsCancellationRequested || generation != _runGeneration)
-                        return;
-
+                    var bmp = TryLoadFromDisk(Path.Combine(openDir, $"{idx:D3}.png"));
+                    if (ct.IsCancellationRequested || generation != _runGeneration) return;
                     _buffer[idx] = bmp;
                     decodedAny = true;
                 }
 
-                int evictBefore = cursor - KeepBehindFrames;
-                foreach (int key in _buffer.Keys)
-                {
-                    if (key < evictBefore)
-                        _buffer.TryRemove(key, out _);
-                }
-
-                if (nextToDecode > endFrame && cursor >= endFrame)
-                    return;
-
+                EvictBehind(cursor);
+                if (nextToDecode > endFrame && cursor >= endFrame) return;
                 if (!decodedAny)
                 {
-                    try { await Task.Delay(6, ct).ConfigureAwait(false); }
+                    try { await Task.Delay(4, ct).ConfigureAwait(false); }
                     catch (OperationCanceledException) { return; }
                 }
             }
         }, ct);
     }
 
-    private (int frame, double totalDuration) ComputeDesiredFrame(double elapsed)
+    private void StartEmbeddedZipDecoderLoop(int startFrame, int endFrame, int generation, CancellationToken ct)
     {
-        int totalFrames = _endFrame - _startFrame;
-        int easeLen = _easeOutTailFrames;
-        if (easeLen <= 0)
-            return (Math.Clamp(_startFrame + (int)Math.Floor(elapsed * _fps), _startFrame, _endFrame), totalFrames / _fps);
+        _ = Task.Run(async () =>
+        {
+            // Open the embedded zip resource ONCE for the entire playback loop (zero repeated zip parsing!)
+            using var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(EmbeddedPreviewZipName);
+            if (resStream is null) return;
+            using var zip = new ZipArchive(resStream, ZipArchiveMode.Read);
 
-        int linearFrames = totalFrames - easeLen;
-        double tLinear = linearFrames / _fps;
-        double tEase = (2.0 * easeLen) / _fps;
-        double totalDur = tLinear + tEase;
-        if (elapsed <= tLinear)
-            return (Math.Clamp(_startFrame + (int)Math.Floor(elapsed * _fps), _startFrame, _endFrame), totalDur);
+            int nextToDecode = startFrame + 1;
+            while (!ct.IsCancellationRequested && generation == _runGeneration)
+            {
+                int cursor = _cursorFrame;
+                if (nextToDecode < cursor) nextToDecode = cursor;
+                int maxAhead = Math.Min(endFrame, cursor + LookaheadFrames);
+                bool decodedAny = false;
 
-        double u = Math.Clamp((elapsed - tLinear) / tEase, 0.0, 1.0);
-        double easedOffset = easeLen * (1.0 - (1.0 - u) * (1.0 - u));
-        return (Math.Clamp(_startFrame + linearFrames + (int)Math.Round(easedOffset), _startFrame, _endFrame), totalDur);
+                while (nextToDecode <= maxAhead && !ct.IsCancellationRequested && generation == _runGeneration)
+                {
+                    int idx = nextToDecode++;
+                    if (_buffer.ContainsKey(idx)) continue;
+                    var bmp = TryLoadEntryFromOpenZip(zip, idx);
+                    if (ct.IsCancellationRequested || generation != _runGeneration) return;
+                    _buffer[idx] = bmp;
+                    decodedAny = true;
+                }
+
+                EvictBehind(cursor);
+                if (nextToDecode > endFrame && cursor >= endFrame) return;
+                if (!decodedAny)
+                {
+                    try { await Task.Delay(4, ct).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { return; }
+                }
+            }
+        }, ct);
+    }
+
+    private void EvictBehind(int cursor)
+    {
+        int evictBefore = cursor - KeepBehindFrames;
+        foreach (int key in _buffer.Keys)
+        {
+            if (key < evictBefore)
+                _buffer.TryRemove(key, out _);
+        }
     }
 
     private void OnCompositionRendering(object? sender, EventArgs e)
@@ -327,8 +402,8 @@ public sealed class SetupFramePlayer : IDisposable
         }
 
         double elapsed = GetElapsedSeconds();
-        var (desired, totalDuration) = ComputeDesiredFrame(elapsed);
-
+        double totalDuration = (_endFrame - _startFrame) / _fps;
+        int desired = Math.Clamp(_startFrame + (int)Math.Floor(elapsed * _fps), _startFrame, _endFrame);
         _cursorFrame = desired;
 
         if (desired != _lastDisplayedFrame)

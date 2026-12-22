@@ -111,16 +111,13 @@ if (-not $SkipInstaller) {
             Copy-Item -Recurse -Force (Join-Path $localFramesSrc '*') $dstFrames
             Write-Host "Included local preview case-animation frames into payload ($dstFrames)" -ForegroundColor Yellow
 
-            # Pack short Open/000..077 preview zip for Setup Step 0
+            # Pack full Open/000..379 preview zip for Setup Step 0 (Store/Fast compression for instant 60fps streaming)
             $shortStage = Join-Path $stageDir 'setup_open_short'
             New-Item -ItemType Directory -Force -Path $shortStage | Out-Null
-            for ($i = 0; $i -le 77; $i++) {
-                $f = Join-Path $localFramesSrc ("Open\{0:D3}.png" -f $i)
-                if (Test-Path $f) { Copy-Item -Force $f (Join-Path $shortStage ("{0:D3}.png" -f $i)) }
-            }
+            Copy-Item -Force (Join-Path $localFramesSrc 'Open\*.png') $shortStage
             Add-Type -AssemblyName System.IO.Compression.FileSystem
             if (Test-Path $previewZip) { Remove-Item -Force $previewZip }
-            [System.IO.Compression.ZipFile]::CreateFromDirectory($shortStage, $previewZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+            [System.IO.Compression.ZipFile]::CreateFromDirectory($shortStage, $previewZip, [System.IO.Compression.CompressionLevel]::NoCompression, $false)
         } else {
             Write-Host "Warning: -IncludePreviewFrames set, but $localFramesSrc\Open\000.png was not found." -ForegroundColor Yellow
         }

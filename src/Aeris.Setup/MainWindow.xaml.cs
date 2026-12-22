@@ -80,7 +80,6 @@ public partial class MainWindow : Window
 
             if (!SpringTicker.ReduceMotion)
             {
-                WindowSurface.CacheMode = SlideCache;
                 _windowScale.SnapTo(0.96);
                 _windowOpacity.SnapTo(0.0);
                 _windowScale.SetTarget(1.0);
@@ -97,8 +96,7 @@ public partial class MainWindow : Window
                 bool started = _heroFramePlayer.TryStartOpenSequence(
                     SetupHeroImage,
                     _explicitFramesDir,
-                    reduceMotion: SpringTicker.ReduceMotion,
-                    stopFrame: 77);
+                    reduceMotion: SpringTicker.ReduceMotion);
                 if (started)
                 {
                     // Expand 539x582 sequence canvas so transparent top/bottom margins extend outside the 218 DIP slot

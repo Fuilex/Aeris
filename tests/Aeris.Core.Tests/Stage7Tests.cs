@@ -55,6 +55,8 @@ public sealed class Stage7Tests
             mono[i] = 0.5f * MathF.Sin(2f * MathF.PI * 440f * i / SpatialDemoEngine.SampleRate);
         float[] stereo = new float[960];
 
+        // Warm up JIT before measuring steady-state render latency
+        eng.RenderMonoToBinauralStereo(mono, stereo, nowMs: 1050);
         var stats = eng.RenderMonoToBinauralStereo(mono, stereo, nowMs: 1100);
         Assert.False(stats.IsNeutralFallback);
         Assert.True(stats.LastRenderMicroseconds < 5000.0);

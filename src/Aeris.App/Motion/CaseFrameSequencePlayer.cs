@@ -8,17 +8,16 @@ using System.Windows.Media.Imaging;
 namespace Aeris.App.Motion;
 
 /// <summary>
-/// High-precision 60 fps streaming PNG sequence player for transparent AirPods case animations.
-/// - Decodes PNGs off the UI thread with a bounded sliding window (~18 frames ahead, never all 506 frames in RAM).
+/// Locked 60 fps streaming PNG sequence player for transparent AirPods case animations.
+/// - Decodes PNGs off the UI thread with a bounded sliding window (24 frames ahead, never all 506 frames in RAM).
 /// - Uses BitmapCacheOption.OnLoad + Freeze + immediate stream disposal.
-/// - Supports optional C1-continuous quadratic ease-out deceleration over the final N frames so playback
-///   glides smoothly to a natural stop instead of cutting abruptly.
+/// - Pure monotonic 60.0 fps clock with zero artificial frame-rate slowdown and clean late-frame skipping.
 /// - CompositionTarget.Rendering ONLY assigns a ready frozen BitmapSource when the frame index changes.
 /// - Immediately unsubscribes CompositionTarget.Rendering and cancels decoding on completion, pause, minimize, or disposal.
 /// </summary>
 public sealed class CaseFrameSequencePlayer : IDisposable
 {
-    private const int LookaheadFrames = 18;
+    private const int LookaheadFrames = 24;
     private const int KeepBehindFrames = 2;
 
     private readonly ConcurrentDictionary<int, BitmapSource?> _buffer = new();
@@ -28,7 +27,6 @@ public sealed class CaseFrameSequencePlayer : IDisposable
     private double _fps = 60.0;
     private int _startFrame;
     private int _endFrame;
-    private int _easeOutTailFrames;
     private int _lastDisplayedFrame = -1;
     private volatile int _cursorFrame;
     private long _startTimestamp;
@@ -96,7 +94,6 @@ public sealed class CaseFrameSequencePlayer : IDisposable
         int endFrame,
         double fps = 60.0,
         bool showFirstFrameImmediately = true,
-        int easeOutTailFrames = 0,
         Action<int>? onFrameShown = null,
         Action? onCompleted = null)
     {
@@ -106,14 +103,12 @@ public sealed class CaseFrameSequencePlayer : IDisposable
 
         int safeStart = Math.Max(0, startFrame);
         int safeEnd = Math.Max(safeStart, endFrame);
-        int span = safeEnd - safeStart;
 
         _targetImage = target;
         _directory = directory;
         _startFrame = safeStart;
         _endFrame = safeEnd;
         _fps = Math.Clamp(fps, 1.0, 240.0);
-        _easeOutTailFrames = Math.Clamp(easeOutTailFrames, 0, span / 2);
         _onFrameShown = onFrameShown;
         _onCompleted = onCompleted;
         _lastDisplayedFrame = -1;
@@ -201,38 +196,6 @@ public sealed class CaseFrameSequencePlayer : IDisposable
         return Math.Max(0.0, (now - _startTimestamp) / (double)Stopwatch.Frequency);
     }
 
-    /// <summary>
-    /// Computes target frame index from monotonic elapsed seconds with optional C1-continuous
-    /// quadratic ease-out over the final _easeOutTailFrames (matches linear velocity at join, reaches 0 velocity at _endFrame).
-    /// </summary>
-    private (int frame, double totalDuration) ComputeDesiredFrame(double elapsed)
-    {
-        int totalFrames = _endFrame - _startFrame;
-        int easeLen = _easeOutTailFrames;
-        if (easeLen <= 0)
-        {
-            double dur = totalFrames / _fps;
-            int idx = _startFrame + (int)Math.Floor(elapsed * _fps);
-            return (Math.Clamp(idx, _startFrame, _endFrame), dur);
-        }
-
-        int linearFrames = totalFrames - easeLen;
-        double tLinear = linearFrames / _fps;
-        double tEase = (2.0 * easeLen) / _fps;
-        double totalDur = tLinear + tEase;
-
-        if (elapsed <= tLinear)
-        {
-            int idx = _startFrame + (int)Math.Floor(elapsed * _fps);
-            return (Math.Clamp(idx, _startFrame, _endFrame), totalDur);
-        }
-
-        double u = Math.Clamp((elapsed - tLinear) / tEase, 0.0, 1.0);
-        double easedOffset = easeLen * (1.0 - (1.0 - u) * (1.0 - u));
-        int finalIdx = _startFrame + linearFrames + (int)Math.Round(easedOffset);
-        return (Math.Clamp(finalIdx, _startFrame, _endFrame), totalDur);
-    }
-
     private void HookRendering()
     {
         if (_renderingHooked) return;
@@ -249,50 +212,72 @@ public sealed class CaseFrameSequencePlayer : IDisposable
 
     private void StartDecoderLoop(string directory, int startFrame, int endFrame, int generation, CancellationToken ct)
     {
-        _ = Task.Run(async () =>
+        // Two lightweight parallel workers ensure 60fps decode stays well ahead even during app cold start
+        int sharedNext = startFrame;
+
+        for (int worker = 0; worker < 2; worker++)
         {
-            int nextToDecode = startFrame + 1;
-            while (!ct.IsCancellationRequested && generation == _runGeneration)
+            int workerId = worker;
+            _ = Task.Run(async () =>
             {
-                int cursor = _cursorFrame;
-                if (nextToDecode < cursor)
-                    nextToDecode = cursor;
-
-                int maxAhead = Math.Min(endFrame, cursor + LookaheadFrames);
-                bool decodedAny = false;
-
-                while (nextToDecode <= maxAhead && !ct.IsCancellationRequested && generation == _runGeneration)
+                while (!ct.IsCancellationRequested && generation == _runGeneration)
                 {
-                    int idx = nextToDecode++;
-                    if (_buffer.ContainsKey(idx))
-                        continue;
+                    int cursor = _cursorFrame;
+                    int maxAhead = Math.Min(endFrame, cursor + LookaheadFrames);
 
-                    string path = Path.Combine(directory, $"{idx:D3}.png");
-                    BitmapSource? bmp = TryLoadFrameSync(path);
-                    if (ct.IsCancellationRequested || generation != _runGeneration)
+                    // Advance sharedNext if playback skipped past it
+                    int curNext = Volatile.Read(ref sharedNext);
+                    if (curNext < cursor)
+                        Interlocked.CompareExchange(ref sharedNext, cursor, curNext);
+
+                    int idx = Interlocked.Increment(ref sharedNext);
+                    if (idx > maxAhead)
+                    {
+                        Interlocked.Decrement(ref sharedNext);
+
+                        if (workerId == 0)
+                        {
+                            int evictBefore = cursor - KeepBehindFrames;
+                            foreach (int key in _buffer.Keys)
+                            {
+                                if (key < evictBefore)
+                                    _buffer.TryRemove(key, out _);
+                            }
+                        }
+
+                        if (Volatile.Read(ref sharedNext) >= endFrame && cursor >= endFrame)
+                            return;
+
+                        try { await Task.Delay(4, ct).ConfigureAwait(false); }
+                        catch (OperationCanceledException) { return; }
+                        continue;
+                    }
+
+                    if (idx > endFrame)
                         return;
 
-                    _buffer[idx] = bmp;
-                    decodedAny = true;
-                }
+                    if (!_buffer.ContainsKey(idx))
+                    {
+                        string path = Path.Combine(directory, $"{idx:D3}.png");
+                        BitmapSource? bmp = TryLoadFrameSync(path);
+                        if (ct.IsCancellationRequested || generation != _runGeneration)
+                            return;
 
-                int evictBefore = cursor - KeepBehindFrames;
-                foreach (int key in _buffer.Keys)
-                {
-                    if (key < evictBefore)
-                        _buffer.TryRemove(key, out _);
-                }
+                        _buffer[idx] = bmp;
+                    }
 
-                if (nextToDecode > endFrame && cursor >= endFrame)
-                    return;
-
-                if (!decodedAny)
-                {
-                    try { await Task.Delay(5, ct).ConfigureAwait(false); }
-                    catch (OperationCanceledException) { return; }
+                    if (workerId == 0 && (idx & 3) == 0)
+                    {
+                        int evictBefore = _cursorFrame - KeepBehindFrames;
+                        foreach (int key in _buffer.Keys)
+                        {
+                            if (key < evictBefore)
+                                _buffer.TryRemove(key, out _);
+                        }
+                    }
                 }
-            }
-        }, ct);
+            }, ct);
+        }
     }
 
     private void OnCompositionRendering(object? sender, EventArgs e)
@@ -304,7 +289,8 @@ public sealed class CaseFrameSequencePlayer : IDisposable
         }
 
         double elapsed = GetElapsedSeconds();
-        var (desired, totalDuration) = ComputeDesiredFrame(elapsed);
+        double totalDuration = (_endFrame - _startFrame) / _fps;
+        int desired = Math.Clamp(_startFrame + (int)Math.Floor(elapsed * _fps), _startFrame, _endFrame);
         _cursorFrame = desired;
 
         if (desired != _lastDisplayedFrame)

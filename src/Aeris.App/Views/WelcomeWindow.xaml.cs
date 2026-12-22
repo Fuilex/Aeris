@@ -150,7 +150,7 @@ public partial class WelcomeWindow : Window
             int startFrame = _startFromOpenCase ? staticOpenFrame : 0;
             _openCompletedAtFinalFrame = false;
 
-            // Smooth C1 quadratic ease-out over the final 42 frames so the rotating case glides naturally to a halt at 379!
+            // Locked 60.0 fps full Open/000..379 (or 077..379 from Setup) — zero artificial slowdown!
             bool started = _casePlayer.Play(
                 WelcomeHeroImage,
                 _sequenceSet.OpenDirectory,
@@ -158,7 +158,6 @@ public partial class WelcomeWindow : Window
                 lastOpenFrame,
                 fps: 60.0,
                 showFirstFrameImmediately: true,
-                easeOutTailFrames: 42,
                 onFrameShown: null,
                 onCompleted: () =>
                 {
@@ -922,7 +921,6 @@ public partial class WelcomeWindow : Window
             endFrame: lastRevealFrame,
             fps: 60.0,
             showFirstFrameImmediately: !alreadyShowingZero,
-            easeOutTailFrames: 0, // Reveal/080..125 already has native Apple ease-out built in
             onFrameShown: frame =>
             {
                 if (!_revealTitleShown && frame >= titleRevealFrame && _currentStep == 1)

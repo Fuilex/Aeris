@@ -88,7 +88,7 @@ public partial class ConnectionPopupWindow : Window
         _isConnectingToPc = false;
         _isDismissing = false;
         _dismissTimer.Stop();
-        _dismissTimer.Interval = TimeSpan.FromSeconds(5.2);
+        _dismissTimer.Interval = TimeSpan.FromSeconds(7.0);
 
         Width = 396;
         Height = 152;
@@ -288,15 +288,17 @@ public partial class ConnectionPopupWindow : Window
                 HeroImage.Height = 179;
                 HeroImage.Margin = new Thickness(-32, -31, -32, -32);
 
-                int openStopFrame = Math.Min(CaseAnimationResolver.DefaultOpenStaticFrame, seq.OpenFrameCount - 1);
+                int openStaticFrame = Math.Min(CaseAnimationResolver.DefaultOpenStaticFrame, seq.OpenFrameCount - 1);
+                int openLastFrame = seq.OpenFrameCount - 1;
                 if (SpringScheduler.ShouldReduceMotion)
                 {
-                    if (_casePlayer.ShowStaticFrame(HeroImage, seq.OpenDirectory, openStopFrame))
+                    if (_casePlayer.ShowStaticFrame(HeroImage, seq.OpenDirectory, openStaticFrame))
                         return;
                 }
                 else
                 {
-                    if (_casePlayer.Play(HeroImage, seq.OpenDirectory, 0, openStopFrame, fps: 60.0, showFirstFrameImmediately: true, easeOutTailFrames: 22))
+                    // Play full locked 60 fps Open/000..379 (6.33s open + 360 rotation) for all AirPods Pro generations
+                    if (_casePlayer.Play(HeroImage, seq.OpenDirectory, 0, openLastFrame, fps: 60.0, showFirstFrameImmediately: true))
                         return;
                 }
             }
