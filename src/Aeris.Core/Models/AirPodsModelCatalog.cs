@@ -26,10 +26,26 @@ public static class AirPodsModelCatalog
         new(AirPodsModel.AirPodsPro3, 0x2027, "AirPods Pro 3", "AirPodsPro3", "pro", true, false),
         new(AirPodsModel.AirPodsMax, 0x200A, "AirPods Max (Lightning)", "AirPodsMax", "max", false, true),
         new(AirPodsModel.AirPodsMaxUsbC, 0x201F, "AirPods Max (USB-C)", "AirPodsMax", "max", false, true),
+        new(AirPodsModel.AirPods5, 0x2030, "AirPods 5", "AirPods4ANC", "airpods", false, false),
+        new(AirPodsModel.AirPodsMax2, 0x0000, "AirPods Max 2", "AirPodsMax", "max", false, true),
     ];
 
-    private static readonly Dictionary<ushort, AirPodsModelInfo> _byPid =
-        _all.ToDictionary(x => x.ProductId);
+    private static readonly Dictionary<ushort, AirPodsModelInfo> _byPid = BuildPidMap(_all);
+
+    private static Dictionary<ushort, AirPodsModelInfo> BuildPidMap(IReadOnlyList<AirPodsModelInfo> all)
+    {
+        var map = new Dictionary<ushort, AirPodsModelInfo>();
+        foreach (var item in all)
+        {
+            if (item.ProductId != 0)
+                map[item.ProductId] = item;
+        }
+        // Secondary Apple proximity/product ID for AirPods 5 (WPods Models.cs: 0x2030 & 0x2036)
+        var ap5 = all.FirstOrDefault(m => m.Model == AirPodsModel.AirPods5);
+        if (ap5 is not null)
+            map[0x2036] = ap5;
+        return map;
+    }
 
     private static readonly Dictionary<AirPodsModel, AirPodsModelInfo> _byModel =
         _all.ToDictionary(x => x.Model);
@@ -69,6 +85,13 @@ public static class AirPodsModelCatalog
         ["A3065"] = AirPodsModel.AirPodsPro3,
         ["A2096"] = AirPodsModel.AirPodsMax,
         ["A3184"] = AirPodsModel.AirPodsMaxUsbC,
+        ["A3531"] = AirPodsModel.AirPods5,
+        ["A3532"] = AirPodsModel.AirPods5,
+        ["A3533"] = AirPodsModel.AirPods5,
+        ["A3439"] = AirPodsModel.AirPods5,
+        ["A3440"] = AirPodsModel.AirPods5,
+        ["A3441"] = AirPodsModel.AirPods5,
+        ["A3454"] = AirPodsModel.AirPodsMax2,
     };
 
     public static bool TryGetByAppleModelNumber(string? modelNumber, out AirPodsModelInfo info)

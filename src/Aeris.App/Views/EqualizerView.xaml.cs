@@ -255,6 +255,14 @@ public partial class EqualizerView : UserControl
             string fwSuffix = !string.IsNullOrWhiteSpace(state.FirmwareVersion) ? $" ({state.FirmwareVersion})" : string.Empty;
             TxtStatusNotice.Text = loc.EqualizerFirmwareHint + fwSuffix;
         }
+        else if (support == CustomEqSupportStatus.FirmwareHypothesis)
+        {
+            StatusNoticePill.Visibility = Visibility.Visible;
+            string fwSuffix = !string.IsNullOrWhiteSpace(state.FirmwareVersion) ? $" ({state.FirmwareVersion})" : string.Empty;
+            TxtStatusNotice.Text = loc.IsEn
+                ? $"Firmware {state.FirmwareVersion} may support Custom EQ; awaiting AirPods 0x63 confirmation.{fwSuffix}"
+                : $"Прошивка {state.FirmwareVersion} может поддерживать эквалайзер; ждём подтверждение 0x63 от AirPods.";
+        }
         else
         {
             StatusNoticePill.Visibility = Visibility.Collapsed;

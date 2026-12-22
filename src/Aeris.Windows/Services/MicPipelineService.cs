@@ -103,7 +103,9 @@ public sealed class MicPipelineService : IDisposable
         AirPodsModel.AirPodsPro2UsbC or
         AirPodsModel.AirPodsPro3 or
         AirPodsModel.AirPods4 or
-        AirPodsModel.AirPods4Anc;
+        AirPodsModel.AirPods4Anc or
+        AirPodsModel.AirPods5 or
+        AirPodsModel.AirPodsMax2;
 
     /// <summary>
     /// Hot-swaps Voice DSP mode and enhancement toggles lock-free on the next frame boundary (W14).

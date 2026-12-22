@@ -13,7 +13,15 @@ public enum AirPodsModel
     AirPodsPro2UsbC,
     AirPodsPro3,
     AirPodsMax,
-    AirPodsMaxUsbC
+    AirPodsMaxUsbC,
+    AirPods5,
+    AirPodsMax2
+}
+
+public enum UpdateChannel
+{
+    Stable = 0,
+    Beta = 1
 }
 
 public enum AirPodsColor

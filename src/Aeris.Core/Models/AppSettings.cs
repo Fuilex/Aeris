@@ -133,6 +133,8 @@ public sealed class AppSettings
     public bool AutoStart { get; set; }
     public bool StartMinimized { get; set; } = false;
     public bool HasCompletedOnboarding { get; set; } = false;
+    public UpdateChannel UpdateChannel { get; set; } = UpdateChannel.Stable;
+    public bool AutoCheckUpdates { get; set; } = false;
 
     public bool EnableTransparency { get; set; } = false;
     public double BlurIntensity { get; set; } = 0.85;

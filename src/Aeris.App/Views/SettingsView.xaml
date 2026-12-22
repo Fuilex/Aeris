@@ -541,6 +541,50 @@
                     </StackPanel>
                 </Border>
 
+                <!-- 2.48. EXISTING HEARING ASSIST (W19) & OPT-IN HEART RATE (W20) — VISIBLE ONLY WHEN SUPPORTED/ENROLLED -->
+                <StackPanel x:Name="PanelHearingAndSensors" Visibility="Collapsed">
+                    <TextBlock x:Name="HdrHearingAndSensors" Text="СЛУХ И ДАТЧИКИ" FontSize="11.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
+                        <StackPanel>
+                            <Grid x:Name="RowHearingAid" Height="42" Visibility="Collapsed">
+                                <TextBlock x:Name="LblHearingAid" Text="Слуховой аппарат (0x2C)" VerticalAlignment="Center"
+                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleHearingAid" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Click="OnHearingAidToggled" />
+                            </Grid>
+                            <Grid x:Name="RowMediaAssistCalls" Height="42" Visibility="Collapsed">
+                                <TextBlock x:Name="LblMediaAssistCalls" Text="Media Assist: звонки" VerticalAlignment="Center"
+                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleMediaAssistCalls" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Click="OnMediaAssistToggled" />
+                            </Grid>
+                            <Grid x:Name="RowMediaAssistMedia" Height="42" Visibility="Collapsed">
+                                <TextBlock x:Name="LblMediaAssistMedia" Text="Media Assist: медиа" VerticalAlignment="Center"
+                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleMediaAssistMedia" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Click="OnMediaAssistToggled" />
+                            </Grid>
+                            <StackPanel x:Name="RowHeartRate" Visibility="Collapsed" Margin="0,6,0,6">
+                                <Grid Height="36">
+                                    <TextBlock x:Name="LblHeartRateTitle" Text="Пульс (AirPods Pro 3)" VerticalAlignment="Center"
+                                               FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <Button x:Name="BtnToggleHeartRate" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Начать" FontSize="11.5" Padding="10,5"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Click="OnToggleHeartRateClick" />
+                                </Grid>
+                                <TextBlock x:Name="TxtHeartRateReading" Text="Не медицинский прибор. Данные не сохраняются и не передаются."
+                                           FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,2" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
                 <!-- 2.5. FIND MY AIRPODS -->
                 <TextBlock x:Name="HdrAudioFindMy" Text="ПОИСК AIRPODS" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
@@ -1001,11 +1045,23 @@
                         <TextBlock x:Name="TxtUpdateStatus"
                                    Text=""
                                    FontSize="11.5"
+                                   TextWrapping="Wrap"
                                    Foreground="{DynamicResource AccentBrush}"
                                    Margin="2,0,2,8"
                                    Cursor="Hand"
                                    Visibility="Collapsed"
                                    MouseLeftButtonUp="OnUpdateStatusClick" />
+
+                        <Grid Height="38">
+                            <TextBlock x:Name="LblUpdateChannel" Text="Канал обновлений" VerticalAlignment="Center"
+                                       FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <ComboBox x:Name="ComboUpdateChannel" Width="126" Height="27"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnUpdateChannelChanged">
+                                <ComboBoxItem Tag="Stable" Content="Стабильный" />
+                                <ComboBoxItem Tag="Beta" Content="Бета / тест" />
+                            </ComboBox>
+                        </Grid>
 
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 

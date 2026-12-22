@@ -32,7 +32,8 @@ public static class DeviceCapabilitiesService
             SupportsPressSpeed = true,
             SupportsHoldDuration = true,
             SupportsToneVolume = true,
-            SupportsCustomEq = true
+            SupportsCustomEq = true,
+            SupportsStereoMic = true
         },
         AirPodsModel.AirPods4Anc => new DeviceCapabilities
         {
@@ -51,7 +52,28 @@ public static class DeviceCapabilitiesService
             SupportsStemModes = true,
             SupportsOneBudAnc = true,
             SupportsToneVolume = true,
-            SupportsCustomEq = true
+            SupportsCustomEq = true,
+            SupportsStereoMic = true
+        },
+        AirPodsModel.AirPods5 => new DeviceCapabilities
+        {
+            SupportsNoiseCancellation = true,
+            SupportsTransparency = true,
+            SupportsAdaptive = true,
+            SupportsOffMode = true,
+            RequiresAllowOffSetting = true,
+            SupportsConversationAwareness = true,
+            SupportsPersonalizedVolume = true,
+            SupportsEarDetection = true,
+            HasChargingCase = true,
+            SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsOneBudAnc = true,
+            SupportsToneVolume = true,
+            SupportsCustomEq = true,
+            SupportsStereoMic = true
         },
         AirPodsModel.AirPodsPro1 => new DeviceCapabilities
         {
@@ -86,7 +108,10 @@ public static class DeviceCapabilitiesService
             SupportsStemModes = true,
             SupportsOneBudAnc = true,
             SupportsToneVolume = true,
-            SupportsCustomEq = true
+            SupportsCustomEq = true,
+            SupportsHearingAid = true,
+            SupportsMediaAssist = true,
+            SupportsStereoMic = true
         },
         AirPodsModel.AirPodsPro3 => new DeviceCapabilities
         {
@@ -105,7 +130,11 @@ public static class DeviceCapabilitiesService
             SupportsStemModes = true,
             SupportsOneBudAnc = true,
             SupportsToneVolume = true,
-            SupportsCustomEq = true
+            SupportsCustomEq = true,
+            SupportsHearingAid = true,
+            SupportsMediaAssist = true,
+            SupportsHeartRate = true,
+            SupportsStereoMic = true
         },
         AirPodsModel.AirPodsMax => new DeviceCapabilities
         {
@@ -144,6 +173,28 @@ public static class DeviceCapabilitiesService
             UsesHeadControlButton = true,
             SupportsCustomEq = true
         },
+        AirPodsModel.AirPodsMax2 => new DeviceCapabilities
+        {
+            SupportsNoiseCancellation = true,
+            SupportsTransparency = true,
+            SupportsAdaptive = true,
+            SupportsOffMode = true,
+            RequiresAllowOffSetting = false,
+            SupportsConversationAwareness = true,
+            SupportsPersonalizedVolume = true,
+            SupportsEarDetection = true,
+            IsOverEarSingleBattery = true,
+            HasChargingCase = false,
+            SupportsMicrophoneSelection = false,
+            SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsToneVolume = true,
+            UsesHeadControlButton = true,
+            SupportsCustomEq = true,
+            SupportsStereoMic = true
+        },
         _ => new DeviceCapabilities
         {
             SupportsEarDetection = true,
@@ -152,8 +203,17 @@ public static class DeviceCapabilitiesService
     };
 
     /// <summary>
+    /// Resolves capabilities strictly from the hardware-detected model when known, so manual visual/artwork
+    /// overrides NEVER enable hardware commands unsupported by the physical headset (W18).
+    /// </summary>
+    public static DeviceCapabilities ResolveHardwareCapabilities(AirPodsModel hardwareModel, AirPodsModel displayModel) =>
+        GetCapabilities(hardwareModel != AirPodsModel.Unknown ? hardwareModel : displayModel);
+
+    /// <summary>
     /// Evaluates whether hardware Custom EQ (iOS 27 AACP opcode 0x63) is supported for the given
     /// model, firmware, and live AAP session state.
+    /// Separates directly confirmed 0x63 packets (<see cref="CustomEqSupportStatus.Supported"/>) from the
+    /// firmware major >= 8 hypothesis (<see cref="CustomEqSupportStatus.FirmwareHypothesis"/>) (W18).
     /// </summary>
     public static CustomEqSupportStatus EvaluateCustomEqSupport(
         AirPodsModel model,
@@ -175,10 +235,9 @@ public static class DeviceCapabilitiesService
         if (hasReceivedHardwareEq)
             return CustomEqSupportStatus.Supported;
 
-        // Hardware Custom EQ was introduced with iOS 27-era AirPods firmware (major >= 8 / 9+).
-        // When pods haven't pushed opcode 0x63 yet, still allow sending while signaling unconfirmed firmware.
+        // Hardware Custom EQ hypothesis: iOS 27-era AirPods firmware major >= 8, not yet confirmed by an inbound 0x63 packet.
         if (TryParseFirmwareMajor(firmwareVersion, out int major) && major >= 8)
-            return CustomEqSupportStatus.Supported;
+            return CustomEqSupportStatus.FirmwareHypothesis;
 
         return CustomEqSupportStatus.FirmwareUnconfirmed;
     }

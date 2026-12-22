@@ -72,6 +72,10 @@ public sealed record DeviceCapabilities
     public bool SupportsToneVolume { get; init; }
     public bool UsesHeadControlButton { get; init; }
     public bool SupportsCustomEq { get; init; }
+    public bool SupportsHearingAid { get; init; }
+    public bool SupportsMediaAssist { get; init; }
+    public bool SupportsHeartRate { get; init; }
+    public bool SupportsStereoMic { get; init; }
 
     public bool SupportsAnyListeningModeControl =>
         SupportsNoiseCancellation || SupportsTransparency || SupportsAdaptive;
@@ -101,7 +105,10 @@ public sealed record AirPodsDeviceState
     public string FriendlyName { get; init; } = "AirPods";
     public ushort? VendorId { get; init; }
     public ushort? ProductId { get; init; }
+    /// <summary>Display/visual model (may include manual artwork override).</summary>
     public AirPodsModel ResolvedModel { get; init; } = AirPodsModel.Unknown;
+    /// <summary>Hardware-detected model from PID/0x1D/BLE; never altered by manual artwork overrides (W18).</summary>
+    public AirPodsModel HardwareModel { get; init; } = AirPodsModel.Unknown;
     public AirPodsColor DetectedColor { get; init; } = AirPodsColor.White;
     public bool IsModelManuallyOverridden { get; init; }
 
@@ -163,6 +170,21 @@ public sealed record AirPodsDeviceState
 
     public CustomEqSettings CustomEq { get; init; } = CustomEqSettings.Default;
     public bool HasReceivedHardwareCustomEq { get; init; }
+
+    // W19: Existing Hearing Aid (0x2C/0x33) & Media Assist (0x53) flags — never automated, never edits audiograms.
+    public bool? HearingAidEnrolled { get; init; }
+    public bool? HearingAidEnabled { get; init; }
+    public bool? HearingAssistEnabled { get; init; }
+    public bool? MediaAssistEnrolled { get; init; }
+    public bool? MediaAssistCallsEnabled { get; init; }
+    public bool? MediaAssistMediaEnabled { get; init; }
+    public bool HasMediaAssistRecord { get; init; }
+
+    // W20: Volatile, opt-in AirPods Pro 3 Heart Rate session (never persisted, never logged, never exported).
+    public bool HeartRateSessionActive { get; init; }
+    public byte? HeartRateBpm { get; init; }
+    public byte? HeartRateConfidence { get; init; }
+    public DateTimeOffset? HeartRateUpdatedAtUtc { get; init; }
 
     public string? FirmwareVersion { get; init; }
     public string? SerialNumber { get; init; }

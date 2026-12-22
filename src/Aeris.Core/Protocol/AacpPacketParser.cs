@@ -25,6 +25,11 @@ public abstract record AacpParsedEvent
     public sealed record StemModesChanged(StemModes Modes) : AacpParsedEvent;
     public sealed record MetadataReceived(string? ModelName, string? FirmwareVersion, string? SerialNumber, string? DeviceName = null) : AacpParsedEvent;
     public sealed record CustomEqReceived(CustomEqSettings Settings) : AacpParsedEvent;
+    public sealed record HearingAidChanged(bool Enrolled, bool Enabled) : AacpParsedEvent;
+    public sealed record HearingAssistChanged(bool Enabled) : AacpParsedEvent;
+    public sealed record MediaAssistRecordReceived(bool Enrolled, bool CallsEnabled, bool MediaEnabled, byte[] RawRecord) : AacpParsedEvent;
+    public sealed record HeartRateStateChanged(byte State) : AacpParsedEvent;
+    public sealed record HeartRateReadingReceived(byte Bpm, byte Confidence, DateTimeOffset ReceivedAtUtc) : AacpParsedEvent;
 }
 
 public static class AacpPacketParser
@@ -64,6 +69,8 @@ public static class AacpPacketParser
             AacpPacketBuilder.OpcodeMetadata => TryParseMetadata(payload, out parsed),
             AacpPacketBuilder.OpcodeConversationLevel => TryParseConversationLevel(payload, out parsed),
             AacpPacketBuilder.OpcodeCustomEq => TryParseCustomEq(payload, out parsed),
+            AacpPacketBuilder.OpcodeMediaAssist => TryParseMediaAssist(frame, out parsed),
+            AacpPacketBuilder.OpcodeHeartRate => TryParseHeartRate(frame, out parsed),
             _ => false
         };
     }
@@ -221,6 +228,26 @@ public static class AacpPacketParser
                 }
                 return false;
 
+            case AacpPacketBuilder.CmdHearingAid:
+                if (payload.Length >= 3)
+                {
+                    parsed = new AacpParsedEvent.HearingAidChanged(payload[1] == 0x01, payload[2] == 0x01);
+                    return true;
+                }
+                return false;
+
+            case AacpPacketBuilder.CmdHearingAssist:
+                if (data1 is 0x01 or 0x02)
+                {
+                    parsed = new AacpParsedEvent.HearingAssistChanged(data1 == 0x01);
+                    return true;
+                }
+                return false;
+
+            case AacpPacketBuilder.CmdHeartRateState:
+                parsed = new AacpParsedEvent.HeartRateStateChanged(data1);
+                return true;
+
             default:
                 return false;
         }
@@ -313,5 +340,198 @@ public static class AacpPacketParser
         var eq = new CustomEqSettings((CustomEqMode)rawState, low, mid, high);
         parsed = new AacpParsedEvent.CustomEqReceived(eq);
         return true;
+    }
+
+    /// <summary>Parses a 140-byte Media Assist PME record (opcode 0x0053, W19).</summary>
+    public static bool TryParseMediaAssist(ReadOnlySpan<byte> frame, out AacpParsedEvent? parsed)
+    {
+        parsed = null;
+        if (!AacpPacketBuilder.IsValidMediaAssistRecord(frame))
+            return false;
+
+        parsed = new AacpParsedEvent.MediaAssistRecordReceived(
+            Enrolled: frame[9] == 0x01,
+            CallsEnabled: frame[AacpPacketBuilder.MediaAssistCallsOffset] == 0x01,
+            MediaEnabled: frame[AacpPacketBuilder.MediaAssistMediaOffset] == 0x01,
+            RawRecord: frame.ToArray());
+        return true;
+    }
+
+    // ---- W20: AirPods Pro 3 Heart Rate (0x0017 RTBuddy protobuf, derived from WPods Aap.cs GPL-3.0) ----
+
+    private const int MaxProtoLength = 16 * 1024;
+    private const int MaxProtoFields = 96;
+    private const int MaxProtoFieldNumber = 4096;
+    private const int MaxProtoDepth = 3;
+
+    public static bool TryParseHeartRate(ReadOnlySpan<byte> frame, out AacpParsedEvent? parsed)
+    {
+        parsed = null;
+        if (frame.Length < 12 || frame[8] != 0x10 || frame[9] != 0x00)
+            return false;
+
+        int length = frame[10] | (frame[11] << 8);
+        if (length <= 0 || length > frame.Length - 12)
+            return false;
+
+        ReadOnlySpan<byte> message = frame.Slice(12, length);
+        if (!IsValidProtoMessage(message))
+            return false;
+
+        ulong logType = 0;
+        int pos = 0;
+        while (ReadProtoField(message, ref pos, out int number, out int wire, out ulong scalar, out _))
+        {
+            if (number == 2 && wire == 0)
+            {
+                logType = scalar;
+                break;
+            }
+        }
+        if (logType is not (1 or 3))
+            return false;
+
+        pos = 0;
+        while (ReadProtoField(message, ref pos, out _, out int wire, out _, out ReadOnlySpan<byte> bytes))
+        {
+            if (wire == 2 && FindHeartRateCommand(bytes, 0, out byte bpm, out byte confidence))
+            {
+                parsed = new AacpParsedEvent.HeartRateReadingReceived(bpm, confidence, DateTimeOffset.UtcNow);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool FindHeartRateCommand(ReadOnlySpan<byte> data, int depth, out byte bpm, out byte confidence)
+    {
+        bpm = 0;
+        confidence = 0;
+        if (depth > MaxProtoDepth || !IsValidProtoMessage(data))
+            return false;
+
+        int pos = 0;
+        while (ReadProtoField(data, ref pos, out int number, out int wire, out ulong service, out _))
+        {
+            if (number == 1 && wire == 0)
+            {
+                if (service is 19 or 20 or 84)
+                {
+                    int inner = 0;
+                    while (ReadProtoField(data, ref inner, out int n, out int w, out _, out ReadOnlySpan<byte> payload))
+                    {
+                        if (n == 3 && w == 2 && FindHeartRatePayload(payload, 0, out bpm, out confidence))
+                            return true;
+                    }
+                }
+                break;
+            }
+        }
+
+        pos = 0;
+        while (ReadProtoField(data, ref pos, out _, out int wire, out _, out ReadOnlySpan<byte> bytes))
+        {
+            if (wire == 2 && FindHeartRateCommand(bytes, depth + 1, out bpm, out confidence))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool FindHeartRatePayload(ReadOnlySpan<byte> data, int depth, out byte bpm, out byte confidence)
+    {
+        if (data.Length == 18 && IsHeartRateReading(data, out bpm, out confidence))
+            return true;
+
+        bpm = 0;
+        confidence = 0;
+        if (depth >= MaxProtoDepth || !IsValidProtoMessage(data))
+            return false;
+
+        int pos = 0;
+        while (ReadProtoField(data, ref pos, out _, out int wire, out _, out ReadOnlySpan<byte> bytes))
+        {
+            if (wire == 2 && FindHeartRatePayload(bytes, depth + 1, out bpm, out confidence))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool IsHeartRateReading(ReadOnlySpan<byte> data, out byte bpm, out byte confidence)
+    {
+        bpm = data[1];
+        confidence = data[2];
+        if (bpm is < 30 or > 220 || confidence < 0x80)
+            return false;
+
+        byte a = data[15], b = data[16], c = data[17];
+        return (a == 0x10 && b == 0x00 && c is 0x00 or 0x80)
+            || (a == 0x20 && b == 0x00 && c == 0x00)
+            || (a == 0x20 && b == 0x80 && c == 0x00)
+            || (a == 0x20 && b == 0x02 && c == 0x80)
+            || (a == 0x20 && b == 0x82 && c == 0x80);
+    }
+
+    private static bool IsValidProtoMessage(ReadOnlySpan<byte> data)
+    {
+        if (data.Length > MaxProtoLength)
+            return false;
+        int pos = 0, fields = 0;
+        while (pos < data.Length)
+        {
+            if (fields++ >= MaxProtoFields || !ReadProtoField(data, ref pos, out _, out _, out _, out _))
+                return false;
+        }
+        return true;
+    }
+
+    private static bool ReadProtoField(ReadOnlySpan<byte> data, ref int pos, out int number, out int wire, out ulong scalar, out ReadOnlySpan<byte> bytes)
+    {
+        number = 0;
+        wire = 0;
+        scalar = 0;
+        bytes = default;
+        if (pos >= data.Length || !ReadProtoVarint(data, ref pos, out ulong key))
+            return false;
+
+        number = (int)Math.Min(key >> 3, int.MaxValue);
+        wire = (int)(key & 7);
+        if (number is 0 or > MaxProtoFieldNumber)
+            return false;
+
+        switch (wire)
+        {
+            case 0:
+                return ReadProtoVarint(data, ref pos, out scalar);
+            case 2:
+                if (!ReadProtoVarint(data, ref pos, out ulong length) || length > (ulong)(data.Length - pos))
+                    return false;
+                bytes = data.Slice(pos, (int)length);
+                pos += (int)length;
+                return true;
+            case 1 or 5:
+                int size = wire == 1 ? 8 : 4;
+                if (data.Length - pos < size)
+                    return false;
+                bytes = data.Slice(pos, size);
+                pos += size;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool ReadProtoVarint(ReadOnlySpan<byte> data, ref int pos, out ulong value)
+    {
+        value = 0;
+        for (int shift = 0; pos < data.Length && shift < 64; shift += 7)
+        {
+            byte current = data[pos++];
+            if (shift == 63 && current > 1)
+                return false;
+            value |= (ulong)(current & 0x7F) << shift;
+            if ((current & 0x80) == 0)
+                return true;
+        }
+        return false;
     }
 }

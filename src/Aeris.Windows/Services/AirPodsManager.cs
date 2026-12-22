@@ -31,6 +31,8 @@ public sealed class AirPodsManager : IDisposable
     private readonly BatteryAggregator _batteryAggregator = new();
     private readonly NoiseControlCoordinator _noiseCoordinator = new();
     private readonly Timer _automationTimer;
+    private byte[]? _lastMediaAssistRecord;
+    private byte _heartRateSeq;
     private string? _previousPcOutputName;
     private string? _pausedByLongSpeechSessionId;
     private readonly DemoAirPodsProvider? _demoProvider;
@@ -311,6 +313,11 @@ public sealed class AirPodsManager : IDisposable
             _lastAapModel ?? _lastBleModel,
             primary.FriendlyName,
             _settings.PerDeviceOverrides);
+        var hardwareModel = AirPodsModelResolver.ResolveHardwareOnly(
+            primary.VendorId,
+            primary.ProductId,
+            _lastAapModel ?? _lastBleModel,
+            primary.FriendlyName);
 
         var resolvedColor = AirPodsModelResolver.ResolveColor(
             primary.BluetoothAddress,
@@ -417,6 +424,7 @@ public sealed class AirPodsManager : IDisposable
             VendorId = primary.VendorId,
             ProductId = primary.ProductId,
             ResolvedModel = resolvedModel,
+            HardwareModel = hardwareModel,
             DetectedColor = resolvedColor,
             IsModelManuallyOverridden = isOverride,
             IsBluetoothEnabled = btEnabled,
@@ -457,6 +465,17 @@ public sealed class AirPodsManager : IDisposable
         else if (!isConnected && _wasConnected)
         {
             _wasConnected = false;
+            _lastMediaAssistRecord = null;
+            if (_state.HeartRateSessionActive || _state.HeartRateBpm.HasValue)
+            {
+                UpdateState(_state with
+                {
+                    HeartRateSessionActive = false,
+                    HeartRateBpm = null,
+                    HeartRateConfidence = null,
+                    HeartRateUpdatedAtUtc = null
+                });
+            }
             SyncStage4AudioServices(null, nextState);
             DeviceDisconnected?.Invoke(this, nextState);
         }
@@ -874,9 +893,11 @@ public sealed class AirPodsManager : IDisposable
             case AacpParsedEvent.MetadataReceived meta:
             {
                 var nextModel = _state.ResolvedModel;
+                var nextHwModel = _state.HardwareModel;
                 if (AirPodsModelCatalog.TryGetByAppleModelNumber(meta.ModelName, out var modelInfo))
                 {
                     _lastAapModel = modelInfo.Model;
+                    nextHwModel = modelInfo.Model;
                     if (!_state.IsModelManuallyOverridden)
                     {
                         nextModel = modelInfo.Model;
@@ -885,6 +906,7 @@ public sealed class AirPodsManager : IDisposable
                 UpdateState(_state with
                 {
                     ResolvedModel = nextModel,
+                    HardwareModel = nextHwModel,
                     AppleModelNumber = meta.ModelName ?? _state.AppleModelNumber,
                     FirmwareVersion = meta.FirmwareVersion ?? _state.FirmwareVersion,
                     SerialNumber = meta.SerialNumber ?? _state.SerialNumber
@@ -897,6 +919,38 @@ public sealed class AirPodsManager : IDisposable
                     CustomEq = eq.Settings.Clamped(),
                     HasReceivedHardwareCustomEq = true
                 });
+                break;
+            case AacpParsedEvent.HearingAidChanged ha:
+                UpdateState(_state with
+                {
+                    HearingAidEnrolled = ha.Enrolled,
+                    HearingAidEnabled = ha.Enabled
+                });
+                break;
+            case AacpParsedEvent.HearingAssistChanged hass:
+                UpdateState(_state with { HearingAssistEnabled = hass.Enabled });
+                break;
+            case AacpParsedEvent.MediaAssistRecordReceived ma:
+                _lastMediaAssistRecord = ma.RawRecord;
+                UpdateState(_state with
+                {
+                    MediaAssistEnrolled = ma.Enrolled,
+                    MediaAssistCallsEnabled = ma.CallsEnabled,
+                    MediaAssistMediaEnabled = ma.MediaEnabled,
+                    HasMediaAssistRecord = true
+                });
+                break;
+            case AacpParsedEvent.HeartRateReadingReceived hr:
+                // Volatile in-RAM only; never logged, persisted, or exported (W20 privacy rule).
+                if (_state.HeartRateSessionActive)
+                {
+                    UpdateState(_state with
+                    {
+                        HeartRateBpm = hr.Bpm,
+                        HeartRateConfidence = hr.Confidence,
+                        HeartRateUpdatedAtUtc = hr.ReceivedAtUtc
+                    });
+                }
                 break;
         }
     }
@@ -1884,13 +1938,69 @@ public sealed class AirPodsManager : IDisposable
         IsDemoMode ? Task.CompletedTask : _audioService.PlayFindMyChimeAsync(channel);
     public void StopFindMySound() => _audioService.StopFindMyChime();
 
+    public DeviceCapabilities GetHardwareCapabilities() =>
+        DeviceCapabilitiesService.ResolveHardwareCapabilities(_state.HardwareModel, _state.ResolvedModel);
+
     public CustomEqSupportStatus GetCustomEqSupportStatus() =>
         DeviceCapabilitiesService.EvaluateCustomEqSupport(
-            _state.ResolvedModel,
+            _state.HardwareModel != AirPodsModel.Unknown ? _state.HardwareModel : _state.ResolvedModel,
             _state.FirmwareVersion,
             _state.HasReceivedHardwareCustomEq,
             _state.IsAdvancedControlAvailable,
             IsDemoMode);
+
+    // ---- W19: Existing Hearing Aid & Media Assist (manual toggle only, never automated) ----
+
+    public async Task<bool> SetHearingAidEnabledAsync(bool enabled)
+    {
+        if (IsDemoMode || !_state.IsAdvancedControlAvailable || _state.HearingAidEnrolled != true)
+            return false;
+        bool ok = await _aapClient.SendHearingAidAsync(enabled).ConfigureAwait(false);
+        if (ok) UpdateState(_state with { HearingAidEnabled = enabled });
+        return ok;
+    }
+
+    public async Task<bool> SetMediaAssistFlagsAsync(bool callsEnabled, bool mediaEnabled)
+    {
+        if (IsDemoMode || !_state.IsAdvancedControlAvailable || _lastMediaAssistRecord is null || _state.MediaAssistEnrolled != true)
+            return false;
+        bool ok = await _aapClient.SendMediaAssistAsync(_lastMediaAssistRecord, callsEnabled, mediaEnabled).ConfigureAwait(false);
+        if (ok)
+        {
+            _lastMediaAssistRecord = AacpPacketBuilder.BuildSetMediaAssist(_lastMediaAssistRecord, callsEnabled, mediaEnabled);
+            UpdateState(_state with { MediaAssistCallsEnabled = callsEnabled, MediaAssistMediaEnabled = mediaEnabled });
+        }
+        return ok;
+    }
+
+    // ---- W20: AirPods Pro 3 Opt-In Heart Rate Session (volatile RAM only) ----
+
+    public async Task<bool> StartHeartRateSessionAsync()
+    {
+        var caps = GetHardwareCapabilities();
+        if (IsDemoMode || !_state.IsConnected || !_state.IsAdvancedControlAvailable || !caps.SupportsHeartRate)
+            return false;
+
+        _heartRateSeq = (byte)((_heartRateSeq + 1) & 0x7F);
+        UpdateState(_state with { HeartRateSessionActive = true, HeartRateBpm = null, HeartRateConfidence = null, HeartRateUpdatedAtUtc = null });
+        bool ok = await _aapClient.StartHeartRateSessionAsync(_heartRateSeq).ConfigureAwait(false);
+        if (!ok)
+            UpdateState(_state with { HeartRateSessionActive = false });
+        return ok;
+    }
+
+    public async Task StopHeartRateSessionAsync()
+    {
+        UpdateState(_state with
+        {
+            HeartRateSessionActive = false,
+            HeartRateBpm = null,
+            HeartRateConfidence = null,
+            HeartRateUpdatedAtUtc = null
+        });
+        if (!IsDemoMode && _state.IsAdvancedControlAvailable)
+            await _aapClient.StopHeartRateSessionAsync().ConfigureAwait(false);
+    }
 
     public async Task<bool> SetCustomEqAsync(CustomEqSettings settings)
     {
@@ -2085,9 +2195,13 @@ public sealed class AirPodsManager : IDisposable
         var resolvedColor = AirPodsModelResolver.ResolveColor(
             _state.BluetoothAddress, resolvedModel, _lastBleColor, _settings.PerDeviceOverrides);
 
+        var hwModel = AirPodsModelResolver.ResolveHardwareOnly(
+            _state.VendorId, _state.ProductId, _lastAapModel ?? _lastBleModel, _state.FriendlyName);
+
         UpdateState(_state with
         {
             ResolvedModel = resolvedModel,
+            HardwareModel = hwModel,
             DetectedColor = resolvedColor,
             IsModelManuallyOverridden = isOverride
         });

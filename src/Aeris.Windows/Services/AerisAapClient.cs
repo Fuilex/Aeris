@@ -239,6 +239,34 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
     public Task<bool> SendVoiceControlAsync(bool start, CancellationToken ct = default) =>
         SendRawAsync([AerisServicePipes.VoiceControlMessage, start ? (byte)1 : (byte)0], ct);
 
+    public Task<bool> SendHearingAidAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetHearingAid(enabled), ct);
+
+    public Task<bool> SendHearingAssistAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetHearingAssist(enabled), ct);
+
+    public Task<bool> SendMediaAssistAsync(ReadOnlySpan<byte> reported140ByteRecord, bool callsEnabled, bool mediaEnabled, CancellationToken ct = default)
+    {
+        if (!AacpPacketBuilder.IsValidMediaAssistRecord(reported140ByteRecord) || reported140ByteRecord[9] != 0x01)
+            return Task.FromResult(false);
+        return SendRawAsync(AacpPacketBuilder.BuildSetMediaAssist(reported140ByteRecord, callsEnabled, mediaEnabled), ct);
+    }
+
+    public async Task<bool> StartHeartRateSessionAsync(byte sequence = 1, CancellationToken ct = default)
+    {
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateConnectService0(), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateCapabilitiesService0(), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateConnectService4(), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateCapabilitiesService4(), ct).ConfigureAwait(false);
+        bool ok = await SendRawAsync(AacpPacketBuilder.BuildHeartRatePower(true), ct).ConfigureAwait(false);
+        if (!ok) return false;
+        await Task.Delay(50, ct).ConfigureAwait(false);
+        return await SendRawAsync(AacpPacketBuilder.BuildHeartRateStream(sequence, AacpPacketBuilder.HeartRateService, 1_000_000), ct).ConfigureAwait(false);
+    }
+
+    public Task<bool> StopHeartRateSessionAsync(CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildHeartRatePower(false), ct);
+
     public async Task<bool> SendRawAsync(byte[] packet, CancellationToken ct = default)
     {
         NamedPipeClientStream? pipe;

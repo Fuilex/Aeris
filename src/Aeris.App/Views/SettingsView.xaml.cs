@@ -18,10 +18,10 @@ namespace Aeris.App.Views;
 
 public partial class SettingsView : UserControl
 {
-    private const string CurrentAppVersion = "2.3.0";
+    private const string CurrentAppVersion = "3.0.0";
     private const string GitHubRepoUrl = "https://github.com/Fuilex/Aeris";
     private const string GitHubDevUrl = "https://github.com/Fuilex";
-    private const string GitHubLatestReleaseApi = "https://api.github.com/repos/Fuilex/Aeris/releases/latest";
+    private const string GitHubReleasesApi = "https://api.github.com/repos/Fuilex/Aeris/releases?per_page=10";
 
     private static readonly HttpClient UpdateHttp = new() { Timeout = TimeSpan.FromSeconds(6) };
 
@@ -182,6 +182,9 @@ public partial class SettingsView : UserControl
 
             RefreshAutomationAuditAndSessions();
             RefreshAudioPipelineSection();
+            RefreshHearingAndHeartRateSection();
+            SelectComboByTag(ComboUpdateChannel, s.UpdateChannel.ToString());
+            LblUpdateChannel.Text = loc.IsEn ? "Update Channel" : "Канал обновлений";
             LblConvDuckLevel.Text = loc.ConvDuckLevelLabel;
             LblAllowOff.Text = loc.AllowOffModeTitle;
             LblOneBudAnc.Text = loc.OneBudAncLabel;
@@ -1194,31 +1197,30 @@ public partial class SettingsView : UserControl
 
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, GitHubLatestReleaseApi);
+            using var req = new HttpRequestMessage(HttpMethod.Get, GitHubReleasesApi);
             req.Headers.UserAgent.ParseAdd($"Aeris/{CurrentAppVersion}");
             req.Headers.Accept.ParseAdd("application/vnd.github+json");
             using var resp = await UpdateHttp.SendAsync(req);
             resp.EnsureSuccessStatusCode();
             string json = await resp.Content.ReadAsStringAsync();
 
-            using var doc = JsonDocument.Parse(json);
-            string tag = doc.RootElement.TryGetProperty("tag_name", out var tagEl) ? (tagEl.GetString() ?? string.Empty) : string.Empty;
-            string htmlUrl = doc.RootElement.TryGetProperty("html_url", out var urlEl) ? (urlEl.GetString() ?? GitHubRepoUrl) : GitHubRepoUrl;
-            string cleanTag = tag.TrimStart('v', 'V');
+            var channel = _manager?.Settings.UpdateChannel ?? UpdateChannel.Stable;
+            var svcVer = AerisServicePipes.QueryServiceVersion();
+            var parsed = Aeris.Core.Services.UpdateVerificationService.ParseGitHubReleaseJson(
+                json, CurrentAppVersion, channel, svcVer.Ok ? svcVer.ProtocolVersion : (ushort)0);
 
-            bool hasNewer = Version.TryParse(cleanTag, out var remoteVer) &&
-                            Version.TryParse(CurrentAppVersion, out var localVer) &&
-                            remoteVer > localVer;
-
-            if (hasNewer)
+            if (parsed.UpdateAvailable)
             {
-                _latestReleaseUrl = htmlUrl;
-                TxtUpdateStatus.Text = $"{loc.AboutAppUpdateAvailable}: {tag} →";
+                _latestReleaseUrl = parsed.ReleasePageUrl;
+                string shaNote = !string.IsNullOrWhiteSpace(parsed.InstallerAsset?.ExpectedSha256Hex)
+                    ? (loc.IsEn ? " • SHA-256 listed" : " • SHA-256 указан")
+                    : string.Empty;
+                TxtUpdateStatus.Text = $"{loc.AboutAppUpdateAvailable}: v{parsed.LatestVersion}{(parsed.IsPrerelease ? " (beta)" : "")}{shaNote} →";
                 TxtUpdateStatus.Foreground = (Brush)Application.Current.Resources["AccentBrush"];
             }
             else
             {
-                TxtUpdateStatus.Text = $"{loc.AboutAppUpToDate} (v{CurrentAppVersion})";
+                TxtUpdateStatus.Text = $"{loc.AboutAppUpToDate} (v{CurrentAppVersion}) • {parsed.CompatibilityNote}";
                 TxtUpdateStatus.Foreground = (Brush)Application.Current.Resources["BatteryGreenBrush"];
             }
             TxtUpdateStatus.Visibility = Visibility.Visible;
@@ -1520,5 +1522,101 @@ public partial class SettingsView : UserControl
         _manager.GetActivePairSettings().AudioMixerEnabled = ToggleAudioMixer.IsChecked == true;
         _manager.SaveSettings();
         RefreshAudioPipelineSection();
+    }
+
+    // ─────────────────────────── Stage 5 (W19-W21) Hearing Assist, Heart Rate & Updates ───────────────────────────
+
+    private void RefreshHearingAndHeartRateSection()
+    {
+        if (_manager is null) return;
+        bool en = Loc.Current.IsEn;
+        var st = _manager.CurrentState;
+        var caps = _manager.GetHardwareCapabilities();
+
+        bool showHa = st.IsConnected && st.HearingAidEnrolled == true;
+        bool showMa = st.IsConnected && st.HasMediaAssistRecord && st.MediaAssistEnrolled == true;
+        bool showHr = st.IsConnected && caps.SupportsHeartRate;
+
+        PanelHearingAndSensors.Visibility = (showHa || showMa || showHr) ? Visibility.Visible : Visibility.Collapsed;
+        HdrHearingAndSensors.Text = en ? "HEARING & SENSORS" : "СЛУХ И ДАТЧИКИ";
+
+        RowHearingAid.Visibility = showHa ? Visibility.Visible : Visibility.Collapsed;
+        if (showHa)
+        {
+            LblHearingAid.Text = en ? "Hearing Aid (0x2C)" : "Слуховой аппарат (0x2C)";
+            ToggleHearingAid.IsChecked = st.HearingAidEnabled == true;
+        }
+
+        RowMediaAssistCalls.Visibility = showMa ? Visibility.Visible : Visibility.Collapsed;
+        RowMediaAssistMedia.Visibility = showMa ? Visibility.Visible : Visibility.Collapsed;
+        if (showMa)
+        {
+            LblMediaAssistCalls.Text = en ? "Media Assist: Calls" : "Media Assist: звонки";
+            LblMediaAssistMedia.Text = en ? "Media Assist: Media" : "Media Assist: медиа";
+            ToggleMediaAssistCalls.IsChecked = st.MediaAssistCallsEnabled == true;
+            ToggleMediaAssistMedia.IsChecked = st.MediaAssistMediaEnabled == true;
+        }
+
+        RowHeartRate.Visibility = showHr ? Visibility.Visible : Visibility.Collapsed;
+        if (showHr)
+        {
+            LblHeartRateTitle.Text = en ? "Heart Rate (AirPods Pro 3)" : "Пульс (AirPods Pro 3)";
+            BtnToggleHeartRate.Content = st.HeartRateSessionActive
+                ? (en ? "Stop" : "Стоп")
+                : (en ? "Start" : "Начать");
+            if (st.HeartRateSessionActive && st.HeartRateBpm.HasValue)
+            {
+                bool stale = !st.HeartRateUpdatedAtUtc.HasValue || (DateTimeOffset.UtcNow - st.HeartRateUpdatedAtUtc.Value).TotalSeconds > 6;
+                string conf = st.HeartRateConfidence.HasValue ? $"{st.HeartRateConfidence.Value * 100 / 255}%" : "—";
+                TxtHeartRateReading.Text = stale
+                    ? (en ? "No recent signal (check bud fit). Not a medical device." : "Нет свежего сигнала (проверьте посадку). Не медицинский прибор.")
+                    : $"{st.HeartRateBpm.Value} BPM ({(en ? "confidence" : "уверенность")} {conf}, {st.HeartRateUpdatedAtUtc:HH:mm:ss}) • {(en ? "Not a medical device" : "Не мед. прибор")}";
+            }
+            else if (st.HeartRateSessionActive)
+            {
+                TxtHeartRateReading.Text = en ? "Measuring... waiting for optical sensor signal." : "Измерение... ожидание сигнала датчика.";
+            }
+            else
+            {
+                TxtHeartRateReading.Text = en
+                    ? "Not a medical device. Readings stay in RAM only and are never saved or logged."
+                    : "Не медицинский прибор. Данные только в памяти и не сохраняются.";
+            }
+        }
+    }
+
+    private async void OnHearingAidToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        await _manager.SetHearingAidEnabledAsync(ToggleHearingAid.IsChecked == true);
+        RefreshHearingAndHeartRateSection();
+    }
+
+    private async void OnMediaAssistToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        await _manager.SetMediaAssistFlagsAsync(ToggleMediaAssistCalls.IsChecked == true, ToggleMediaAssistMedia.IsChecked == true);
+        RefreshHearingAndHeartRateSection();
+    }
+
+    private async void OnToggleHeartRateClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        if (_manager.CurrentState.HeartRateSessionActive)
+            await _manager.StopHeartRateSessionAsync();
+        else
+            await _manager.StartHeartRateSessionAsync();
+        RefreshHearingAndHeartRateSection();
+    }
+
+    private void OnUpdateChannelChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboUpdateChannel.SelectedItem is ComboBoxItem item &&
+            Enum.TryParse<UpdateChannel>(item.Tag?.ToString(), out var ch))
+        {
+            _manager.Settings.UpdateChannel = ch;
+            _manager.SaveSettings();
+        }
     }
 }

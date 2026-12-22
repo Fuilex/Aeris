@@ -4,6 +4,17 @@ namespace Aeris.Core.Services;
 
 public static class AirPodsModelResolver
 {
+    /// <summary>
+    /// Resolves ONLY the hardware-detected model (ignoring manual visual overrides) so artwork overrides
+    /// never unlock unsupported hardware commands (W18).
+    /// </summary>
+    public static AirPodsModel ResolveHardwareOnly(
+        ushort? vendorId,
+        ushort? productId,
+        AirPodsModel? bleContinuityModel,
+        string? friendlyName) =>
+        Resolve(null, vendorId, productId, bleContinuityModel, friendlyName, overrides: null).Model;
+
     public static (AirPodsModel Model, bool IsManualOverride) Resolve(
         string? bluetoothAddress,
         ushort? vendorId,
@@ -40,10 +51,12 @@ public static class AirPodsModelResolver
         if (!string.IsNullOrWhiteSpace(friendlyName))
         {
             string n = friendlyName.ToLowerInvariant();
+            if (n.Contains("airpods max 2")) return (AirPodsModel.AirPodsMax2, false);
             if (n.Contains("airpods max")) return (AirPodsModel.AirPodsMax, false);
             if (n.Contains("airpods pro 3")) return (AirPodsModel.AirPodsPro3, false);
             if (n.Contains("airpods pro 2")) return (AirPodsModel.AirPodsPro2UsbC, false);
             if (n.Contains("airpods pro")) return (AirPodsModel.AirPodsPro1, false);
+            if (n.Contains("airpods 5")) return (AirPodsModel.AirPods5, false);
             if (n.Contains("airpods 4")) return (AirPodsModel.AirPods4, false);
             if (n.Contains("airpods 3")) return (AirPodsModel.AirPods3, false);
             if (n.Contains("airpods 2")) return (AirPodsModel.AirPods2, false);
@@ -67,7 +80,7 @@ public static class AirPodsModelResolver
             return ov.Color.Value;
         }
 
-        if (model is AirPodsModel.AirPodsMax or AirPodsModel.AirPodsMaxUsbC)
+        if (model is AirPodsModel.AirPodsMax or AirPodsModel.AirPodsMaxUsbC or AirPodsModel.AirPodsMax2)
         {
             if (bleDetectedColor.HasValue)
                 return bleDetectedColor.Value;
