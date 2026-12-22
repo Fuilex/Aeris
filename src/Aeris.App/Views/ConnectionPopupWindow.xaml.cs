@@ -272,6 +272,15 @@ public partial class ConnectionPopupWindow : Window
         }
     }
 
+    internal void ShowDocsOpenFrame(string openDirectory, int frameIndex)
+    {
+        _casePlayer.Stop();
+        HeroImage.Width = 166;
+        HeroImage.Height = 179;
+        HeroImage.Margin = new Thickness(-32, -31, -32, -32);
+        _casePlayer.ShowStaticFrame(HeroImage, openDirectory, frameIndex);
+    }
+
     private void LoadHeroOrOpenAnimation(AirPodsDeviceState state, DeviceAssetManager assets, bool animateOpen)
     {
         _casePlayer.Stop();

@@ -7,6 +7,7 @@ using Aeris.App.DesignSystem;
 using Aeris.App.Localization;
 using Aeris.App.Motion;
 using Aeris.Core.Models;
+using Aeris.Core.Services;
 using Aeris.Windows.Services;
 
 namespace Aeris.App.Views;
@@ -321,6 +322,110 @@ internal static class DocsShowcaseExporter
                 });
             }
         }
+        // --- Part D: Connection Notification Popup Animation (2.0s = 60 frames) ---
+        {
+            var popupConnected = new ConnectionPopupWindow
+            {
+                ShowInTaskbar = false,
+                Left = -2400,
+                Top = 80
+            };
+            popupConnected.ShowForDevice(mgr.CurrentState, mgr.AssetManager, AppThemePreference.Dark, false, 0.65, "clear");
+            popupConnected.Left = -2400;
+            popupConnected.Top = 80;
+            FlushDispatcher();
+
+            var popupOther = new ConnectionPopupWindow
+            {
+                ShowInTaskbar = false,
+                Left = -2400,
+                Top = 80
+            };
+            popupOther.ShowConnectedToOtherDevice(mgr.CurrentState, mgr.AssetManager, AppThemePreference.Dark, false, 0.65, "clear");
+            popupOther.Left = -2400;
+            popupOther.Top = 80;
+            FlushDispatcher();
+            BitmapSource otherShot = CaptureWpfElement(popupOther.Content as FrameworkElement ?? popupOther, scale: 2.0);
+            double otherW = (popupOther.Content as FrameworkElement)?.ActualWidth ?? 418.0;
+            double otherH = (popupOther.Content as FrameworkElement)?.ActualHeight ?? 176.0;
+            popupOther.Close();
+            FlushDispatcher();
+
+            // Resolve local Open sequence for the live case-open inside the connected popup
+            string? openDir = null;
+            int openCount = 0;
+            {
+                string? dir = AppContext.BaseDirectory;
+                for (int depth = 0; depth < 8 && !string.IsNullOrEmpty(dir); depth++)
+                {
+                    string cand = Path.Combine(dir, "local-assets", "CaseAnimation", "Frames", "Open");
+                    if (Directory.Exists(cand))
+                    {
+                        openCount = Directory.GetFiles(cand, "*.png").Length;
+                        if (openCount > 0) { openDir = cand; break; }
+                    }
+                    dir = Directory.GetParent(dir)?.FullName;
+                }
+            }
+
+            double connW = (popupConnected.Content as FrameworkElement)?.ActualWidth ?? 402.0;
+            double connH = (popupConnected.Content as FrameworkElement)?.ActualHeight ?? 150.0;
+
+            for (int f = 0; f < 60; f++)
+            {
+                if (openDir is not null)
+                {
+                    double u = f / 59.0;
+                    double eased = 1.0 - Math.Pow(1.0 - u, 2.0);
+                    int idx = Math.Clamp((int)Math.Round(eased * (openCount - 1)), 0, openCount - 1);
+                    popupConnected.ShowDocsOpenFrame(openDir, idx);
+                }
+
+                popupConnected.UpdateLayout();
+                BitmapSource connShot = CaptureWpfElement(popupConnected.Content as FrameworkElement ?? popupConnected, scale: 2.0);
+
+                // Smooth right-edge spring slide-in for Connected popup (f=0..16), then Other-Device popup below (f=22..38)
+                double t1 = Math.Clamp(f / 16.0, 0.0, 1.0);
+                double e1 = 1.0 - Math.Pow(1.0 - t1, 3.0);
+                double slideX1 = (1.0 - e1) * 140.0;
+                double op1 = Math.Clamp(t1 * 1.4, 0.0, 1.0);
+
+                double t2 = Math.Clamp((f - 22) / 16.0, 0.0, 1.0);
+                double e2 = 1.0 - Math.Pow(1.0 - t2, 3.0);
+                double slideX2 = (1.0 - e2) * 140.0;
+                double op2 = Math.Clamp(t2 * 1.4, 0.0, 1.0);
+
+                string framePath = Path.Combine(framesDir, $"frame_{frameIndex++:D4}.png");
+                RenderStudioCanvas(outW, outH, framePath, dc =>
+                {
+                    double cardW1 = 468.0;
+                    double cardH1 = cardW1 * (connH / Math.Max(1.0, connW));
+                    double cardX1 = (outW - cardW1) * 0.5 + slideX1;
+                    double cardY1 = 186.0;
+
+                    dc.PushOpacity(op1);
+                    DrawFramedCard(dc, connShot, new Rect(cardX1, cardY1, cardW1, cardH1), 16, elevated: true);
+                    dc.Pop();
+
+                    if (op2 > 0.01)
+                    {
+                        double cardW2 = 468.0;
+                        double cardH2 = cardW2 * (otherH / Math.Max(1.0, otherW));
+                        double cardX2 = (outW - cardW2) * 0.5 + slideX2;
+                        double cardY2 = cardY1 + cardH1 + 28.0;
+
+                        dc.PushOpacity(op2);
+                        DrawFramedCard(dc, otherShot, new Rect(cardX2, cardY2, cardW2, cardH2), 16, elevated: true);
+                        dc.Pop();
+                    }
+
+                    DrawCaptionPill(dc, "Live Connection & Device Switch Popups", 766.0);
+                });
+            }
+
+            popupConnected.Close();
+            FlushDispatcher();
+        }
         }
         finally
         {
@@ -576,7 +681,19 @@ internal static class DocsShowcaseExporter
         };
         win.Show();
         FlushDispatcher();
-        win.PrepareForDocsExport();
+        win.PrepareForDocsExport(keepSequenceIfAvailable: true);
+        var seq = win.TryResolveDocsSequenceSet();
+        if (seq is not null)
+        {
+            if (step == 0)
+            {
+                win.ShowDocsSequenceFrame(seq.OpenDirectory, Math.Min(CaseAnimationResolver.DefaultOpenStaticFrame, seq.OpenFrameCount - 1), 0.70);
+            }
+            else if (step == 1 && seq.HasReveal)
+            {
+                win.ShowDocsSequenceFrame(seq.RevealDirectory!, seq.RevealFrameCount - 1, 0.0);
+            }
+        }
         if (step > 0)
         {
             win.SetSlideForDocs(step);
