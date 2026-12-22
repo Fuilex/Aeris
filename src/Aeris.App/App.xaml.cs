@@ -14,6 +14,7 @@ namespace Aeris.App;
 public partial class App : Application
 {
     private const int WM_POWERBROADCAST = 0x0218;
+    private const int PBT_APMSUSPEND = 0x0004;
     private const int PBT_APMRESUMEAUTOMATIC = 0x0012;
     private static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
 
@@ -340,7 +341,8 @@ public partial class App : Application
     {
         var state = _manager!.CurrentState;
         var caps = DeviceCapabilitiesService.GetCapabilities(state.ResolvedModel);
-        var modes = caps.GetAvailableModes(_manager.Settings.AllowOffModeInBar && state.AllowOffListeningMode);
+        bool allowOff = _manager.Settings.AllowOffModeInBar && (state.EffectiveAllowOff ?? true);
+        var modes = caps.GetAvailableModes(allowOff);
 
         return new TrayMenuModel(
             state.FriendlyName,
@@ -370,9 +372,17 @@ public partial class App : Application
             handled = true;
             return IntPtr.Zero;
         }
-        if (msg == WM_POWERBROADCAST && wParam.ToInt32() == PBT_APMRESUMEAUTOMATIC)
+        if (msg == WM_POWERBROADCAST)
         {
-            _ = _manager?.RefreshRealDevicesAsync();
+            int pbt = wParam.ToInt32();
+            if (pbt == PBT_APMSUSPEND)
+            {
+                _manager?.OnSystemSuspend();
+            }
+            else if (pbt == PBT_APMRESUMEAUTOMATIC)
+            {
+                _manager?.OnSystemResume();
+            }
         }
         return IntPtr.Zero;
     }

@@ -134,7 +134,12 @@ public sealed class Loc : INotifyPropertyChanged
 
     // Headphones Settings
     public string AutoPauseLabel => T("Автопауза при снятии", "Auto-Pause on Remove");
+    public string AutoPauseModeLabel => T("Режим автопаузы", "Auto-Pause Trigger");
+    public string AutoPauseBothBuds => T("При снятии обоих", "Both buds out");
+    public string AutoPauseOneBud => T("При снятии одного", "One bud out");
     public string AutoResumeLabel => T("Автовоспроизведение", "Auto-Resume on Insert");
+    public string ConvWindowsDuckLabel => T("Приглушать медиа Windows", "Duck Windows Media");
+    public string ConvDuckLevelLabel => T("Уровень при разговоре", "Lower Media To");
     public string OneBudAncLabel => T("Шумоподавление в одном наушнике", "Noise Cancellation with One AirPod");
     public string MicrophoneLabel => T("Микрофон", "Microphone");
     public string MicAutomatic => T("Автоматически", "Automatic");
@@ -144,6 +149,7 @@ public sealed class Loc : INotifyPropertyChanged
     public string AdaptiveLessNoise => T("Тише", "Less");
     public string AdaptiveMoreNoise => T("Громче", "More");
     public string ToneVolumeLabel => T("Громкость системных звуков", "Tone Volume");
+    public string DevConversationDiagLabel => T("Разговор (0x28 / 0x4B)", "Conversation (0x28 / 0x4B)");
     public string HotkeysLabel => T("Горячая клавиша режима", "Mode Cycle Hotkey");
     public string HotkeyPressKeys => T("Нажмите клавиши…", "Press shortcut…");
     public string HotkeyDisabled => T("Откл.", "Off");

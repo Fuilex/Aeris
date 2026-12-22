@@ -63,7 +63,7 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
         }
     }
 
-    public async Task<bool> ConnectAsync(string bluetoothAddressHex, bool allowOffOption, CancellationToken ct = default)
+    public async Task<bool> ConnectAsync(string bluetoothAddressHex, CancellationToken ct = default)
     {
         if (_disposed || !TryParseBluetoothAddress(bluetoothAddressHex, out ulong address))
         {
@@ -115,12 +115,12 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
             _readTask = Task.Run(() => ReadLoopAsync(pipe, sessionCts.Token));
         }
 
-        // Exact WPods v0.4.5 handshake sequence:
+        // Exact WPods v0.4.5 handshake sequence (read-only on connect: never auto-writes user settings on open):
         // 1. Send Handshake
         // 2. Await first inbound AAP packet (up to 10 s)
         // 3. Wait 100 ms
         // 4. Send FeatureFlags (0x4D) + RequestNotifications (0x0F)
-        // 5. Apply saved AllowOff setting (0x34) so AirPods expose Off mode if requested
+        // 5. Enable Custom EQ read/write capability (0x29)
         if (!await SendRawAsync(AacpPacketBuilder.BuildHandshake(), ct).ConfigureAwait(false))
         {
             LastError = "Handshake write failed";
@@ -152,7 +152,6 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
 
             await Task.Delay(40, waitCts.Token).ConfigureAwait(false);
             await SendRawAsync(AacpPacketBuilder.BuildEqFeatureEnable(), waitCts.Token).ConfigureAwait(false);
-            await SendRawAsync(AacpPacketBuilder.BuildSetAllowOffOption(allowOffOption), waitCts.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {

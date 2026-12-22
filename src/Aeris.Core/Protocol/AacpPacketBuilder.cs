@@ -19,6 +19,7 @@ public static class AacpPacketBuilder
     public const ushort OpcodeRename = 0x001A;
     public const ushort OpcodeMetadata = 0x001D;
     public const ushort OpcodeEqFeatureEnable = 0x0029;
+    public const ushort OpcodeConversationLevel = 0x004B;
     public const ushort OpcodeFeatureFlags = 0x004D;
     public const ushort OpcodeCustomEq = 0x0063;
 
@@ -90,9 +91,9 @@ public static class AacpPacketBuilder
     public static byte[] BuildSetAdaptiveNoiseStrength(int level0To100) =>
         BuildControlCommand(CmdAutoAncStrength, (byte)Math.Clamp(level0To100, 0, 100));
 
-    /// <summary>AirPods system chimes / tone volume (0..100).</summary>
+    /// <summary>AirPods system chimes / tone volume (0..100). Byte 8 is 0x50 per live Apple captures / WPods Aap.ToneVolume.</summary>
     public static byte[] BuildSetChimeVolume(int level0To100) =>
-        BuildControlCommand(CmdChimeVolume, (byte)Math.Clamp(level0To100, 0, 100));
+        BuildControlCommand(CmdChimeVolume, (byte)Math.Clamp(level0To100, 0, 100), 0x50);
 
     /// <summary>Writes a new UTF-8 device name directly to AirPods memory (AACP opcode 0x001A).</summary>
     public static byte[] BuildRenameDevice(string newName)

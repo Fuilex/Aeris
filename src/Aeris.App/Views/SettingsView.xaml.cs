@@ -126,7 +126,15 @@ public partial class SettingsView : UserControl
             UpdateStylePreviewSwatch(s);
 
             LblAutoPause.Text = loc.AutoPauseLabel;
+            LblAutoPauseMode.Text = loc.AutoPauseModeLabel;
+            if (ComboAutoPauseMode.Items.Count >= 2)
+            {
+                ((ComboBoxItem)ComboAutoPauseMode.Items[0]).Content = loc.AutoPauseBothBuds;
+                ((ComboBoxItem)ComboAutoPauseMode.Items[1]).Content = loc.AutoPauseOneBud;
+            }
             LblAutoResume.Text = loc.AutoResumeLabel;
+            LblConvWindowsDuck.Text = loc.ConvWindowsDuckLabel;
+            LblConvDuckLevel.Text = loc.ConvDuckLevelLabel;
             LblAllowOff.Text = loc.AllowOffModeTitle;
             LblOneBudAnc.Text = loc.OneBudAncLabel;
             LblMicrophone.Text = loc.MicrophoneLabel;
@@ -167,6 +175,7 @@ public partial class SettingsView : UserControl
             LblDevOrigDriver.Text = loc.DevOriginalDriverLabel;
             LblDevUsbIp.Text = loc.DevUsbIpLabel;
             LblDevAap.Text = loc.DevAapChannelLabel;
+            LblDevConvDiag.Text = loc.DevConversationDiagLabel;
             BtnDevRetry.Content = loc.DevBtnRetry;
             BtnDevLogs.Content = loc.DevBtnLogs;
             BtnDevCopy.Content = loc.DevBtnCopy;
@@ -183,7 +192,12 @@ public partial class SettingsView : UserControl
             SmoothSpringScrollBehavior.GlobalEnabled = s.SmoothScrolling;
             TogglePopup.IsChecked = s.ShowConnectionPopup;
             ToggleAutoPause.IsChecked = s.AutoPauseOnEarRemove;
+            var pair = _manager.GetActivePairSettings();
+            ComboAutoPauseMode.SelectedIndex = pair.EarPauseMode == EarPauseMode.OnOneBudRemoved ? 1 : 0;
             ToggleAutoResume.IsChecked = s.AutoResumeOnEarInsert;
+            ToggleConvWindowsDuck.IsChecked = pair.ConversationWindowsDuckingEnabled;
+            SliderConvDuckLevel.Value = Math.Clamp(pair.ConversationDuckLevelPercent, 10, 90);
+            TxtConvDuckLevelVal.Text = $"{Math.Clamp(pair.ConversationDuckLevelPercent, 10, 90)}%";
             ToggleAllowOff.IsChecked = s.AllowOffModeInBar;
             ToggleNotifyConnect.IsChecked = s.NotifyOnConnect;
             ToggleNotifyOtherDevice.IsChecked = s.NotifyOnOtherDevice;
@@ -222,6 +236,13 @@ public partial class SettingsView : UserControl
         DivSettingsEqualizer.Visibility = caps.SupportsCustomEq ? Visibility.Visible : Visibility.Collapsed;
         ValSettingsEqualizer.Text = state.CustomEq.IsCustom ? loc.EqualizerCustom : loc.EqualizerRecommended;
 
+        RowAutoPauseMode.Visibility = !caps.IsOverEarSingleBattery ? Visibility.Visible : Visibility.Collapsed;
+        DivAutoPauseMode.Visibility = RowAutoPauseMode.Visibility;
+        RowConvWindowsDuck.Visibility = caps.SupportsConversationAwareness ? Visibility.Visible : Visibility.Collapsed;
+        DivConvWindowsDuck.Visibility = RowConvWindowsDuck.Visibility;
+        RowConvDuckLevel.Visibility = caps.SupportsConversationAwareness ? Visibility.Visible : Visibility.Collapsed;
+        DivConvDuckLevel.Visibility = RowConvDuckLevel.Visibility;
+
         RowOneBudAnc.Visibility = caps.SupportsNoiseCancellation && !caps.IsOverEarSingleBattery ? Visibility.Visible : Visibility.Collapsed;
         DivOneBudAnc.Visibility = RowOneBudAnc.Visibility;
         RowAdaptiveStrength.Visibility = caps.SupportsAdaptive ? Visibility.Visible : Visibility.Collapsed;
@@ -232,16 +253,37 @@ public partial class SettingsView : UserControl
         _isLoading = true;
         try
         {
-            ToggleOneBudAnc.IsChecked = state.OneBudAncEnabled;
+            ToggleOneBudAnc.IsChecked = state.EffectiveOneBudAnc == true;
             ToggleOneBudAnc.IsEnabled = canAap;
-            ComboMicrophone.SelectedIndex = (int)state.MicrophoneMode;
+
+            var effMic = state.EffectiveMicrophoneMode ?? MicrophoneMode.Automatic;
+            ComboMicrophone.SelectedIndex = effMic switch
+            {
+                MicrophoneMode.AlwaysLeft => 1,
+                MicrophoneMode.AlwaysRight => 2,
+                _ => 0
+            };
             ComboMicrophone.IsEnabled = canAap;
-            SliderAdaptiveStrength.Value = state.AdaptiveNoiseStrength;
+
+            int effAdaptive = state.EffectiveAdaptiveNoiseStrength ?? 50;
+            SliderAdaptiveStrength.Value = effAdaptive;
             SliderAdaptiveStrength.IsEnabled = canAap;
-            TxtAdaptiveStrengthVal.Text = $"{state.AdaptiveNoiseStrength}%";
-            SliderToneVolume.Value = Math.Clamp(state.ChimeVolume, 15, 100);
+            TxtAdaptiveStrengthVal.Text = state.EffectiveAdaptiveNoiseStrength.HasValue ? $"{effAdaptive}%" : "—";
+
+            int effChime = Math.Clamp(state.EffectiveChimeVolume ?? 100, 15, 100);
+            SliderToneVolume.Value = effChime;
             SliderToneVolume.IsEnabled = canAap;
-            TxtToneVolumeVal.Text = $"{Math.Clamp(state.ChimeVolume, 15, 100)}%";
+            TxtToneVolumeVal.Text = state.EffectiveChimeVolume.HasValue ? $"{effChime}%" : "—";
+
+            if (_manager is not null)
+            {
+                var pair = _manager.GetActivePairSettings();
+                ComboAutoPauseMode.SelectedIndex = pair.EarPauseMode == EarPauseMode.OnOneBudRemoved ? 1 : 0;
+                ToggleConvWindowsDuck.IsChecked = pair.ConversationWindowsDuckingEnabled;
+                int duckPct = Math.Clamp(pair.ConversationDuckLevelPercent, 10, 90);
+                SliderConvDuckLevel.Value = duckPct;
+                TxtConvDuckLevelVal.Text = $"{duckPct}%";
+            }
 
             BtnFindLeft.IsEnabled = state.IsConnected;
             BtnFindRight.IsEnabled = state.IsConnected;
@@ -310,6 +352,18 @@ public partial class SettingsView : UserControl
                 : string.IsNullOrWhiteSpace(diag.LastAapError)
                     ? loc.DevStatusDisconnected
                     : $"{loc.DevStatusDisconnected} ({diag.LastAapError})";
+
+            var cd = state.ConversationDiagnostics;
+            string lvlPart = cd.Level0x4BCount > 0 ? $"0x4B×{cd.Level0x4BCount} (L={cd.Last0x4BLevel})" : "0x4B: 0";
+            string epPart = cd.IsEndpointBound ? "Out: OK" : "Out: none";
+            string stPart = cd.EpisodeState.ToString();
+            ValDevConvDiag.Text = $"{lvlPart} • {stPart} • {epPart}";
+            ValDevConvDiag.ToolTip =
+                $"0x28 sync: {state.ConversationAwarenessSync.Status} (confirmed={cd.Last0x28ReportedValue?.ToString() ?? "n/a"}, writeOk={cd.Last0x28WriteSucceeded?.ToString() ?? "n/a"})\n" +
+                $"0x4B count={cd.Level0x4BCount}, lastLevel={cd.Last0x4BLevel?.ToString() ?? "n/a"}\n" +
+                $"Endpoint={cd.BoundEndpointName ?? "none"}\n" +
+                $"State={cd.EpisodeState}, PreDuck={cd.PreDuckVolume?.ToString("P0") ?? "n/a"}, LastApplied={cd.LastAppliedVolume?.ToString("P0") ?? "n/a"}\n" +
+                $"LastSkip={cd.LastSkipReason ?? "none"}, LastResult={cd.LastVolumeApplyResult ?? "none"}";
         }
     }
 
@@ -371,11 +425,34 @@ public partial class SettingsView : UserControl
         _manager.SaveSettings();
     }
 
+    private void OnAutoPauseModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboAutoPauseMode.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag?.ToString(), out int val))
+        {
+            _manager.SetEarPauseMode((EarPauseMode)Math.Clamp(val, 0, 1));
+        }
+    }
+
     private void OnAutoResumeToggled(object sender, RoutedEventArgs e)
     {
         if (_isLoading || _manager is null) return;
         _manager.Settings.AutoResumeOnEarInsert = ToggleAutoResume.IsChecked == true;
         _manager.SaveSettings();
+    }
+
+    private void OnConvWindowsDuckToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.SetConversationWindowsDucking(ToggleConvWindowsDuck.IsChecked == true);
+    }
+
+    private void OnConvDuckLevelChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isLoading || _manager is null) return;
+        int val = (int)Math.Round(e.NewValue);
+        TxtConvDuckLevelVal.Text = $"{val}%";
+        _manager.SetConversationDuckLevelPercent(val);
     }
 
     private void OnAllowOffToggled(object sender, RoutedEventArgs e)
@@ -695,14 +772,17 @@ public partial class SettingsView : UserControl
         if (_manager is null) return;
         var diag = _manager.GetServiceDiagnostics();
         var st = _manager.CurrentState;
+        var cd = st.ConversationDiagnostics;
         string report =
             $"Aeris v{CurrentAppVersion} ({Environment.OSVersion})\n" +
-            $"Device: {st.FriendlyName} ({st.ResolvedModel}, FW={st.FirmwareVersion ?? "n/a"}, VID=0x{st.VendorId:X4}, PID=0x{st.ProductId:X4})\n" +
+            $"Device: {st.ResolvedModel} (FW={st.FirmwareVersion ?? "n/a"}, VID=0x{st.VendorId:X4}, PID=0x{st.ProductId:X4})\n" +
             $"Service: {diag.ServiceStatus} ({diag.ServiceDetail})\n" +
-            $"Adapter: {diag.AdapterFriendlyName} [{diag.AdapterInstanceId}]\n" +
+            $"Adapter: {diag.AdapterFriendlyName}\n" +
             $"Original Driver: {diag.OriginalDriverInf}\n" +
             $"usbip-win2: {(diag.IsUsbIpInstalled ? "Installed" : "Missing")}\n" +
-            $"AAP Channel: {(diag.IsAapChannelConnected ? "Connected" : $"Disconnected ({diag.LastAapError})")}";
+            $"AAP Channel: {(diag.IsAapChannelConnected ? "Connected" : $"Disconnected ({diag.LastAapError})")}\n" +
+            $"Switches: Conv={st.ConversationAwarenessSync.Status}({st.EffectiveConversationAwareness}), PersVol={st.PersonalizedVolumeSync.Status}({st.EffectivePersonalizedVolume}), OneBud={st.OneBudAncSync.Status}({st.EffectiveOneBudAnc}), AllowOff={st.AllowOffSync.Status}({st.EffectiveAllowOff}), Mic={st.MicrophoneModeSync.Status}({st.EffectiveMicrophoneMode})\n" +
+            $"Conversation 0x28/0x4B: sent={cd.Last0x28SentAtUtc?.ToString("O") ?? "never"}, writeOk={cd.Last0x28WriteSucceeded?.ToString() ?? "n/a"}, reported={cd.Last0x28ReportedValue?.ToString() ?? "n/a"}, 0x4BCount={cd.Level0x4BCount}, lastLevel={cd.Last0x4BLevel?.ToString() ?? "n/a"}, state={cd.EpisodeState}, bound={cd.IsEndpointBound}, skip={cd.LastSkipReason ?? "none"}, result={cd.LastVolumeApplyResult ?? "none"}";
         try
         {
             Clipboard.SetText(report);

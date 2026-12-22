@@ -93,3 +93,48 @@ public enum AerisServiceStatus
     Unsupported = 5,
     RestartRequired = 6
 }
+
+public enum EarPauseMode
+{
+    /// <summary>Preserves v2.3 default: pauses only when both buds are removed (or over-ear removed).</summary>
+    OnBothBudsRemoved = 0,
+    /// <summary>Pauses as soon as either bud is removed from the ear.</summary>
+    OnOneBudRemoved = 1,
+    /// <summary>Pauses when the specifically selected bud is removed.</summary>
+    OnSelectedBudRemoved = 2
+}
+
+public enum PreferredBudSide
+{
+    Either = 0,
+    Left = 1,
+    Right = 2
+}
+
+public enum SettingSyncStatus
+{
+    Unknown = 0,
+    Pending = 1,
+    Confirmed = 2,
+    SentUnconfirmed = 3,
+    Failed = 4
+}
+
+public enum ConversationEpisodeState
+{
+    Idle = 0,
+    Ducking = 1,
+    Ducked = 2,
+    Recovering = 3,
+    Restoring = 4,
+    SuppressedByUser = 5
+}
+
+public enum ConversationActionMode
+{
+    DuckAllMedia = 0,
+    DuckMusicOnly = 1,
+    DuckSelectedApps = 2,
+    PauseMedia = 3,
+    HardwareOnly = 4
+}

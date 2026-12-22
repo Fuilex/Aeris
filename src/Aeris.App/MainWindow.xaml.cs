@@ -522,7 +522,8 @@ public partial class MainWindow : Window
                 UpdateBatteryRings(state, caps, loc);
 
                 // Listening modes (hidden entirely on non-ANC models like AirPods 1/2/3/4 standard!)
-                var modes = caps.GetAvailableModes(_manager.Settings.AllowOffModeInBar && state.AllowOffListeningMode);
+                bool allowOff = _manager.Settings.AllowOffModeInBar && (state.EffectiveAllowOff ?? true);
+                var modes = caps.GetAvailableModes(allowOff);
                 if (modes.Count > 0)
                 {
                     ModeBar.Visibility = Visibility.Visible;
@@ -548,14 +549,14 @@ public partial class MainWindow : Window
 
                 RowConversation.Visibility = hasConv ? Visibility.Visible : Visibility.Collapsed;
                 DivConversation.Visibility = hasConv ? Visibility.Visible : Visibility.Collapsed;
-                ToggleConversation.IsChecked = state.ConversationAwarenessEnabled == true;
+                ToggleConversation.IsChecked = state.EffectiveConversationAwareness == true;
                 ToggleConversation.IsEnabled = state.IsAdvancedControlAvailable;
                 LblConversation.Text = loc.ConversationAwareness;
                 LblConversation.Opacity = state.IsAdvancedControlAvailable ? 1.0 : 0.55;
 
                 RowPersonalizedVol.Visibility = hasPers ? Visibility.Visible : Visibility.Collapsed;
                 DivPersonalizedVol.Visibility = hasPers ? Visibility.Visible : Visibility.Collapsed;
-                TogglePersonalizedVol.IsChecked = state.PersonalizedVolumeEnabled == true;
+                TogglePersonalizedVol.IsChecked = state.EffectivePersonalizedVolume == true;
                 TogglePersonalizedVol.IsEnabled = state.IsAdvancedControlAvailable;
                 LblPersonalizedVol.Text = loc.PersonalizedVolume;
                 LblPersonalizedVol.Opacity = state.IsAdvancedControlAvailable ? 1.0 : 0.55;

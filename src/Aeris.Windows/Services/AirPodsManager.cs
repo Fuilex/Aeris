@@ -19,6 +19,7 @@ public sealed class AirPodsManager : IDisposable
     private readonly AerisAapClient _aapClient = new();
     private readonly AudioEndpointService _audioService = new();
     private readonly EarDetectionMediaService _mediaService = new();
+    private readonly ConversationDuckerService _conversationDucker;
     private readonly BatteryAggregator _batteryAggregator = new();
     private readonly NoiseControlCoordinator _noiseCoordinator = new();
     private readonly DemoAirPodsProvider? _demoProvider;
@@ -30,6 +31,8 @@ public sealed class AirPodsManager : IDisposable
     private AirPodsDeviceState _state = new();
     private VolumeState _volumeState = new(0f, false, false, null);
     private AppSettings _settings;
+    private long _connectionGeneration = 1;
+    private long _settingSequence;
     private AirPodsModel? _lastBleModel;
     private AirPodsColor? _lastBleColor;
     private AirPodsModel? _lastAapModel;
@@ -66,9 +69,13 @@ public sealed class AirPodsManager : IDisposable
         _settingsService = new JsonSettingsService();
         _settings = _settingsService.Load();
         _assetManager = new DeviceAssetManager();
+        _conversationDucker = new ConversationDuckerService(_audioService, () => _aapClient.CallAudioActive);
+        _conversationDucker.DiagnosticsChanged += OnConversationDiagnosticsChanged;
+        _conversationDucker.LongSpeechPauseRequested += (_, _) => _ = _mediaService.PauseActiveMediaForConversationAsync();
 
-        _mediaService.AutoPauseEnabled = _settings.AutoPauseOnEarRemove;
-        _mediaService.AutoResumeEnabled = _settings.AutoResumeOnEarInsert;
+        _mediaService.SetCanActPredicate(() =>
+            !IsDemoMode && _state.IsConnected && _audioService.IsDefaultConsoleRenderEndpoint(_state.ContainerId, _state.FriendlyName));
+        ApplyActivePairOptions(_settings.LastConnectedDeviceAddress);
 
         _noiseCoordinator.StateChanged += OnNoiseCoordinatorStateChanged;
 
@@ -88,7 +95,9 @@ public sealed class AirPodsManager : IDisposable
             _serviceMonitor.StatusChanged += OnServiceMonitorStatusChanged;
             _aapClient.PacketParsed += OnAacpPacketParsed;
             _aapClient.StatusChanged += OnAapStatusChanged;
+            _aapClient.CallAudioChanged += (_, active) => _conversationDucker.OnCallStateChanged(active);
             _audioService.VolumeChanged += OnAudioVolumeChanged;
+            _audioService.VolumeNotificationReceived += OnAudioVolumeNotificationReceived;
             _audioService.EndpointTopologyChanged += (_, _) => _ = RefreshRealDevicesAsync();
 
             _connectionWatchTimer = new Timer(_ => _ = RefreshRealDevicesAsync(), null, Timeout.Infinite, Timeout.Infinite);
@@ -173,6 +182,8 @@ public sealed class AirPodsManager : IDisposable
             {
                 _wasConnected = false;
                 _lastDisconnectUtc = DateTimeOffset.UtcNow;
+                long gen = Interlocked.Increment(ref _connectionGeneration);
+                _conversationDucker.BindEndpoint(null, null, gen, "no-paired-devices");
                 _aapClient.Disconnect();
             }
             UpdateState(_state with
@@ -244,7 +255,19 @@ public sealed class AirPodsManager : IDisposable
 
         if (isConnected)
         {
+            bool pairChanged = !string.Equals(_state.BluetoothAddress, primary.BluetoothAddress, StringComparison.OrdinalIgnoreCase);
+            if (justConnected || pairChanged)
+            {
+                Interlocked.Increment(ref _connectionGeneration);
+            }
+
             _audioService.SetTargetDeviceContainer(primary.ContainerId, primary.FriendlyName);
+            ApplyActivePairOptions(primary.BluetoothAddress);
+            _conversationDucker.BindEndpoint(
+                _audioService.ActiveEndpointId,
+                _audioService.ActiveEndpointName,
+                Volatile.Read(ref _connectionGeneration),
+                justConnected ? "connected" : pairChanged ? "pair-changed" : "refresh");
             _bleOtherDeviceStreak = 0;
 
             if (justConnected)
@@ -269,13 +292,35 @@ public sealed class AirPodsManager : IDisposable
         {
             _lastDisconnectUtc = DateTimeOffset.UtcNow;
             _aapConsecutiveFailures = 0;
+            long gen = Interlocked.Increment(ref _connectionGeneration);
+            _conversationDucker.BindEndpoint(null, null, gen, "disconnected");
             _audioService.SetTargetDeviceContainer(Guid.Empty, null);
             _aapClient.Disconnect();
             _lastAapModel = null;
             _noiseCoordinator.ResetState();
             _mediaService.Reset();
             _batteryAggregator.Reset();
-            _state = _state with { HasReceivedHardwareCustomEq = false };
+            _state = _state with
+            {
+                HasReceivedHardwareCustomEq = false,
+                ConversationAwarenessEnabled = null,
+                PersonalizedVolumeEnabled = null,
+                OneBudAncEnabled = null,
+                AdaptiveNoiseStrength = null,
+                ChimeVolume = null,
+                AllowOffListeningMode = null,
+                EarDetectionHardwareEnabled = null,
+                MicrophoneMode = null,
+                ConversationAwarenessSync = HardwareSettingState<bool>.UnknownState,
+                PersonalizedVolumeSync = HardwareSettingState<bool>.UnknownState,
+                OneBudAncSync = HardwareSettingState<bool>.UnknownState,
+                AllowOffSync = HardwareSettingState<bool>.UnknownState,
+                AdaptiveNoiseStrengthSync = HardwareSettingState<int>.UnknownState,
+                ChimeVolumeSync = HardwareSettingState<int>.UnknownState,
+                MicrophoneModeSync = HardwareSettingState<MicrophoneMode>.UnknownState,
+                LastConversationLevel = null,
+                PrimaryBudConfirmedByRolePacket = false
+            };
         }
 
         var nextState = _state with
@@ -373,8 +418,8 @@ public sealed class AirPodsManager : IDisposable
                 return;
 
             _lastAapAttemptUtc = DateTimeOffset.UtcNow;
-            AerisClientLog.Info("mgr", $"EnsureAap attempting addr={bluetoothAddress} svc={_serviceMonitor.Status} settle={initialSettleDelayMs}ms failCount={_aapConsecutiveFailures}");
-            opened = await _aapClient.ConnectAsync(bluetoothAddress, _settings.AllowOffModeInBar).ConfigureAwait(false);
+            AerisClientLog.Info("mgr", $"EnsureAap attempting svc={_serviceMonitor.Status} settle={initialSettleDelayMs}ms failCount={_aapConsecutiveFailures}");
+            opened = await _aapClient.ConnectAsync(bluetoothAddress).ConfigureAwait(false);
             if (opened)
             {
                 _aapConsecutiveFailures = 0;
@@ -573,13 +618,19 @@ public sealed class AirPodsManager : IDisposable
                 UpdateState(_state with
                 {
                     Battery = updated,
-                    PrimaryBudIsLeft = firstPodIsLeft ?? _state.PrimaryBudIsLeft
+                    PrimaryBudIsLeft = _state.PrimaryBudConfirmedByRolePacket
+                        ? _state.PrimaryBudIsLeft
+                        : (firstPodIsLeft ?? _state.PrimaryBudIsLeft)
                 });
                 CheckLowBattery(caps.IsOverEarSingleBattery);
                 break;
             }
             case AacpParsedEvent.BudRoleChanged role:
-                UpdateState(_state with { PrimaryBudIsLeft = role.LeftIsPrimary });
+                UpdateState(_state with
+                {
+                    PrimaryBudIsLeft = role.LeftIsPrimary,
+                    PrimaryBudConfirmedByRolePacket = true
+                });
                 break;
 
             case AacpParsedEvent.EarDetectionReport ear:
@@ -602,25 +653,64 @@ public sealed class AirPodsManager : IDisposable
                 _noiseCoordinator.ApplyDeviceConfirmation(mode.Mode);
                 break;
             case AacpParsedEvent.AllowOffChanged allowOff:
-                UpdateState(_state with { AllowOffListeningMode = allowOff.Allowed });
+                UpdateState(_state with
+                {
+                    AllowOffListeningMode = allowOff.Allowed,
+                    AllowOffSync = _state.AllowOffSync.WithConfirmed(allowOff.Allowed, DateTimeOffset.UtcNow)
+                });
                 break;
             case AacpParsedEvent.ConversationAwarenessChanged ca:
-                UpdateState(_state with { ConversationAwarenessEnabled = ca.Enabled });
+                _conversationDucker.OnHardwareConversationAwarenessReported(ca.Enabled);
+                UpdateState(_state with
+                {
+                    ConversationAwarenessEnabled = ca.Enabled,
+                    ConversationAwarenessSync = _state.ConversationAwarenessSync.WithConfirmed(ca.Enabled, DateTimeOffset.UtcNow)
+                });
+                break;
+            case AacpParsedEvent.ConversationLevelChanged convLevel:
+                _conversationDucker.PostConversationLevel(
+                    convLevel.Level,
+                    _audioService.ActiveEndpointId,
+                    Volatile.Read(ref _connectionGeneration));
+                UpdateState(_state with { LastConversationLevel = convLevel.Level });
+                break;
+            case AacpParsedEvent.EarDetectionSettingChanged earCfg:
+                UpdateState(_state with { EarDetectionHardwareEnabled = earCfg.Enabled });
                 break;
             case AacpParsedEvent.PersonalizedVolumeChanged pv:
-                UpdateState(_state with { PersonalizedVolumeEnabled = pv.Enabled });
+                UpdateState(_state with
+                {
+                    PersonalizedVolumeEnabled = pv.Enabled,
+                    PersonalizedVolumeSync = _state.PersonalizedVolumeSync.WithConfirmed(pv.Enabled, DateTimeOffset.UtcNow)
+                });
                 break;
             case AacpParsedEvent.OneBudAncChanged oneBud:
-                UpdateState(_state with { OneBudAncEnabled = oneBud.Enabled });
+                UpdateState(_state with
+                {
+                    OneBudAncEnabled = oneBud.Enabled,
+                    OneBudAncSync = _state.OneBudAncSync.WithConfirmed(oneBud.Enabled, DateTimeOffset.UtcNow)
+                });
                 break;
             case AacpParsedEvent.AdaptiveNoiseStrengthChanged ancStr:
-                UpdateState(_state with { AdaptiveNoiseStrength = ancStr.Level });
+                UpdateState(_state with
+                {
+                    AdaptiveNoiseStrength = ancStr.Level,
+                    AdaptiveNoiseStrengthSync = _state.AdaptiveNoiseStrengthSync.WithConfirmed(ancStr.Level, DateTimeOffset.UtcNow)
+                });
                 break;
             case AacpParsedEvent.ChimeVolumeChanged chimeVol:
-                UpdateState(_state with { ChimeVolume = chimeVol.Level });
+                UpdateState(_state with
+                {
+                    ChimeVolume = chimeVol.Level,
+                    ChimeVolumeSync = _state.ChimeVolumeSync.WithConfirmed(chimeVol.Level, DateTimeOffset.UtcNow)
+                });
                 break;
             case AacpParsedEvent.MicrophoneModeChanged mic:
-                UpdateState(_state with { MicrophoneMode = mic.Mode });
+                UpdateState(_state with
+                {
+                    MicrophoneMode = mic.Mode,
+                    MicrophoneModeSync = _state.MicrophoneModeSync.WithConfirmed(mic.Mode, DateTimeOffset.UtcNow)
+                });
                 break;
             case AacpParsedEvent.MetadataReceived meta:
             {
@@ -687,7 +777,22 @@ public sealed class AirPodsManager : IDisposable
     private void OnAudioVolumeChanged(object? sender, VolumeState vol)
     {
         _volumeState = vol;
+        _conversationDucker.BindEndpoint(
+            vol.IsAvailable ? vol.EndpointId : null,
+            vol.IsAvailable ? vol.EndpointName : null,
+            Volatile.Read(ref _connectionGeneration),
+            "audio-state");
         VolumeChanged?.Invoke(this, vol);
+    }
+
+    private void OnAudioVolumeNotificationReceived(object? sender, VolumeNotificationEventArgs e)
+    {
+        _conversationDucker.PostExternalVolumeNotification(e, Volatile.Read(ref _connectionGeneration));
+    }
+
+    private void OnConversationDiagnosticsChanged(object? sender, ConversationDuckDiagnostics diag)
+    {
+        UpdateState(_state with { ConversationDiagnostics = diag });
     }
 
     private void CheckLowBattery(bool isOverEar)
@@ -717,7 +822,8 @@ public sealed class AirPodsManager : IDisposable
     public async Task CycleListeningModeAsync()
     {
         var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
-        var modes = caps.GetAvailableModes(_settings.AllowOffModeInBar && _state.AllowOffListeningMode);
+        bool allowOff = _settings.AllowOffModeInBar && (_state.EffectiveAllowOff ?? true);
+        var modes = caps.GetAvailableModes(allowOff);
         if (modes.Count == 0) return;
 
         var current = _state.EffectiveListeningMode;
@@ -726,108 +832,358 @@ public sealed class AirPodsManager : IDisposable
         await SetListeningModeAsync(next).ConfigureAwait(false);
     }
 
+    private void ScheduleUnconfirmedCheck<T>(
+        long seq,
+        Func<AirPodsDeviceState, HardwareSettingState<T>> getter,
+        Func<AirPodsDeviceState, HardwareSettingState<T>, AirPodsDeviceState> setter) where T : struct
+    {
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(2500).ConfigureAwait(false);
+            if (_disposed) return;
+            var current = getter(_state);
+            if (current.Status == SettingSyncStatus.Pending && current.Sequence == seq)
+            {
+                UpdateState(setter(_state, current.WithSentUnconfirmed(seq)));
+            }
+        });
+    }
+
     public async Task SetConversationAwarenessAsync(bool enabled)
     {
+        var now = DateTimeOffset.UtcNow;
         if (IsDemoMode)
         {
-            UpdateState(_state with { ConversationAwarenessEnabled = enabled });
+            UpdateState(_state with
+            {
+                ConversationAwarenessEnabled = enabled,
+                ConversationAwarenessSync = _state.ConversationAwarenessSync.WithConfirmed(enabled, now)
+            });
             return;
         }
         if (!_aapClient.IsConnected) return;
-        // Send to AirPods; device echoes 0x09 0x28 back via OnAacpPacketParsed.
-        // If write fails, re-broadcast current confirmed state so UI snaps back.
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
+        {
+            ConversationAwarenessSync = _state.ConversationAwarenessSync.WithPending(enabled, now, seq)
+        });
+
         bool sent = await _aapClient.SendConversationAwarenessAsync(enabled).ConfigureAwait(false);
+        _conversationDucker.Record0x28Sent(sent);
+
         if (!sent)
         {
-            UpdateState(_state);
+            UpdateState(_state with
+            {
+                ConversationAwarenessSync = _state.ConversationAwarenessSync.WithFailed(seq, _aapClient.LastError)
+            });
+            return;
         }
+
+        if (!enabled)
+        {
+            _conversationDucker.OnHardwareConversationAwarenessReported(false);
+        }
+
+        ScheduleUnconfirmedCheck(
+            seq,
+            s => s.ConversationAwarenessSync,
+            (s, next) => s with { ConversationAwarenessSync = next });
     }
 
     public async Task SetPersonalizedVolumeAsync(bool enabled)
     {
+        var now = DateTimeOffset.UtcNow;
         if (IsDemoMode)
         {
-            UpdateState(_state with { PersonalizedVolumeEnabled = enabled });
+            UpdateState(_state with
+            {
+                PersonalizedVolumeEnabled = enabled,
+                PersonalizedVolumeSync = _state.PersonalizedVolumeSync.WithConfirmed(enabled, now)
+            });
             return;
         }
         if (!_aapClient.IsConnected) return;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
+        {
+            PersonalizedVolumeSync = _state.PersonalizedVolumeSync.WithPending(enabled, now, seq)
+        });
+
         bool sent = await _aapClient.SendPersonalizedVolumeAsync(enabled).ConfigureAwait(false);
         if (!sent)
         {
-            UpdateState(_state);
+            UpdateState(_state with
+            {
+                PersonalizedVolumeSync = _state.PersonalizedVolumeSync.WithFailed(seq, _aapClient.LastError)
+            });
+            return;
         }
+
+        ScheduleUnconfirmedCheck(
+            seq,
+            s => s.PersonalizedVolumeSync,
+            (s, next) => s with { PersonalizedVolumeSync = next });
     }
 
     public async Task SetAllowOffModeAsync(bool allowed)
     {
+        var now = DateTimeOffset.UtcNow;
         _settings.AllowOffModeInBar = allowed;
+        var pair = GetActivePairSettings();
+        pair.AllowOffMode = allowed;
         SaveSettings();
 
-        if (!IsDemoMode && _aapClient.IsConnected)
-            await _aapClient.SendAllowOffOptionAsync(allowed).ConfigureAwait(false);
+        if (IsDemoMode)
+        {
+            UpdateState(_state with
+            {
+                AllowOffListeningMode = allowed,
+                AllowOffSync = _state.AllowOffSync.WithConfirmed(allowed, now)
+            });
+            return;
+        }
 
-        UpdateState(_state with { AllowOffListeningMode = allowed });
+        if (_aapClient.IsConnected)
+        {
+            long seq = Interlocked.Increment(ref _settingSequence);
+            UpdateState(_state with
+            {
+                AllowOffSync = _state.AllowOffSync.WithPending(allowed, now, seq)
+            });
+            bool sent = await _aapClient.SendAllowOffOptionAsync(allowed).ConfigureAwait(false);
+            if (!sent)
+            {
+                UpdateState(_state with
+                {
+                    AllowOffSync = _state.AllowOffSync.WithFailed(seq, _aapClient.LastError)
+                });
+                return;
+            }
+            ScheduleUnconfirmedCheck(
+                seq,
+                s => s.AllowOffSync,
+                (s, next) => s with { AllowOffSync = next });
+        }
+        else
+        {
+            UpdateState(_state with { AllowOffListeningMode = allowed });
+        }
     }
 
     public async Task SetMicrophoneModeAsync(MicrophoneMode mode)
     {
+        var now = DateTimeOffset.UtcNow;
         if (IsDemoMode)
         {
-            UpdateState(_state with { MicrophoneMode = mode });
+            UpdateState(_state with
+            {
+                MicrophoneMode = mode,
+                MicrophoneModeSync = _state.MicrophoneModeSync.WithConfirmed(mode, now)
+            });
             return;
         }
-        if (_aapClient.IsConnected && await _aapClient.SendMicrophoneModeAsync(mode).ConfigureAwait(false))
+        if (!_aapClient.IsConnected) return;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
         {
-            // AirPods do not always echo 0x01 back immediately; apply after confirmed pipe write.
-            UpdateState(_state with { MicrophoneMode = mode });
+            MicrophoneModeSync = _state.MicrophoneModeSync.WithPending(mode, now, seq)
+        });
+        bool sent = await _aapClient.SendMicrophoneModeAsync(mode).ConfigureAwait(false);
+        if (!sent)
+        {
+            UpdateState(_state with
+            {
+                MicrophoneModeSync = _state.MicrophoneModeSync.WithFailed(seq, _aapClient.LastError)
+            });
+            return;
         }
+
+        ScheduleUnconfirmedCheck(
+            seq,
+            s => s.MicrophoneModeSync,
+            (s, next) => s with { MicrophoneModeSync = next });
     }
 
     public async Task<bool> SetOneBudAncAsync(bool enabled)
     {
+        var now = DateTimeOffset.UtcNow;
         if (IsDemoMode)
         {
-            UpdateState(_state with { OneBudAncEnabled = enabled });
+            UpdateState(_state with
+            {
+                OneBudAncEnabled = enabled,
+                OneBudAncSync = _state.OneBudAncSync.WithConfirmed(enabled, now)
+            });
             return true;
         }
-        if (_aapClient.IsConnected && await _aapClient.SendOneBudAncAsync(enabled).ConfigureAwait(false))
+        if (!_aapClient.IsConnected) return false;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
         {
-            UpdateState(_state with { OneBudAncEnabled = enabled });
-            return true;
+            OneBudAncSync = _state.OneBudAncSync.WithPending(enabled, now, seq)
+        });
+        bool sent = await _aapClient.SendOneBudAncAsync(enabled).ConfigureAwait(false);
+        if (!sent)
+        {
+            UpdateState(_state with
+            {
+                OneBudAncSync = _state.OneBudAncSync.WithFailed(seq, _aapClient.LastError)
+            });
+            return false;
         }
-        return false;
+
+        ScheduleUnconfirmedCheck(
+            seq,
+            s => s.OneBudAncSync,
+            (s, next) => s with { OneBudAncSync = next });
+        return true;
     }
 
     public async Task<bool> SetAdaptiveNoiseStrengthAsync(int level0To100)
     {
         int clamped = Math.Clamp(level0To100, 0, 100);
+        var now = DateTimeOffset.UtcNow;
         if (IsDemoMode)
         {
-            UpdateState(_state with { AdaptiveNoiseStrength = clamped });
+            UpdateState(_state with
+            {
+                AdaptiveNoiseStrength = clamped,
+                AdaptiveNoiseStrengthSync = _state.AdaptiveNoiseStrengthSync.WithConfirmed(clamped, now)
+            });
             return true;
         }
-        if (_aapClient.IsConnected && await _aapClient.SendAdaptiveNoiseStrengthAsync(clamped).ConfigureAwait(false))
+        if (!_aapClient.IsConnected) return false;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
         {
-            UpdateState(_state with { AdaptiveNoiseStrength = clamped });
-            return true;
+            AdaptiveNoiseStrengthSync = _state.AdaptiveNoiseStrengthSync.WithPending(clamped, now, seq)
+        });
+        bool sent = await _aapClient.SendAdaptiveNoiseStrengthAsync(clamped).ConfigureAwait(false);
+        if (!sent)
+        {
+            UpdateState(_state with
+            {
+                AdaptiveNoiseStrengthSync = _state.AdaptiveNoiseStrengthSync.WithFailed(seq, _aapClient.LastError)
+            });
+            return false;
         }
-        return false;
+
+        ScheduleUnconfirmedCheck(
+            seq,
+            s => s.AdaptiveNoiseStrengthSync,
+            (s, next) => s with { AdaptiveNoiseStrengthSync = next });
+        return true;
     }
 
     public async Task<bool> SetChimeVolumeAsync(int level0To100)
     {
         int clamped = Math.Clamp(level0To100, 0, 100);
+        var now = DateTimeOffset.UtcNow;
         if (IsDemoMode)
         {
-            UpdateState(_state with { ChimeVolume = clamped });
+            UpdateState(_state with
+            {
+                ChimeVolume = clamped,
+                ChimeVolumeSync = _state.ChimeVolumeSync.WithConfirmed(clamped, now)
+            });
             return true;
         }
-        if (_aapClient.IsConnected && await _aapClient.SendChimeVolumeAsync(clamped).ConfigureAwait(false))
+        if (!_aapClient.IsConnected) return false;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
         {
-            UpdateState(_state with { ChimeVolume = clamped });
-            return true;
+            ChimeVolumeSync = _state.ChimeVolumeSync.WithPending(clamped, now, seq)
+        });
+        bool sent = await _aapClient.SendChimeVolumeAsync(clamped).ConfigureAwait(false);
+        if (!sent)
+        {
+            UpdateState(_state with
+            {
+                ChimeVolumeSync = _state.ChimeVolumeSync.WithFailed(seq, _aapClient.LastError)
+            });
+            return false;
         }
-        return false;
+
+        ScheduleUnconfirmedCheck(
+            seq,
+            s => s.ChimeVolumeSync,
+            (s, next) => s with { ChimeVolumeSync = next });
+        return true;
+    }
+
+    public PairProfileSettings GetActivePairSettings() =>
+        _settings.GetOrCreatePairSettings(
+            string.IsNullOrWhiteSpace(_state.BluetoothAddress)
+                ? _settings.LastConnectedDeviceAddress
+                : _state.BluetoothAddress);
+
+    public void SetConversationWindowsDucking(bool enabled)
+    {
+        _settings.ConversationWindowsDuckingEnabled = enabled;
+        GetActivePairSettings().ConversationWindowsDuckingEnabled = enabled;
+        SaveSettings();
+    }
+
+    public void SetConversationDuckLevelPercent(int percent)
+    {
+        int clamped = Math.Clamp(percent, 10, 90);
+        _settings.ConversationDuckLevelPercent = clamped;
+        GetActivePairSettings().ConversationDuckLevelPercent = clamped;
+        SaveSettings();
+    }
+
+    public void SetEarPauseMode(EarPauseMode mode)
+    {
+        _settings.EarPauseMode = mode;
+        GetActivePairSettings().EarPauseMode = mode;
+        SaveSettings();
+    }
+
+    public ConversationDuckDiagnostics GetConversationDiagnostics() => _conversationDucker.Diagnostics;
+
+    public void OnSystemSuspend()
+    {
+        if (IsDemoMode || _disposed) return;
+        _conversationDucker.OnSystemSuspend();
+    }
+
+    public void OnSystemResume()
+    {
+        if (IsDemoMode || _disposed) return;
+        long gen = Interlocked.Increment(ref _connectionGeneration);
+        _conversationDucker.BindEndpoint(null, null, gen, "system-resume");
+        _ = RefreshRealDevicesAsync();
+    }
+
+    private void ApplyActivePairOptions(string? btAddress)
+    {
+        var pair = _settings.GetOrCreatePairSettings(btAddress);
+        _conversationDucker.UpdateOptions(new ConversationDuckerOptions
+        {
+            WindowsDuckingEnabled = pair.ConversationWindowsDuckingEnabled,
+            DuckPercent = pair.ConversationDuckLevelPercent,
+            DuckRampMs = pair.ConversationDuckRampMs,
+            RestoreRampMs = pair.ConversationRestoreRampMs,
+            QuietRestoreMs = pair.ConversationQuietRestoreMs,
+            LongSpeechPauseSeconds = pair.ConversationLongSpeechPauseSeconds
+        });
+
+        _mediaService.UpdateOptions(new EarPauseOptions
+        {
+            AutoPauseEnabled = _settings.AutoPauseOnEarRemove,
+            AutoResumeEnabled = _settings.AutoResumeOnEarInsert,
+            Mode = pair.EarPauseMode,
+            PreferredBud = pair.EarPausePreferredBud,
+            DebounceMs = pair.EarPauseDebounceMs,
+            ResumeWindowSeconds = pair.EarResumeWindowSeconds
+        });
     }
 
     public async Task<bool> RenameDeviceAsync(string newName)
@@ -1090,8 +1446,10 @@ public sealed class AirPodsManager : IDisposable
 
     public void SaveSettings()
     {
-        _mediaService.AutoPauseEnabled = _settings.AutoPauseOnEarRemove;
-        _mediaService.AutoResumeEnabled = _settings.AutoResumeOnEarInsert;
+        ApplyActivePairOptions(
+            string.IsNullOrWhiteSpace(_state.BluetoothAddress)
+                ? _settings.LastConnectedDeviceAddress
+                : _state.BluetoothAddress);
         _settingsService.Save(_settings);
     }
 
@@ -1145,6 +1503,7 @@ public sealed class AirPodsManager : IDisposable
         if (_disposed) return;
         _disposed = true;
         _connectionWatchTimer?.Dispose();
+        _conversationDucker.Dispose();
         _bleDiscovery.Dispose();
         _serviceMonitor.Dispose();
         _aapClient.Dispose();

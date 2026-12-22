@@ -13,6 +13,8 @@ public abstract record AacpParsedEvent
     public sealed record ListeningModeChanged(ListeningMode Mode) : AacpParsedEvent;
     public sealed record AllowOffChanged(bool Allowed) : AacpParsedEvent;
     public sealed record ConversationAwarenessChanged(bool Enabled) : AacpParsedEvent;
+    public sealed record ConversationLevelChanged(byte Level) : AacpParsedEvent;
+    public sealed record EarDetectionSettingChanged(bool Enabled) : AacpParsedEvent;
     public sealed record PersonalizedVolumeChanged(bool Enabled) : AacpParsedEvent;
     public sealed record OneBudAncChanged(bool Enabled) : AacpParsedEvent;
     public sealed record AdaptiveNoiseStrengthChanged(int Level) : AacpParsedEvent;
@@ -57,6 +59,7 @@ public static class AacpPacketParser
             AacpPacketBuilder.OpcodeBudRole => TryParseBudRole(payload, out parsed),
             AacpPacketBuilder.OpcodeControlCommand => TryParseControl(payload, out parsed),
             AacpPacketBuilder.OpcodeMetadata => TryParseMetadata(payload, out parsed),
+            AacpPacketBuilder.OpcodeConversationLevel => TryParseConversationLevel(payload, out parsed),
             AacpPacketBuilder.OpcodeCustomEq => TryParseCustomEq(payload, out parsed),
             _ => false
         };
@@ -183,6 +186,14 @@ public static class AacpPacketParser
                 }
                 return false;
 
+            case AacpPacketBuilder.CmdEarDetectionConfig:
+                if (data1 is 0x01 or 0x02)
+                {
+                    parsed = new AacpParsedEvent.EarDetectionSettingChanged(data1 == 0x01);
+                    return true;
+                }
+                return false;
+
             default:
                 return false;
         }
@@ -231,6 +242,26 @@ public static class AacpPacketParser
         string? deviceName = tokens.Count >= 1 && tokens[0] != modelNumber && tokens[0] != firmware && tokens[0] != serial ? tokens[0] : null;
 
         parsed = new AacpParsedEvent.MetadataReceived(modelName, firmware, serial, deviceName);
+        return true;
+    }
+
+    /// <summary>
+    /// Parses inbound AACP opcode 0x004B (Conversation Awareness live speech level).
+    /// Full frame layout (observed in WPods): 04 00 04 00 4B 00 ?? ?? ?? &lt;level&gt; (min 10 bytes).
+    /// After removing the 6-byte header, level is payload[3] in range 1..9:
+    /// 1-2 = speaking started (lowest duck), 3-7 = recovery steps, 8-9 = normal / restore.
+    /// </summary>
+    public static bool TryParseConversationLevel(ReadOnlySpan<byte> payload, out AacpParsedEvent? parsed)
+    {
+        parsed = null;
+        if (payload.Length < 4)
+            return false;
+
+        byte level = payload[3];
+        if (level is < 1 or > 9)
+            return false;
+
+        parsed = new AacpParsedEvent.ConversationLevelChanged(level);
         return true;
     }
 

@@ -135,6 +135,18 @@
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
+                        <Grid x:Name="RowAutoPauseMode" Height="44">
+                            <TextBlock x:Name="LblAutoPauseMode" Text="Режим автопаузы" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboAutoPauseMode" Width="154" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnAutoPauseModeChanged">
+                                <ComboBoxItem Tag="0" Content="При снятии обоих" />
+                                <ComboBoxItem Tag="1" Content="При снятии одного" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivAutoPauseMode" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
                         <Grid Height="44">
                             <TextBlock x:Name="LblAutoResume" Text="Автовоспроизведение" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
@@ -143,6 +155,31 @@
                                           Click="OnAutoResumeToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid x:Name="RowConvWindowsDuck" Height="44">
+                            <TextBlock x:Name="LblConvWindowsDuck" Text="Приглушать медиа Windows" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                            <ToggleButton x:Name="ToggleConvWindowsDuck" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnConvWindowsDuckToggled" />
+                        </Grid>
+                        <Border x:Name="DivConvWindowsDuck" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid x:Name="RowConvDuckLevel" Height="48">
+                            <TextBlock x:Name="LblConvDuckLevel" Text="Уровень при разговоре" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       MaxWidth="185" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Slider x:Name="SliderConvDuckLevel" Width="100" Minimum="10" Maximum="90"
+                                        IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
+                                        ValueChanged="OnConvDuckLevelChanged" />
+                                <TextBlock x:Name="TxtConvDuckLevelVal" Text="30%" Width="38" TextAlignment="Right"
+                                           VerticalAlignment="Center" FontSize="12.5"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </Grid>
+                        <Border x:Name="DivConvDuckLevel" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
                             <TextBlock x:Name="LblAllowOff" Text="Показывать режим «Выкл.»" VerticalAlignment="Center"
@@ -164,7 +201,7 @@
                         </Grid>
                         <Border x:Name="DivOneBudAnc" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <!-- Microphone Selection (AACP 0x01) -->
+                        <!-- Microphone Selection (AACP 0x01: 0=Auto, 1=Right, 2=Left) -->
                         <Grid x:Name="RowMicrophone" Height="44">
                             <TextBlock x:Name="LblMicrophone" Text="Микрофон" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
@@ -172,8 +209,8 @@
                                       HorizontalAlignment="Right" VerticalAlignment="Center"
                                       SelectionChanged="OnMicrophoneChanged">
                                 <ComboBoxItem Tag="0" Content="Автоматически" />
-                                <ComboBoxItem Tag="1" Content="Всегда левый" />
-                                <ComboBoxItem Tag="2" Content="Всегда правый" />
+                                <ComboBoxItem Tag="2" Content="Всегда левый" />
+                                <ComboBoxItem Tag="1" Content="Всегда правый" />
                             </ComboBox>
                         </Grid>
                         <Border x:Name="DivAdaptiveStrength" Height="0.8" Background="{DynamicResource DividerBrush}" />
@@ -533,6 +570,15 @@
                                                FontSize="12" FontWeight="SemiBold"
                                                Foreground="{DynamicResource AccentBrush}" />
                                 </StackPanel>
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <Grid MinHeight="34">
+                                <TextBlock x:Name="LblDevConvDiag" Text="Разговор (0x28 / 0x4B)" VerticalAlignment="Center"
+                                           FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="ValDevConvDiag" Text="—" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right" MaxWidth="205" TextTrimming="CharacterEllipsis"
+                                           FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                             </Grid>
 
                             <!-- Clean 3-action utility bar -->

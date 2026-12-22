@@ -10,7 +10,14 @@ public enum FindMyChannel
     Right = 2
 }
 
-public sealed record VolumeState(float Level, bool IsMuted, bool IsAvailable, string? EndpointName);
+public sealed record VolumeState(float Level, bool IsMuted, bool IsAvailable, string? EndpointName, string? EndpointId = null);
+
+public sealed record VolumeNotificationEventArgs(
+    string EndpointId,
+    float Level,
+    bool IsMuted,
+    Guid EventContext,
+    bool IsConversationDuckContext);
 
 /// <summary>
 /// Controls volume strictly on the connected AirPods render endpoint matched by
@@ -24,6 +31,7 @@ public sealed class AudioEndpointService :
 {
     private static readonly Guid AudioEndpointVolumeIid = new("5CDF2C82-841E-4546-9722-0CF74078229A");
     private static readonly Guid AerisVolumeContext = new("C8E51A12-7E91-4B3C-9E3A-1D02F870B521");
+    public static readonly Guid AerisConversationDuckContext = new("D7A42F9B-3C14-4A66-B8E1-6A9C30E4D2F5");
 
     private CoreAudioInterop.IMMDeviceEnumerator? _enumerator;
     private CoreAudioInterop.IAudioEndpointVolume? _activeVolume;
@@ -31,14 +39,18 @@ public sealed class AudioEndpointService :
     private Guid _targetContainerId;
     private string? _targetDeviceName;
     private string? _activeEndpointName;
+    private string? _activeEndpointId;
     private float _stereoBalance;
     private readonly object _gate = new();
     private CancellationTokenSource? _findMyCts;
     private bool _disposed;
 
     public bool IsFindMyPlaying => _findMyCts is { IsCancellationRequested: false };
+    public string? ActiveEndpointId { get { lock (_gate) return _activeEndpointId; } }
+    public string? ActiveEndpointName { get { lock (_gate) return _activeEndpointName; } }
 
     public event EventHandler<VolumeState>? VolumeChanged;
+    public event EventHandler<VolumeNotificationEventArgs>? VolumeNotificationReceived;
     public event EventHandler? EndpointTopologyChanged;
 
     public VolumeState CurrentState { get; private set; } = new(0f, false, false, null);
@@ -274,6 +286,274 @@ public sealed class AudioEndpointService :
             catch
             {
                 return false;
+            }
+        }
+    }
+
+    public bool TryGetVolumeForEndpoint(string endpointId, out float level, out bool isMuted)
+    {
+        level = 0f;
+        isMuted = false;
+        if (string.IsNullOrWhiteSpace(endpointId)) return false;
+
+        lock (_gate)
+        {
+            if (_activeVolume is not null &&
+                string.Equals(_activeEndpointId, endpointId, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    int hr1 = _activeVolume.GetMasterVolumeLevelScalar(out level);
+                    int hr2 = _activeVolume.GetMute(out isMuted);
+                    level = Math.Clamp(level, 0f, 1f);
+                    return hr1 == 0 && hr2 == 0;
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+
+            if (_enumerator is null) return false;
+            if (_enumerator.GetDevice(endpointId, out var dev) != 0 || dev is null)
+                return false;
+
+            try
+            {
+                if (dev.GetState(out uint state) != 0 || state != CoreAudioInterop.DEVICE_STATE_ACTIVE)
+                    return false;
+                Guid iid = AudioEndpointVolumeIid;
+                if (dev.Activate(ref iid, CoreAudioInterop.CLSCTX_ALL, IntPtr.Zero, out object volObj) != 0 ||
+                    volObj is not CoreAudioInterop.IAudioEndpointVolume vol)
+                    return false;
+                try
+                {
+                    int hr1 = vol.GetMasterVolumeLevelScalar(out level);
+                    int hr2 = vol.GetMute(out isMuted);
+                    level = Math.Clamp(level, 0f, 1f);
+                    return hr1 == 0 && hr2 == 0;
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(vol);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(dev);
+            }
+        }
+    }
+
+    public bool TrySetVolumeForEndpoint(string endpointId, float level01, bool asConversationDuck, out string result)
+    {
+        result = "no-endpoint";
+        if (string.IsNullOrWhiteSpace(endpointId)) return false;
+
+        float clamped = Math.Clamp(level01, 0f, 1f);
+        Guid ctx = asConversationDuck ? AerisConversationDuckContext : AerisVolumeContext;
+
+        lock (_gate)
+        {
+            if (_activeVolume is not null &&
+                string.Equals(_activeEndpointId, endpointId, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    if (_activeVolume.GetMute(out bool muted) == 0 && muted)
+                    {
+                        result = "skipped-muted";
+                        return false;
+                    }
+                    int hr = _activeVolume.SetMasterVolumeLevelScalar(clamped, ref ctx);
+                    if (hr == 0)
+                    {
+                        CurrentState = CurrentState with { Level = clamped };
+                        result = $"ok:{clamped:0.00}";
+                        return true;
+                    }
+                    result = $"hr:0x{hr:X8}";
+                    return false;
+                }
+                catch (Exception ex)
+                {
+                    result = $"err:{ex.GetType().Name}";
+                    return false;
+                }
+            }
+
+            // Fallback strictly for restoring a PREVIOUSLY bound AirPods endpoint that is still active by exact ID
+            if (_enumerator is null) return false;
+            if (_enumerator.GetDevice(endpointId, out var dev) != 0 || dev is null)
+            {
+                result = "endpoint-gone";
+                return false;
+            }
+
+            try
+            {
+                if (dev.GetState(out uint state) != 0 || state != CoreAudioInterop.DEVICE_STATE_ACTIVE)
+                {
+                    result = "endpoint-inactive";
+                    return false;
+                }
+                Guid iid = AudioEndpointVolumeIid;
+                if (dev.Activate(ref iid, CoreAudioInterop.CLSCTX_ALL, IntPtr.Zero, out object volObj) != 0 ||
+                    volObj is not CoreAudioInterop.IAudioEndpointVolume vol)
+                {
+                    result = "activate-failed";
+                    return false;
+                }
+                try
+                {
+                    if (vol.GetMute(out bool muted) == 0 && muted)
+                    {
+                        result = "skipped-muted";
+                        return false;
+                    }
+                    int hr = vol.SetMasterVolumeLevelScalar(clamped, ref ctx);
+                    result = hr == 0 ? $"ok-by-id:{clamped:0.00}" : $"hr:0x{hr:X8}";
+                    return hr == 0;
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(vol);
+                }
+            }
+            catch (Exception ex)
+            {
+                result = $"err:{ex.GetType().Name}";
+                return false;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(dev);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Detects whether any Windows audio capture device currently has an ACTIVE recording/voice session
+    /// (ignoring inactive background apps such as an idle open Discord window).
+    /// </summary>
+    public bool HasActiveVoiceCaptureSession()
+    {
+        lock (_gate)
+        {
+            if (_enumerator is null) return false;
+            if (_enumerator.EnumAudioEndpoints(CoreAudioInterop.EDataFlow.eCapture, CoreAudioInterop.DEVICE_STATE_ACTIVE, out var collection) != 0 ||
+                collection is null)
+                return false;
+
+            try
+            {
+                collection.GetCount(out uint count);
+                for (uint i = 0; i < count; i++)
+                {
+                    if (collection.Item(i, out var dev) != 0 || dev is null) continue;
+                    try
+                    {
+                        Guid smIid = CoreAudioInterop.IID_IAudioSessionManager2;
+                        if (dev.Activate(ref smIid, CoreAudioInterop.CLSCTX_ALL, IntPtr.Zero, out object smObj) != 0 ||
+                            smObj is not CoreAudioInterop.IAudioSessionManager2 sm)
+                            continue;
+                        try
+                        {
+                            if (sm.GetSessionEnumerator(out var sessEnum) != 0 || sessEnum is null)
+                                continue;
+                            try
+                            {
+                                sessEnum.GetCount(out int sc);
+                                for (int s = 0; s < sc; s++)
+                                {
+                                    if (sessEnum.GetSession(s, out var ctrl) != 0 || ctrl is null) continue;
+                                    try
+                                    {
+                                        if (ctrl.GetState(out int st) == 0 && st == CoreAudioInterop.AudioSessionStateActive)
+                                        {
+                                            // Ignore our own process if Aeris runs a local voice test
+                                            if (ctrl is CoreAudioInterop.IAudioSessionControl2 c2 &&
+                                                c2.GetProcessId(out uint pid) == 0 &&
+                                                pid == (uint)Environment.ProcessId)
+                                            {
+                                                continue;
+                                            }
+                                            return true;
+                                        }
+                                    }
+                                    finally
+                                    {
+                                        Marshal.ReleaseComObject(ctrl);
+                                    }
+                                }
+                            }
+                            finally
+                            {
+                                Marshal.ReleaseComObject(sessEnum);
+                            }
+                        }
+                        finally
+                        {
+                            Marshal.ReleaseComObject(sm);
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(dev);
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(collection);
+            }
+            return false;
+        }
+    }
+
+    public bool IsDefaultConsoleRenderEndpoint(Guid containerId, string? fallbackDeviceName)
+    {
+        if (containerId == Guid.Empty && string.IsNullOrWhiteSpace(fallbackDeviceName))
+            return false;
+
+        lock (_gate)
+        {
+            if (_enumerator is null) return false;
+            if (_enumerator.GetDefaultAudioEndpoint(CoreAudioInterop.EDataFlow.eRender, CoreAudioInterop.ERole.eConsole, out var dev) != 0 ||
+                dev is null)
+                return false;
+
+            try
+            {
+                if (dev.OpenPropertyStore(CoreAudioInterop.STGM_READ, out var props) != 0 || props is null)
+                    return false;
+                try
+                {
+                    Guid cid = CoreAudioInterop.ReadGuidProperty(props, CoreAudioInterop.PKEY_Device_ContainerId);
+                    if (containerId != Guid.Empty && cid == containerId)
+                        return true;
+                    string name = CoreAudioInterop.ReadStringProperty(props, CoreAudioInterop.PKEY_Device_FriendlyName);
+                    return !string.IsNullOrWhiteSpace(fallbackDeviceName) &&
+                           !string.IsNullOrWhiteSpace(name) &&
+                           name.Contains(fallbackDeviceName, StringComparison.OrdinalIgnoreCase);
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(props);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(dev);
             }
         }
     }
@@ -707,17 +987,21 @@ public sealed class AudioEndpointService :
 
         try
         {
+            string? endpointId = null;
+            try { device.GetId(out endpointId); } catch { }
+
             Guid iid = AudioEndpointVolumeIid;
             int hr = device.Activate(ref iid, CoreAudioInterop.CLSCTX_ALL, IntPtr.Zero, out object volObj);
             if (hr == 0 && volObj is CoreAudioInterop.IAudioEndpointVolume vol)
             {
                 _activeVolume = vol;
                 _activeEndpointName = name;
+                _activeEndpointId = endpointId;
                 _activeVolume.RegisterControlChangeNotify(this);
                 _activeVolume.GetMasterVolumeLevelScalar(out float level);
                 _activeVolume.GetMute(out bool muted);
 
-                CurrentState = new VolumeState(Math.Clamp(level, 0f, 1f), muted, true, name);
+                CurrentState = new VolumeState(Math.Clamp(level, 0f, 1f), muted, true, name, endpointId);
                 RaiseChanged(CurrentState);
             }
 
@@ -904,15 +1188,32 @@ public sealed class AudioEndpointService :
         catch { }
         _activeVolume = null;
         _activeEndpointName = null;
+        _activeEndpointId = null;
     }
 
     int CoreAudioInterop.IAudioEndpointVolumeCallback.OnNotify(IntPtr pNotifyData)
     {
         if (pNotifyData == IntPtr.Zero) return 0;
         var data = Marshal.PtrToStructure<CoreAudioInterop.AUDIO_VOLUME_NOTIFICATION_DATA>(pNotifyData);
-        var state = new VolumeState(Math.Clamp(data.fMasterVolume, 0f, 1f), data.bMuted, true, _activeEndpointName);
+        string? epId;
+        string? epName;
+        lock (_gate)
+        {
+            epId = _activeEndpointId;
+            epName = _activeEndpointName;
+        }
+        float level = Math.Clamp(data.fMasterVolume, 0f, 1f);
+        var state = new VolumeState(level, data.bMuted, true, epName, epId);
         CurrentState = state;
         RaiseChanged(state);
+
+        if (!string.IsNullOrWhiteSpace(epId))
+        {
+            bool isDuckCtx = data.guidEventContext == AerisConversationDuckContext;
+            VolumeNotificationReceived?.Invoke(
+                this,
+                new VolumeNotificationEventArgs(epId, level, data.bMuted, data.guidEventContext, isDuckCtx));
+        }
         return 0;
     }
 

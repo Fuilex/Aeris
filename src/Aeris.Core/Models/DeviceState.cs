@@ -106,13 +106,33 @@ public sealed record AirPodsDeviceState
 
     public bool? ConversationAwarenessEnabled { get; init; }
     public bool? PersonalizedVolumeEnabled { get; init; }
-    public bool OneBudAncEnabled { get; init; }
-    public int AdaptiveNoiseStrength { get; init; } = 50;
-    public int ChimeVolume { get; init; } = 100;
-    public bool AllowOffListeningMode { get; init; } = true;
-    public MicrophoneMode MicrophoneMode { get; init; } = MicrophoneMode.Automatic;
+    public bool? OneBudAncEnabled { get; init; }
+    public int? AdaptiveNoiseStrength { get; init; }
+    public int? ChimeVolume { get; init; }
+    public bool? AllowOffListeningMode { get; init; }
+    public bool? EarDetectionHardwareEnabled { get; init; }
+    public MicrophoneMode? MicrophoneMode { get; init; }
     public PressHoldAction PressHoldLeft { get; init; } = PressHoldAction.NoiseControl;
     public PressHoldAction PressHoldRight { get; init; } = PressHoldAction.NoiseControl;
+
+    public HardwareSettingState<bool> ConversationAwarenessSync { get; init; } = HardwareSettingState<bool>.UnknownState;
+    public HardwareSettingState<bool> PersonalizedVolumeSync { get; init; } = HardwareSettingState<bool>.UnknownState;
+    public HardwareSettingState<bool> OneBudAncSync { get; init; } = HardwareSettingState<bool>.UnknownState;
+    public HardwareSettingState<bool> AllowOffSync { get; init; } = HardwareSettingState<bool>.UnknownState;
+    public HardwareSettingState<int> AdaptiveNoiseStrengthSync { get; init; } = HardwareSettingState<int>.UnknownState;
+    public HardwareSettingState<int> ChimeVolumeSync { get; init; } = HardwareSettingState<int>.UnknownState;
+    public HardwareSettingState<MicrophoneMode> MicrophoneModeSync { get; init; } = HardwareSettingState<MicrophoneMode>.UnknownState;
+
+    public bool? EffectiveConversationAwareness => ConversationAwarenessSync.EffectiveValue ?? ConversationAwarenessEnabled;
+    public bool? EffectivePersonalizedVolume => PersonalizedVolumeSync.EffectiveValue ?? PersonalizedVolumeEnabled;
+    public bool? EffectiveOneBudAnc => OneBudAncSync.EffectiveValue ?? OneBudAncEnabled;
+    public bool? EffectiveAllowOff => AllowOffSync.EffectiveValue ?? AllowOffListeningMode;
+    public int? EffectiveAdaptiveNoiseStrength => AdaptiveNoiseStrengthSync.EffectiveValue ?? AdaptiveNoiseStrength;
+    public int? EffectiveChimeVolume => ChimeVolumeSync.EffectiveValue ?? ChimeVolume;
+    public MicrophoneMode? EffectiveMicrophoneMode => MicrophoneModeSync.EffectiveValue ?? MicrophoneMode;
+
+    public byte? LastConversationLevel { get; init; }
+    public ConversationDuckDiagnostics ConversationDiagnostics { get; init; } = ConversationDuckDiagnostics.Empty;
 
     public CustomEqSettings CustomEq { get; init; } = CustomEqSettings.Default;
     public bool HasReceivedHardwareCustomEq { get; init; }
@@ -121,6 +141,7 @@ public sealed record AirPodsDeviceState
     public string? SerialNumber { get; init; }
     public string? AppleModelNumber { get; init; }
     public bool PrimaryBudIsLeft { get; init; } = true;
+    public bool PrimaryBudConfirmedByRolePacket { get; init; }
 
     public DriverIntegrationStatus DriverStatus { get; init; } = DriverIntegrationStatus.NotInstalled;
     public AerisServiceStatus ServiceStatus { get; init; } = AerisServiceStatus.NotInstalled;
