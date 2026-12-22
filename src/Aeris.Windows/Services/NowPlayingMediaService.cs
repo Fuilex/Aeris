@@ -10,7 +10,10 @@ public sealed record NowPlayingInfo(
     string Artist,
     bool IsPlaying,
     bool HasActiveSession,
-    byte[]? ThumbnailBytes)
+    byte[]? ThumbnailBytes,
+    string SourceAppId = "",
+    bool CanNext = false,
+    bool CanPrevious = false)
 {
     public static NowPlayingInfo Empty { get; } = new(string.Empty, string.Empty, false, false, null);
 }
@@ -26,7 +29,10 @@ public static class NowPlayingMediaService
     private const int MaxThumbnailBytes = 6 * 1024 * 1024;
     private const uint MaxArtworkEdgePx = 192;
 
-    public static async Task<NowPlayingInfo> GetCurrentAsync()
+    public static Task<NowPlayingInfo> GetCurrentAsync() =>
+        GetCurrentAsync(preferredSourceAppId: null, privateMode: false);
+
+    public static async Task<NowPlayingInfo> GetCurrentAsync(string? preferredSourceAppId, bool privateMode)
     {
         try
         {
@@ -34,16 +40,32 @@ public static class NowPlayingMediaService
             if (mgr is null)
                 return NowPlayingInfo.Empty;
 
-            var session = PickBestSession(mgr);
+            var session = PickBestSession(mgr, preferredSourceAppId);
             if (session is null)
                 return NowPlayingInfo.Empty;
 
             var playback = session.GetPlaybackInfo();
             bool isPlaying = playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            bool canNext = playback?.Controls?.IsNextEnabled == true;
+            bool canPrev = playback?.Controls?.IsPreviousEnabled == true;
+            string sourceApp = session.SourceAppUserModelId ?? string.Empty;
 
             var props = await session.TryGetMediaPropertiesAsync();
             if (props is null || (string.IsNullOrWhiteSpace(props.Title) && string.IsNullOrWhiteSpace(props.Artist)))
                 return NowPlayingInfo.Empty;
+
+            if (privateMode)
+            {
+                return new NowPlayingInfo(
+                    "Private Mode",
+                    string.Empty,
+                    isPlaying,
+                    true,
+                    null,
+                    sourceApp,
+                    canNext,
+                    canPrev);
+            }
 
             byte[]? thumbBytes = null;
             if (props.Thumbnail is not null)
@@ -56,7 +78,10 @@ public static class NowPlayingMediaService
                 props.Artist?.Trim() ?? string.Empty,
                 isPlaying,
                 true,
-                thumbBytes);
+                thumbBytes,
+                sourceApp,
+                canNext,
+                canPrev);
         }
         catch
         {
@@ -64,35 +89,69 @@ public static class NowPlayingMediaService
         }
     }
 
-    public static async Task<bool> TogglePlayPauseAsync()
+    public static Task<bool> TogglePlayPauseAsync() => TogglePlayPauseAsync(null);
+
+    public static async Task<bool> TogglePlayPauseAsync(string? preferredSourceAppId)
     {
         try
         {
             var mgr = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            if (mgr is null)
-                return false;
-
-            var session = PickBestSession(mgr);
-            if (session is null)
-                return false;
-
-            return await session.TryTogglePlayPauseAsync();
+            var session = mgr is null ? null : PickBestSession(mgr, preferredSourceAppId);
+            return session is not null && await session.TryTogglePlayPauseAsync();
         }
-        catch
+        catch { return false; }
+    }
+
+    public static async Task<bool> NextTrackAsync(string? preferredSourceAppId = null)
+    {
+        try
         {
-            return false;
+            var mgr = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var session = mgr is null ? null : PickBestSession(mgr, preferredSourceAppId);
+            return session is not null && await session.TrySkipNextAsync();
         }
+        catch { return false; }
+    }
+
+    public static async Task<bool> PreviousTrackAsync(string? preferredSourceAppId = null)
+    {
+        try
+        {
+            var mgr = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var session = mgr is null ? null : PickBestSession(mgr, preferredSourceAppId);
+            return session is not null && await session.TrySkipPreviousAsync();
+        }
+        catch { return false; }
+    }
+
+    public static async Task<bool> PauseActiveAsync(string? preferredSourceAppId = null)
+    {
+        try
+        {
+            var mgr = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+            var session = mgr is null ? null : PickBestSession(mgr, preferredSourceAppId);
+            return session is not null && await session.TryPauseAsync();
+        }
+        catch { return false; }
     }
 
     private static GlobalSystemMediaTransportControlsSession? PickBestSession(
-        GlobalSystemMediaTransportControlsSessionManager mgr)
+        GlobalSystemMediaTransportControlsSessionManager mgr,
+        string? preferredSourceAppId)
     {
         try
         {
             var sessions = mgr.GetSessions();
             if (sessions is { Count: > 0 })
             {
-                // Prefer any actively Playing session first
+                if (!string.IsNullOrWhiteSpace(preferredSourceAppId))
+                {
+                    foreach (var s in sessions)
+                    {
+                        if (string.Equals(s.SourceAppUserModelId, preferredSourceAppId, StringComparison.OrdinalIgnoreCase))
+                            return s;
+                    }
+                }
                 foreach (var s in sessions)
                 {
                     if (s.GetPlaybackInfo()?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)

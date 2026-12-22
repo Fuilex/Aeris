@@ -95,6 +95,8 @@ public partial class TrayMenuWindow : Window
         if (!wasVisible)
             Show();
 
+        _ = RefreshMiniPlayerAsync();
+
         // Re-clamp once ActualHeight is finalized after SizeToContent pass
         UpdateLayout();
         WindowBackdropHelper.PositionMenuAtCursor(this, 10);
@@ -267,5 +269,46 @@ public partial class TrayMenuWindow : Window
     {
         Hide();
         ExitRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task RefreshMiniPlayerAsync()
+    {
+        try
+        {
+            var info = await NowPlayingMediaService.GetCurrentAsync();
+            Dispatcher.Invoke(() =>
+            {
+                if (!info.HasActiveSession)
+                {
+                    MiniPlayerSection.Visibility = Visibility.Collapsed;
+                    return;
+                }
+                TxtMiniTrack.Text = info.Title;
+                TxtMiniArtist.Text = info.Artist;
+                BtnMiniPlayPause.Content = info.IsPlaying ? "❚❚" : "▶";
+                BtnMiniPrev.IsEnabled = info.CanPrevious;
+                BtnMiniNext.IsEnabled = info.CanNext;
+                MiniPlayerSection.Visibility = Visibility.Visible;
+            });
+        }
+        catch { }
+    }
+
+    private async void OnMiniPrevClick(object sender, RoutedEventArgs e)
+    {
+        await NowPlayingMediaService.PreviousTrackAsync();
+        await RefreshMiniPlayerAsync();
+    }
+
+    private async void OnMiniPlayPauseClick(object sender, RoutedEventArgs e)
+    {
+        await NowPlayingMediaService.TogglePlayPauseAsync();
+        await RefreshMiniPlayerAsync();
+    }
+
+    private async void OnMiniNextClick(object sender, RoutedEventArgs e)
+    {
+        await NowPlayingMediaService.NextTrackAsync();
+        await RefreshMiniPlayerAsync();
     }
 }

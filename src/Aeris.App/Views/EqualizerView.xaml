@@ -259,6 +259,35 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- A11/A12: Compact Hardware EQ Presets & Hold-to-Compare A/B Row -->
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="12,8" Margin="0,0,0,12">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,7">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="ComboEqPreset" Grid.Column="0" Height="28" SelectionChanged="OnEqPresetSelected" />
+                                <Button x:Name="BtnSaveEqPreset" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Сохранить" FontSize="11.5" Padding="9,5" Click="OnSaveEqPresetClick" />
+                                <Button x:Name="BtnUndoEq" Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Отмена" FontSize="11.5" Padding="9,5" Click="OnUndoEqClick" />
+                            </Grid>
+                            <Button x:Name="BtnHoldCompareEq"
+                                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                                    Content="Удерживайте для сравнения A/B (Рекомендуемый)"
+                                    FontSize="11.5"
+                                    Padding="10,6"
+                                    PreviewMouseLeftButtonDown="OnCompareHoldDown"
+                                    PreviewMouseLeftButtonUp="OnCompareHoldUp"
+                                    MouseLeave="OnCompareMouseLeave"
+                                    LostMouseCapture="OnCompareLostCapture" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- Full-Width Reset Pill Button (matches iOS 27 bottom Reset button) -->
                     <Button x:Name="BtnReset"
                             Height="46"

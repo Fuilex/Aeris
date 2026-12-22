@@ -538,6 +538,92 @@
                                           Click="OnAudioMixerToggled" />
                         </Grid>
                         <StackPanel x:Name="MixerSourcesPanel" Margin="0,2,0,6" />
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- A15 Link Quality & A14 Pre-Call Check -->
+                        <StackPanel Margin="0,6,0,6">
+                            <TextBlock x:Name="TxtLinkQuality" Text="—" FontSize="11.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnPreCallCheck" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Перед звонком" FontSize="11" Padding="6,5.5" Click="OnPreCallCheckClick" />
+                                <Button x:Name="BtnVoiceTestRaw" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Тест Raw (RAM)" FontSize="11" Padding="6,5.5" Click="OnVoiceTestRawClick" />
+                                <Button x:Name="BtnVoiceTestDsp" Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Тест DSP (RAM)" FontSize="11" Padding="6,5.5" Click="OnVoiceTestDspClick" />
+                            </Grid>
+                            <TextBlock x:Name="TxtPreCallResult" Text="" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AccentBrush}" Margin="0,5,0,0" Visibility="Collapsed" />
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- A13 Game / Chat Balance -->
+                        <StackPanel Margin="0,6,0,6">
+                            <Grid>
+                                <TextBlock x:Name="LblGameChatBalance" Text="Баланс Игра / Чат" FontSize="13"
+                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="ValGameChatBalance" Text="Центр" FontSize="11.5"
+                                           HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </Grid>
+                            <Slider x:Name="SliderGameChatBalance" Minimum="-100" Maximum="100" Value="0" Margin="0,4,0,0"
+                                    ValueChanged="OnGameChatBalanceChanged" />
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- A17 Sleep Timer -->
+                        <StackPanel Margin="0,6,0,6">
+                            <Grid Margin="0,0,0,5">
+                                <TextBlock x:Name="LblSleepTimer" Text="Таймер сна" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="ValSleepTimer" Text="Выкл." FontSize="11.5" HorizontalAlignment="Right"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="5" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}" Content="15м" FontSize="11" Padding="4,5" Click="OnSleepTimer15Click" />
+                                <Button Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}" Content="30м" FontSize="11" Padding="4,5" Click="OnSleepTimer30Click" />
+                                <Button Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}" Content="60м" FontSize="11" Padding="4,5" Click="OnSleepTimer60Click" />
+                                <Button x:Name="BtnSleepTimerCancel" Grid.Column="6" Style="{StaticResource AppleSecondaryButtonStyle}" Content="Стоп" FontSize="11" Padding="4,5" Click="OnSleepTimerCancelClick" />
+                            </Grid>
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- A18-A21 Battery Forecast & Usage History + A24 Config Portability -->
+                        <StackPanel Margin="0,6,0,4">
+                            <TextBlock x:Name="TxtBatteryUsageSummary" Text="Прогноз: Собираем данные" FontSize="11.5"
+                                       TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnExportConfig" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Экспорт JSON" FontSize="11" Padding="6,5.5" Click="OnExportConfigClick" />
+                                <Button x:Name="BtnImportConfig" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Импорт JSON" FontSize="11" Padding="6,5.5" Click="OnImportConfigClick" />
+                                <Button x:Name="BtnClearStats" Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Очистить стат." FontSize="11" Padding="6,5.5" Click="OnClearStatsClick" />
+                            </Grid>
+                            <TextBlock x:Name="TxtConfigStatus" Text="" FontSize="11" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AccentBrush}" Margin="0,5,0,0" Visibility="Collapsed" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
@@ -954,6 +1040,19 @@
                                         FontSize="11.5"
                                         Padding="8,7"
                                         Click="OnDevCopyClick" />
+                            </Grid>
+
+                            <!-- A25 Self-Diagnostics & Interactive 0x4B Voice Test -->
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnDevSelfDiag" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Проверить связь" FontSize="11.5" Padding="8,6.5" Click="OnDevSelfDiagClick" />
+                                <Button x:Name="BtnDevConvVoiceTest" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Тест голоса 0x4B" FontSize="11.5" Padding="8,6.5" Click="OnDevConvVoiceTestClick" />
                             </Grid>
 
                             <!-- Refined crimson recovery action pill -->

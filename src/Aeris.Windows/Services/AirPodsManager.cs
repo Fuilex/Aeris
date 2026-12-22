@@ -23,6 +23,20 @@ public sealed class AirPodsManager : IDisposable
     private readonly LowLatencyKeepAliveService _lowLatency = new();
     private readonly AudioDeviceMixerService _deviceMixer = new();
     private readonly MicPipelineService _micPipeline;
+    private readonly EqPresetLibrary _eqLibrary;
+    private readonly EqComparisonController _eqCompare = new();
+    private readonly GameChatBalanceController _gameChatBalance = new();
+    private readonly LinkQualityMonitor _linkQuality = new();
+    private readonly PreCallCheckService _preCallCheck = new();
+    private readonly SleepTimerEngine _sleepTimer = new();
+    private readonly BatteryForecastService _batteryForecast = new();
+    private readonly BatteryAlertEngine _batteryAlerts = new();
+    private readonly ChargingCheckEngine _chargingCheck = new();
+    private readonly UsageHistoryService _usageHistory = new();
+    private readonly SelfDiagnosticsService _selfDiagnostics = new();
+    private AerisIpcServer? _ipcServer;
+    private DateTimeOffset? _lastSeenConnectedUtc;
+    private DateTimeOffset _lastUsageTickUtc = DateTimeOffset.UtcNow;
     private readonly EarDetectionMediaService _mediaService = new();
     private readonly ConversationDuckerService _conversationDucker;
     private readonly StateCoordinator _stateCoordinator = new();
@@ -77,6 +91,14 @@ public sealed class AirPodsManager : IDisposable
     public LowLatencyKeepAliveService LowLatency => _lowLatency;
     public AudioDeviceMixerService DeviceMixer => _deviceMixer;
     public MicPipelineService MicPipeline => _micPipeline;
+    public EqPresetLibrary EqLibrary => _eqLibrary;
+    public EqComparisonController EqCompare => _eqCompare;
+    public GameChatBalanceController GameChatBalance => _gameChatBalance;
+    public SleepTimerEngine SleepTimer => _sleepTimer;
+    public BatteryForecastService BatteryForecast => _batteryForecast;
+    public UsageHistoryService UsageHistory => _usageHistory;
+    public SelfDiagnosticsService SelfDiagnostics => _selfDiagnostics;
+    public DateTimeOffset? LastSeenConnectedUtc => _lastSeenConnectedUtc;
     public string? PreviousPcOutputName => _previousPcOutputName;
     public string? PausedByLongSpeechSessionId => _pausedByLongSpeechSessionId;
 
@@ -98,6 +120,13 @@ public sealed class AirPodsManager : IDisposable
         {
             _settings.ScenarioProfiles = DefaultScenarioDrafts.CreateDrafts(_settings.Language == "en");
         }
+        if (_settings.EqPresets.Count == 0)
+        {
+            _settings.EqPresets = EqPresetLibrary.CreateBuiltInPresets();
+        }
+        _eqLibrary = new EqPresetLibrary(_settings.EqPresets);
+        _batteryForecast.IsEnabled = _settings.BatteryForecastEnabled;
+        _usageHistory.IsEnabled = _settings.UsageHistoryEnabled;
         _assetManager = new DeviceAssetManager();
         _sessionController = new AudioSessionController(_audioService);
         _micPipeline = new MicPipelineService(_aapClient);
@@ -159,6 +188,13 @@ public sealed class AirPodsManager : IDisposable
 
         await RefreshRealDevicesAsync().ConfigureAwait(false);
         _connectionWatchTimer?.Change(TimeSpan.FromMilliseconds(2500), TimeSpan.FromMilliseconds(2500));
+
+        // Start user-SID-scoped local IPC pipe for aeris-cli / Stream Deck / OBS (A23)
+        if (_ipcServer is null)
+        {
+            _ipcServer = new AerisIpcServer(this);
+            _ipcServer.Start();
+        }
 
         // Right after installer starts AerisService, the USB Bluetooth adapter re-enumerates over 1-7 s.
         // Re-check the WinRT Radio handle and device state so first launch from the installer works immediately.
@@ -458,6 +494,7 @@ public sealed class AirPodsManager : IDisposable
         if (justConnected)
         {
             _wasConnected = true;
+            _lastSeenConnectedUtc = DateTimeOffset.UtcNow;
             _otherDeviceToastSnoozeUntilUtc = DateTimeOffset.MinValue;
             SyncStage4AudioServices(primary.BluetoothAddress, nextState);
             DeviceConnected?.Invoke(this, nextState);
@@ -466,6 +503,8 @@ public sealed class AirPodsManager : IDisposable
         {
             _wasConnected = false;
             _lastMediaAssistRecord = null;
+            _eqCompare.AbortOnInterrupt();
+            if (_audioService.IsFindMyPlaying) _audioService.StopFindMyChime();
             if (_state.HeartRateSessionActive || _state.HeartRateBpm.HasValue)
             {
                 UpdateState(_state with
@@ -1173,6 +1212,80 @@ public sealed class AirPodsManager : IDisposable
         if (_holdTransparency.CheckTimeout() is { } expired)
         {
             _ = ApplyHoldTransparencyActionAsync(expired);
+        }
+
+        // Sleep Timer tick (A17)
+        if (_sleepTimer.IsActive)
+        {
+            bool callActive = _aapClient.CallAudioActive || (!IsDemoMode && _audioService.HasActiveVoiceCaptureSession());
+            var stTick = _sleepTimer.Tick(DateTimeOffset.UtcNow, callActive, _state.IsConnected);
+            if (stTick.FadeMultiplier01 is float mult)
+            {
+                int pct = Math.Clamp((int)Math.Round(mult * 100f), 10, 90);
+                _sessionController.ApplyTargetedConversationDuck(ConversationActionMode.DuckMusicOnly, pct, null, null);
+            }
+            if (stTick.ShouldPauseMediaNow)
+            {
+                _ = NowPlayingMediaService.PauseActiveAsync(_settings.PinnedMediaPlayerId);
+            }
+            if (stTick.ShouldRestoreBaselineNow)
+            {
+                _sessionController.RestoreTargetedConversationDucks();
+            }
+        }
+
+        // Power lifecycle laptop battery saver (A26): pause keep-alive on battery outside calls
+        if (!IsDemoMode && _settings.PauseKeepAliveOnLaptopBattery)
+        {
+            var pwr = PowerLifecycleMonitor.Query();
+            bool inCall = _aapClient.CallAudioActive || _audioService.HasActiveVoiceCaptureSession();
+            _lowLatency.SetPowerSuppression((pwr.IsOnBattery && pwr.IsEnergySaverActive) && !inCall);
+        }
+
+        // Local usage history & battery intelligence tick (A18-A21)
+        var nowUtc = DateTimeOffset.UtcNow;
+        double deltaSec = (nowUtc - _lastUsageTickUtc).TotalSeconds;
+        _lastUsageTickUtc = nowUtc;
+        if (_state.IsConnected)
+        {
+            _lastSeenConnectedUtc = nowUtc;
+            var caps = GetHardwareCapabilities();
+            bool worn = _state.EarStateLeft == EarDetectionState.InEar || _state.EarStateRight == EarDetectionState.InEar;
+            bool inCall = _aapClient.CallAudioActive;
+            _usageHistory.RecordTick(DateTimeOffset.Now, deltaSec, worn, isPlayingAudio: worn && !inCall, inCall, _state.EffectiveListeningMode);
+
+            int? activePct = _state.Battery.LowestActivePercent(caps.IsOverEarSingleBattery);
+            if (activePct.HasValue && _state.EffectiveListeningMode.HasValue)
+            {
+                _batteryForecast.AddSample(new BatteryDrainSample(
+                    nowUtc, activePct.Value, _state.EffectiveListeningMode.Value, _state.Battery.Source, IsCharging: false));
+            }
+
+            _batteryAlerts.BudLowThreshold = _settings.LowBatteryThreshold;
+            _batteryAlerts.CaseLowThreshold = _settings.CaseLowBatteryThreshold;
+            var smartAlerts = _batteryAlerts.Evaluate(_state.Battery, caps.IsOverEarSingleBattery, _state.EarStateLeft, _state.EarStateRight, _state.EffectiveMicrophoneMode ?? MicrophoneMode.Automatic, nowUtc);
+            foreach (var alert in smartAlerts)
+            {
+                StatusMessageRequested?.Invoke(this, alert.Message);
+            }
+
+            _chargingCheck.TargetChargePercent = _settings.TargetChargeAlertPercent;
+            var chg = _chargingCheck.Evaluate(_state.Battery, _state.EarStateLeft, _state.EarStateRight, nowUtc);
+            if (chg.SeatingWarningActive && !string.IsNullOrWhiteSpace(chg.SeatingWarningMessage))
+                StatusMessageRequested?.Invoke(this, chg.SeatingWarningMessage);
+            if (chg.TargetChargeReached && !string.IsNullOrWhiteSpace(chg.TargetChargeMessage))
+                StatusMessageRequested?.Invoke(this, chg.TargetChargeMessage);
+
+            // Optional sanitized OBS text file export (A23)
+            if (!string.IsNullOrWhiteSpace(_settings.ObsStatusExportPath))
+            {
+                try
+                {
+                    string obsText = AerisIpcProtocol.FormatObsStatusText(_state, _volumeState.IsMuted, new ObsExportOptions());
+                    File.WriteAllText(_settings.ObsStatusExportPath, obsText);
+                }
+                catch { }
+            }
         }
 
         // Evaluate local scriptless rules (A05)
@@ -1934,9 +2047,120 @@ public sealed class AirPodsManager : IDisposable
     }
 
     public bool IsFindMyPlaying => _audioService.IsFindMyPlaying;
+
+    /// <summary>
+    /// Safe Find My Nearby chime playback (A22): strictly refuses playback if the target bud is InEar or Unknown.
+    /// </summary>
+    public async Task<(bool Started, string Message)> TryStartSafeFindMySoundAsync(FindMyChannel channel)
+    {
+        var caps = GetHardwareCapabilities();
+        var target = channel switch
+        {
+            FindMyChannel.Left => FindMyChannelTarget.Left,
+            FindMyChannel.Right => FindMyChannelTarget.Right,
+            _ => FindMyChannelTarget.Both
+        };
+        var safety = FindMySafetyGuard.Evaluate(
+            _state.IsConnected,
+            caps.IsOverEarSingleBattery,
+            _state.EarStateLeft,
+            _state.EarStateRight,
+            target,
+            isEnglish: _settings.Language == "en");
+
+        if (!safety.Allowed)
+            return (false, safety.UserMessage);
+
+        if (!IsDemoMode)
+            await _audioService.PlayFindMyChimeAsync(channel).ConfigureAwait(false);
+        return (true, string.Empty);
+    }
+
     public Task StartFindMySoundAsync(FindMyChannel channel) =>
-        IsDemoMode ? Task.CompletedTask : _audioService.PlayFindMyChimeAsync(channel);
+        TryStartSafeFindMySoundAsync(channel);
+
     public void StopFindMySound() => _audioService.StopFindMyChime();
+
+    // ---- Stage 6 (A11-A26) Orchestration Helpers ----
+
+    public async Task<bool> ApplyEqPresetByNameAsync(string presetName)
+    {
+        var preset = _eqLibrary.All.FirstOrDefault(p =>
+            string.Equals(p.Name, presetName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(p.Id, presetName, StringComparison.OrdinalIgnoreCase));
+        if (preset is null) return false;
+        _eqLibrary.PushUndo(_state.CustomEq);
+        return await SetCustomEqAsync(preset.ToSettings()).ConfigureAwait(false);
+    }
+
+    public EqPreset SaveCurrentEqAsPreset(string name)
+    {
+        var saved = _eqLibrary.SavePreset(name, _state.CustomEq, _state.HardwareModel != AirPodsModel.Unknown ? _state.HardwareModel : _state.ResolvedModel);
+        _settings.EqPresets = _eqLibrary.All.ToList();
+        SaveSettings();
+        return saved;
+    }
+
+    public async Task<bool> UndoLastEqChangeAsync()
+    {
+        var prev = _eqLibrary.PopUndo();
+        if (prev is null) return false;
+        return await SetCustomEqAsync(prev).ConfigureAwait(false);
+    }
+
+    public void ApplyGameChatBalance(float balanceMinus1ToPlus1)
+    {
+        _gameChatBalance.IsEnabled = MathF.Abs(balanceMinus1ToPlus1) > 0.02f;
+        _gameChatBalance.SetBalance(balanceMinus1ToPlus1);
+        if (IsDemoMode) return;
+
+        var sessions = _sessionController.GetActiveSessions();
+        var plan = _gameChatBalance.ComputePlan(sessions.Select(s => (s.AppId, s.Volume01)).ToList());
+        foreach (var item in plan)
+            _sessionController.SetAppVolume(item.AppId, item.TargetVolume01);
+    }
+
+    public LinkQualitySnapshot GetLinkQualitySnapshot() =>
+        _linkQuality.Inspect(_audioService.ActiveEndpointId, _audioService.ActiveEndpointName, _micPipeline.GetSnapshot(), _state.IsConnected);
+
+    public PreCallCheckReport GetPreCallCheckReport() =>
+        _preCallCheck.Inspect(_audioService, GetCurrentMicRouteDecision(), _micPipeline.GetSnapshot(), GetLinkQualitySnapshot(), _state.IsConnected);
+
+    public Task<(bool Ok, string Message)> RunInMemoryVoiceTestAsync(bool applyDsp, CancellationToken ct = default)
+    {
+        var pair = GetActivePairSettings();
+        return _preCallCheck.RunInMemoryVoiceCheckAsync(pair.ExternalMicDeviceId, _audioService.ActiveEndpointId, _micPipeline, applyDsp, ct);
+    }
+
+    public SelfDiagnosticReport RunSelfDiagnostics() =>
+        _selfDiagnostics.RunChecks(_state, GetServiceDiagnostics(), GetLinkQualitySnapshot(), GetCurrentMicRouteDecision(), _micPipeline.GetSnapshot());
+
+    public BatteryForecastResult GetBatteryForecast()
+    {
+        var caps = GetHardwareCapabilities();
+        int pct = _state.Battery.LowestActivePercent(caps.IsOverEarSingleBattery) ?? 0;
+        var mode = _state.EffectiveListeningMode ?? ListeningMode.Off;
+        return _batteryForecast.Estimate(pct, mode);
+    }
+
+    public string ExportSanitizedConfigJson() =>
+        ConfigPortabilityService.ExportSanitizedJson(_settings, _eqLibrary.All);
+
+    public bool TryImportSanitizedConfigJson(string json, out string? error)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+            map["AirPods Pair #1"] = _state.BluetoothAddress;
+
+        if (!ConfigPortabilityService.TryApplyImport(json, _settings, map, out _, out var importedPresets, out error))
+            return false;
+
+        foreach (var p in importedPresets)
+            _eqLibrary.SavePreset(p.Name, p.ToSettings(), p.ModelScope, p.Id);
+        _settings.EqPresets = _eqLibrary.All.ToList();
+        SaveSettings();
+        return true;
+    }
 
     public DeviceCapabilities GetHardwareCapabilities() =>
         DeviceCapabilitiesService.ResolveHardwareCapabilities(_state.HardwareModel, _state.ResolvedModel);
@@ -2294,6 +2518,7 @@ public sealed class AirPodsManager : IDisposable
         _connectionWatchTimer?.Dispose();
         _automationTimer.Dispose();
         _sessionController.RestoreTargetedConversationDucks();
+        _ipcServer?.Dispose();
         _lowLatency.Dispose();
         _deviceMixer.Dispose();
         _micPipeline.Dispose();

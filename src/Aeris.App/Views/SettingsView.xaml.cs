@@ -1057,9 +1057,14 @@ public partial class SettingsView : UserControl
             UpdateFindMyButtons();
             return;
         }
-        var task = _manager.StartFindMySoundAsync(channel);
-        UpdateFindMyButtons();
-        await task;
+        var (started, safetyMsg) = await _manager.TryStartSafeFindMySoundAsync(channel);
+        if (!started && !string.IsNullOrWhiteSpace(safetyMsg))
+        {
+            TxtDevFeedback.Text = safetyMsg;
+            TxtDevFeedback.Visibility = Visibility.Visible;
+            TxtPreCallResult.Text = safetyMsg;
+            TxtPreCallResult.Visibility = Visibility.Visible;
+        }
         UpdateFindMyButtons();
     }
 
@@ -1362,6 +1367,171 @@ public partial class SettingsView : UserControl
             (string.IsNullOrWhiteSpace(route.WarningReason) ? string.Empty : $"\n{route.WarningReason}");
 
         RebuildMixerSourcesPanel(pair, en);
+        RefreshStage6ToolsSection(en);
+    }
+
+    private void RefreshStage6ToolsSection(bool en)
+    {
+        if (_manager is null) return;
+        var link = _manager.GetLinkQualitySnapshot();
+        TxtLinkQuality.Text = en
+            ? $"Link: {link.ActiveAudioPath} • {(link.SampleRateHz > 0 ? $"{link.SampleRateHz} Hz {link.Channels}ch" : "—")} • Codec: {link.CodecStatus}"
+            : $"Связь: {link.ActiveAudioPath} • {(link.SampleRateHz > 0 ? $"{link.SampleRateHz} Гц {link.Channels}к" : "—")} • Кодек: {link.CodecStatus}";
+
+        BtnPreCallCheck.Content = en ? "Pre-Call Check" : "Перед звонком";
+        BtnVoiceTestRaw.Content = en ? "Test Raw (RAM)" : "Тест Raw (RAM)";
+        BtnVoiceTestDsp.Content = en ? "Test DSP (RAM)" : "Тест DSP (RAM)";
+        LblGameChatBalance.Text = en ? "Game / Chat Balance" : "Баланс Игра / Чат";
+        LblSleepTimer.Text = en ? "Sleep Timer" : "Таймер сна";
+        BtnSleepTimerCancel.Content = en ? "Stop" : "Стоп";
+        BtnExportConfig.Content = en ? "Export JSON" : "Экспорт JSON";
+        BtnImportConfig.Content = en ? "Import JSON" : "Импорт JSON";
+        BtnClearStats.Content = en ? "Clear Stats" : "Очистить стат.";
+        BtnDevSelfDiag.Content = en ? "Check Connection" : "Проверить связь";
+        BtnDevConvVoiceTest.Content = en ? "Test Voice 0x4B" : "Тест голоса 0x4B";
+
+        var st = _manager.SleepTimer;
+        ValSleepTimer.Text = st.IsActive && st.EndAtUtc.HasValue
+            ? $"{Math.Max(1, (int)Math.Ceiling((st.EndAtUtc.Value - DateTimeOffset.UtcNow).TotalMinutes))}m"
+            : (en ? "Off" : "Выкл.");
+
+        var fc = _manager.GetBatteryForecast();
+        var recent = _manager.UsageHistory.GetRecentDays(1).FirstOrDefault();
+        int wearMin = recent is not null ? (int)Math.Round(recent.WearSeconds / 60.0) : 0;
+        string lastSeen = _manager.LastSeenConnectedUtc.HasValue
+            ? _manager.LastSeenConnectedUtc.Value.ToLocalTime().ToString("HH:mm")
+            : "—";
+        TxtBatteryUsageSummary.Text = en
+            ? $"Forecast: {fc.StatusText} • Today wear: {wearMin}m • Last seen: {lastSeen}"
+            : $"Прогноз: {fc.StatusText} • Ношение сегодня: {wearMin} мин • Посл. связь: {lastSeen}";
+    }
+
+    private void OnPreCallCheckClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        var rep = _manager.GetPreCallCheckReport();
+        TxtPreCallResult.Text = $"{rep.SummaryStatus} | Out: {rep.OutputEndpoint} | In: {rep.InputRoute} | DSP: {rep.ActiveDspChain}";
+        TxtPreCallResult.Visibility = Visibility.Visible;
+    }
+
+    private async void OnVoiceTestRawClick(object sender, RoutedEventArgs e) => await RunVoiceTestUiAsync(applyDsp: false);
+    private async void OnVoiceTestDspClick(object sender, RoutedEventArgs e) => await RunVoiceTestUiAsync(applyDsp: true);
+
+    private async Task RunVoiceTestUiAsync(bool applyDsp)
+    {
+        if (_manager is null) return;
+        BtnVoiceTestRaw.IsEnabled = false;
+        BtnVoiceTestDsp.IsEnabled = false;
+        TxtPreCallResult.Text = Loc.Current.IsEn ? "Recording 1.5s into RAM (never saved to disk)..." : "Запись 1.5с в RAM (на диск не сохраняется)...";
+        TxtPreCallResult.Visibility = Visibility.Visible;
+        try
+        {
+            var (_, msg) = await _manager.RunInMemoryVoiceTestAsync(applyDsp);
+            TxtPreCallResult.Text = msg;
+        }
+        finally
+        {
+            BtnVoiceTestRaw.IsEnabled = true;
+            BtnVoiceTestDsp.IsEnabled = true;
+        }
+    }
+
+    private void OnGameChatBalanceChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isLoading || _manager is null) return;
+        int v = (int)Math.Round(e.NewValue);
+        bool en = Loc.Current.IsEn;
+        ValGameChatBalance.Text = Math.Abs(v) < 4
+            ? (en ? "Center" : "Центр")
+            : v < 0 ? $"{(en ? "Game" : "Игра")} {Math.Abs(v)}%" : $"{(en ? "Chat" : "Чат")} {v}%";
+        _manager.ApplyGameChatBalance(v / 100f);
+    }
+
+    private void OnSleepTimer15Click(object sender, RoutedEventArgs e) => StartSleepTimerMinutes(15);
+    private void OnSleepTimer30Click(object sender, RoutedEventArgs e) => StartSleepTimerMinutes(30);
+    private void OnSleepTimer60Click(object sender, RoutedEventArgs e) => StartSleepTimerMinutes(60);
+
+    private void StartSleepTimerMinutes(int min)
+    {
+        if (_manager is null) return;
+        _manager.SleepTimer.StartMinutes(min, DateTimeOffset.UtcNow);
+        RefreshStage6ToolsSection(Loc.Current.IsEn);
+    }
+
+    private void OnSleepTimerCancelClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        if (_manager.SleepTimer.Cancel())
+            _manager.SessionController.RestoreTargetedConversationDucks();
+        RefreshStage6ToolsSection(Loc.Current.IsEn);
+    }
+
+    private void OnExportConfigClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        try
+        {
+            string json = _manager.ExportSanitizedConfigJson();
+            Clipboard.SetText(json);
+            TxtConfigStatus.Text = Loc.Current.IsEn
+                ? "Sanitized config JSON copied to clipboard (MACs, serials, keys, HR excluded)."
+                : "Обезличенный JSON конфига скопирован в буфер (MAC, серийники, ключи и пульс исключены).";
+            TxtConfigStatus.Visibility = Visibility.Visible;
+        }
+        catch { }
+    }
+
+    private void OnImportConfigClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        try
+        {
+            string json = Clipboard.ContainsText() ? Clipboard.GetText() : string.Empty;
+            if (_manager.TryImportSanitizedConfigJson(json, out string? err))
+            {
+                TxtConfigStatus.Text = Loc.Current.IsEn
+                    ? "Imported config from clipboard cleanly (previous config backed up)."
+                    : "Конфиг из буфера успешно импортирован (создан резервный снимок).";
+                RefreshUI();
+            }
+            else
+            {
+                TxtConfigStatus.Text = err ?? "Invalid JSON in clipboard.";
+            }
+            TxtConfigStatus.Visibility = Visibility.Visible;
+        }
+        catch { }
+    }
+
+    private void OnClearStatsClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        _manager.BatteryForecast.ClearHistory();
+        _manager.UsageHistory.ClearAll();
+        TxtConfigStatus.Text = Loc.Current.IsEn ? "Local forecast and usage history cleared." : "Локальный прогноз и история очищены.";
+        TxtConfigStatus.Visibility = Visibility.Visible;
+        RefreshStage6ToolsSection(Loc.Current.IsEn);
+    }
+
+    private void OnDevSelfDiagClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        var report = _manager.RunSelfDiagnostics();
+        try { Clipboard.SetText(report.SanitizedPlainText); } catch { }
+        TxtDevFeedback.Text = report.SanitizedPlainText;
+        TxtDevFeedback.Visibility = Visibility.Visible;
+    }
+
+    private async void OnDevConvVoiceTestClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        bool en = Loc.Current.IsEn;
+        _manager.SelfDiagnostics.BeginConversationVoiceTest(_manager.CurrentState.ConversationDiagnostics);
+        TxtDevFeedback.Text = en ? "Say a few words now... checking live 0x4B packets (5s)." : "Скажите пару слов... проверяю пакеты 0x4B (5с).";
+        TxtDevFeedback.Visibility = Visibility.Visible;
+        await Task.Delay(5000);
+        var (_, msg) = _manager.SelfDiagnostics.EvaluateConversationVoiceTest(_manager.CurrentState, en);
+        TxtDevFeedback.Text = msg;
     }
 
     private void RebuildMixerSourcesPanel(PairProfileSettings pair, bool en)

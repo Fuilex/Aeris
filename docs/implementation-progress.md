@@ -59,5 +59,12 @@
   - Implemented `UpdateVerificationService` with Stable/Beta channel filtering, SHA-256 checksum parsing & constant-time validation, service protocol compatibility (`0x28`), and active-call install deferral, wired into `SettingsView` (`W21`).
   - Added validated Ukrainian (`uk.json`) and German (`de.json`) locale packs alongside `ru.json` & `en.json` (`W22`).
   - **Verification:** `dotnet test` → **83/83 passed**; `Aeris.App` Release x64 build verified.
-- **Next concrete step:** Execute Stage 6 (`A11–A26`): EQ preset library & hold A/B comparison, Game/Chat balance, Pre-Call Check, Link Quality monitor, Tray Mini-Player, Sleep Timer, Battery Forecast/Alerts/Charging Check/Usage History, Find My safety guard, `aeris-cli` + SID-scoped IPC & OBS export, Config export/import, Self-Diagnostics + interactive `0x4B` test, and Power lifecycle optimization.
+- **Stage 6 (`A11–A26` Completed — automated tests + Release builds of `Aeris.Cli` and `Aeris.App` verified):**
+  - Implemented per-model `EqPresetLibrary` (`0..100` native units, CRUD, favorites, undo, `EqRateLimitedDispatcher`) + `EqComparisonController` Hold-to-Compare A/B wired into `EqualizerView` (`A11–A12`).
+  - Implemented `GameChatBalanceController` (attenuates non-favored group relative to baseline without boosting, avoids double-ducking) (`A13`), `PreCallCheckService` (with zero-disk in-memory Raw vs DSP voice preview + immediate `Array.Clear`) (`A14`), and honest `LinkQualityMonitor` (`A15`).
+  - Extended `NowPlayingMediaService` & `TrayMenuWindow` with compact GSMTC Mini-Player (Prev/Play-Pause/Next, pinned player, private mode) (`A16`) and implemented `SleepTimerEngine` (15/30/45/60m + End-of-Track + smooth fade & baseline restore) (`A17`).
+  - Implemented `BatteryForecastService` (`A18`), `BatteryAlertEngine` (`A19`), `ChargingCheckEngine` (`A20`), `UsageHistoryService` (`A21`), and hearing-protection `FindMySafetyGuard` (blocks `InEar` & `Unknown`) (`A22`).
+  - Built `src/Aeris.Cli` (`aeris-cli.exe`) + user-SID-scoped `AerisIpcServer` (`Aeris.Ipc.<SID>`, JSON schema v1, sanitized OBS export) (`A23`), sanitized `ConfigPortabilityService` (`A24`), structured `SelfDiagnosticsService` + interactive `0x4B` voice test (`A25`), and `PowerLifecycleMonitor` laptop battery-saver support (`A26`).
+  - **Verification:** `dotnet test` → **90/90 passed**; `Aeris.Cli` and `Aeris.App` Release x64 builds verified.
+- **Next concrete step:** Execute Stage 7 (`X01–X05` flag-gated experimental prototypes, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`, `build.ps1` updates, full Release x64 + `dist\Aeris-Setup.exe` build, SHA-256 verification, and final report + 5-minute owner guide).
 

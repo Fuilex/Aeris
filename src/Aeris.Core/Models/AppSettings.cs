@@ -182,6 +182,20 @@ public sealed class AppSettings
     public int HoldTransparencyQuickSeconds { get; set; } = 15;
     public HotkeySettings Hotkeys { get; set; } = new();
 
+    // Stage 6 (A11-A26) persisted user preferences
+    public List<Services.EqPreset> EqPresets { get; set; } = [];
+    public bool BatteryForecastEnabled { get; set; } = true;
+    public bool UsageHistoryEnabled { get; set; } = true;
+    public bool PauseKeepAliveOnLaptopBattery { get; set; } = true;
+    public bool PrivateMiniPlayerMode { get; set; } = false;
+    public string? PinnedMediaPlayerId { get; set; }
+    public int CaseLowBatteryThreshold { get; set; } = 15;
+    public int? TargetChargeAlertPercent { get; set; }
+    public string? ObsStatusExportPath { get; set; }
+
+    // Stage 7 (X01-X05) explicit opt-in experimental flag (OFF by default)
+    public bool ExperimentalFeaturesEnabled { get; set; } = false;
+
     public PairProfileSettings GetOrCreatePairSettings(string? bluetoothAddress)
     {
         string key = NormalizePairKey(bluetoothAddress);
