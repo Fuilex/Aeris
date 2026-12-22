@@ -15,6 +15,7 @@ TestResults/
 # Aeris build & release outputs
 .build/
 dist/
+local-assets/
 *.msi
 *.wixpdb
 

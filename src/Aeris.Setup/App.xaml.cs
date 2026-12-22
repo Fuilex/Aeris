@@ -47,7 +47,12 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var win = new MainWindow(isUninstall);
+        string? framesDir = null;
+        int framesIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--frames-dir", StringComparison.OrdinalIgnoreCase));
+        if (framesIdx >= 0 && framesIdx + 1 < e.Args.Length)
+            framesDir = e.Args[framesIdx + 1];
+
+        var win = new MainWindow(isUninstall, framesDir);
         MainWindow = win;
         win.Show();
     }

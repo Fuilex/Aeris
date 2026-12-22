@@ -8,7 +8,8 @@
 [CmdletBinding()]
 param(
     [switch]$SkipTests,
-    [switch]$SkipInstaller
+    [switch]$SkipInstaller,
+    [switch]$IncludePreviewFrames
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,6 +100,31 @@ if (-not $SkipInstaller) {
 
     Copy-Item -Recurse -Force (Join-Path $appStage '*') $payloadRoot
     Copy-Item -Force (Join-Path $cliStage 'aeris-cli.exe') $payloadRoot
+
+    # Optional local preview case-animation frames (excluded from public builds unless -IncludePreviewFrames is specified)
+    $previewZip = Join-Path $stageDir 'case_open_preview.zip'
+    if ($IncludePreviewFrames) {
+        $localFramesSrc = Join-Path $root 'local-assets\CaseAnimation\Frames'
+        if (Test-Path (Join-Path $localFramesSrc 'Open\000.png')) {
+            $dstFrames = Join-Path $payloadRoot 'Assets\CaseAnimation\Frames'
+            New-Item -ItemType Directory -Force -Path $dstFrames | Out-Null
+            Copy-Item -Recurse -Force (Join-Path $localFramesSrc '*') $dstFrames
+            Write-Host "Included local preview case-animation frames into payload ($dstFrames)" -ForegroundColor Yellow
+
+            # Pack short Open/000..077 preview zip for Setup Step 0
+            $shortStage = Join-Path $stageDir 'setup_open_short'
+            New-Item -ItemType Directory -Force -Path $shortStage | Out-Null
+            for ($i = 0; $i -le 77; $i++) {
+                $f = Join-Path $localFramesSrc ("Open\{0:D3}.png" -f $i)
+                if (Test-Path $f) { Copy-Item -Force $f (Join-Path $shortStage ("{0:D3}.png" -f $i)) }
+            }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            if (Test-Path $previewZip) { Remove-Item -Force $previewZip }
+            [System.IO.Compression.ZipFile]::CreateFromDirectory($shortStage, $previewZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+        } else {
+            Write-Host "Warning: -IncludePreviewFrames set, but $localFramesSrc\Open\000.png was not found." -ForegroundColor Yellow
+        }
+    }
     $payloadSvc = Join-Path $payloadRoot 'service'
     New-Item -ItemType Directory -Force -Path $payloadSvc | Out-Null
     Copy-Item -Recurse -Force (Join-Path $svcStage '*') $payloadSvc
@@ -121,7 +147,8 @@ if (-not $SkipInstaller) {
 
     Write-Host '=== 5. Building Liquid Glass single-file dist\Aeris-Setup.exe ===' -ForegroundColor Cyan
     $setupOut = Join-Path $stageDir 'setup_out'
-    dotnet publish src\Aeris.Setup\Aeris.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $setupOut --nologo
+    $includeAnimProp = if ($IncludePreviewFrames) { 'true' } else { 'false' }
+    dotnet publish src\Aeris.Setup\Aeris.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:IncludeLocalCaseAnimation=$includeAnimProp -p:DebugType=None -p:DebugSymbols=false -o $setupOut --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Failed to build Aeris.Setup.' }
 
     $distDir = Join-Path $root 'dist'

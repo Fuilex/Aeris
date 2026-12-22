@@ -69,11 +69,11 @@ public static class SetupBackdropAndTheme
             var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromRgb(0x0B, 0x0C, 0x10), 0.0),
-                    new(Color.FromRgb(0x08, 0x09, 0x0D), 0.55),
-                    new(Color.FromRgb(0x06, 0x07, 0x0A), 1.0)
+                    new(Color.FromRgb(0x24, 0x26, 0x2B), 0.0),
+                    new(Color.FromRgb(0x18, 0x1A, 0x1E), 0.55),
+                    new(Color.FromRgb(0x11, 0x12, 0x15), 1.0)
                 },
-                new Point(0, 0), new Point(0, 1));
+                new Point(0.5, 0), new Point(0.5, 1));
             tint.Freeze();
             res["WindowTintBrush"] = tint;
 
@@ -82,7 +82,7 @@ public static class SetupBackdropAndTheme
             SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x11, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0xF5, 0xF5, 0xF7));
+            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0xF7, 0xFA, 0xFF));
             SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x9A, 0x9A, 0xA4));
             SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x68, 0x68, 0x72));
             SetBrush(res, "DividerBrush", Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
@@ -102,10 +102,10 @@ public static class SetupBackdropAndTheme
             var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromRgb(0xF7, 0xF8, 0xFA), 0.0),
-                    new(Color.FromRgb(0xF0, 0xF2, 0xF6), 1.0)
+                    new(Color.FromRgb(0xEA, 0xED, 0xF2), 0.0),
+                    new(Color.FromRgb(0xDC, 0xE1, 0xE9), 1.0)
                 },
-                new Point(0, 0), new Point(0, 1));
+                new Point(0.5, 0), new Point(0.5, 1));
             tint.Freeze();
             res["WindowTintBrush"] = tint;
 

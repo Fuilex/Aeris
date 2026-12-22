@@ -330,14 +330,24 @@ public sealed class Loc : INotifyPropertyChanged
     // Onboarding / Welcome Experience
     public string WelcomeSkip => T("Пропустить", "Skip");
     public string WelcomeNext => T("Далее", "Continue");
+    public string WelcomeBegin => T("Начать", "Get Started");
     public string WelcomeStart => T("Начать работу", "Get Started");
     public string WelcomeReplayButton => T("Показать приветствие", "Replay Welcome Tour");
 
     public string WelcomeStep1Badge => T("НОВОЕ ПОКОЛЕНИЕ ДЛЯ WINDOWS 11", "DESIGNED FOR WINDOWS 11");
     public string WelcomeStep1Title => T("Добро пожаловать в Aeris", "Welcome to Aeris");
     public string WelcomeStep1Body => T(
-        "Нативное управление AirPods на Windows 11. Выберите тему и стиль интерфейса — всё можно изменить позже.",
-        "Native AirPods control for Windows 11. Choose your look and background style — you can adjust anytime.");
+        "Управляйте AirPods прямо из Windows.",
+        "Control your AirPods right from Windows.");
+    public string WelcomeModePreviewBadge => T(
+        "Предпросмотр • Наушники не подключены",
+        "Preview • No AirPods connected");
+    public string WelcomeModeLiveBadge(string deviceName) => T(
+        $"Реальное управление • {deviceName}",
+        $"Live control • {deviceName}");
+    public string WelcomeNoModesNotice(string modelName) => T(
+        $"{modelName}: режимы шумоподавления не поддерживаются этой моделью",
+        $"{modelName}: noise control modes are not supported on this model");
 
     public string WelcomeStep2Title => T("Управление звуком", "Sound Control");
     public string WelcomeStep2Body => T(

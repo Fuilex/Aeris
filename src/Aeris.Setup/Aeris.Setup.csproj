@@ -32,4 +32,9 @@
   <ItemGroup Condition="Exists('..\..\.build\stage\payload.zip')">
     <EmbeddedResource Include="..\..\.build\stage\payload.zip" LogicalName="Aeris.Setup.payload.zip" />
   </ItemGroup>
+
+  <!-- Local preview Open/000..077 frames: ONLY embedded when explicitly opted in via -p:IncludeLocalCaseAnimation=true -->
+  <ItemGroup Condition="'$(IncludeLocalCaseAnimation)' == 'true' and Exists('..\..\.build\stage\case_open_preview.zip')">
+    <EmbeddedResource Include="..\..\.build\stage\case_open_preview.zip" LogicalName="Aeris.Setup.case_open_preview.zip" />
+  </ItemGroup>
 </Project>

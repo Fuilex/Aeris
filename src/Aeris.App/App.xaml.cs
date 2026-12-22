@@ -35,6 +35,8 @@ public partial class App : Application
     private WelcomeWindow? _welcomeWindow;
     private HwndSource? _hwndSource;
     private Mutex? _singleInstanceMutex;
+    private string? _explicitFramesDir;
+    private bool _launchedFromSetup;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -83,6 +85,10 @@ public partial class App : Application
         bool forceWelcomeArg = e.Args.Any(a =>
             string.Equals(a, "--welcome", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "--onboarding", StringComparison.OrdinalIgnoreCase));
+        _launchedFromSetup = e.Args.Any(a => string.Equals(a, "--from-setup", StringComparison.OrdinalIgnoreCase));
+        int framesIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--frames-dir", StringComparison.OrdinalIgnoreCase));
+        if (framesIdx >= 0 && framesIdx + 1 < e.Args.Length)
+            _explicitFramesDir = e.Args[framesIdx + 1];
 
         _showInstanceMessage = RegisterWindowMessageW(isDemo ? "Aeris.ShowExistingDemo" : "Aeris.ShowExistingInstance");
 
@@ -122,7 +128,10 @@ public partial class App : Application
         _tray = new TrayIconManager();
         _hotkeys = new GlobalHotkeyService();
 
-        _popupWindow = new ConnectionPopupWindow();
+        _popupWindow = new ConnectionPopupWindow
+        {
+            ExplicitFramesDir = _explicitFramesDir
+        };
         _popupWindow.OpenMainRequested += (_, _) => _mainWindow?.ShowFromTrayAnimated();
         _popupWindow.ConnectToPcRequested += async (_, _) => await HandleConnectFromOtherDeviceToastAsync();
         _popupWindow.OtherDeviceDismissed += (_, _) => _manager?.SnoozeOtherDeviceNotification(TimeSpan.FromMinutes(10));
@@ -212,7 +221,8 @@ public partial class App : Application
         bool shouldShowWelcome = forceWelcomeArg || (!isDemo && !startMinimizedArg && !_manager.Settings.HasCompletedOnboarding);
         if (shouldShowWelcome)
         {
-            ShowWelcomeWindow();
+            ShowWelcomeWindow(startFromOpenCase: _launchedFromSetup);
+            _launchedFromSetup = false;
             return;
         }
 
@@ -225,7 +235,9 @@ public partial class App : Application
         }
     }
 
-    private void ShowWelcomeWindow()
+    private void ShowWelcomeWindow() => ShowWelcomeWindow(startFromOpenCase: false);
+
+    private void ShowWelcomeWindow(bool startFromOpenCase)
     {
         if (_manager is null || _mainWindow is null) return;
         if (_welcomeWindow is { IsVisible: true })
@@ -234,13 +246,17 @@ public partial class App : Application
             return;
         }
 
-        _welcomeWindow = new WelcomeWindow(_manager, async () =>
-        {
-            _welcomeWindow = null;
-            await _manager.RefreshRealDevicesAsync();
-            _mainWindow.ApplyCurrentThemeAndBackdrop();
-            _mainWindow.ShowFromTrayAnimated();
-        });
+        _welcomeWindow = new WelcomeWindow(
+            _manager,
+            async () =>
+            {
+                _welcomeWindow = null;
+                await _manager.RefreshRealDevicesAsync();
+                _mainWindow.ApplyCurrentThemeAndBackdrop();
+                _mainWindow.ShowFromTrayAnimated();
+            },
+            startFromOpenCase: startFromOpenCase,
+            explicitFramesDir: _explicitFramesDir);
         _welcomeWindow.Show();
         _welcomeWindow.Activate();
     }

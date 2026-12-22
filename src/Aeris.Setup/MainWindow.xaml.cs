@@ -12,6 +12,8 @@ public partial class MainWindow : Window
     private static readonly BitmapCache SlideCache = new(1.0);
 
     private readonly bool _isUninstallMode;
+    private readonly string? _explicitFramesDir;
+    private readonly SetupFramePlayer _heroFramePlayer = new();
     private readonly SpringValue _windowScale = new(0.96, 0.92, 0.24);
     private readonly SpringValue _windowOpacity = new(0.0, 1.0, 0.18);
     private readonly SpringValue _stepProgress = new(0.0, 0.94, 0.30);
@@ -34,10 +36,11 @@ public partial class MainWindow : Window
     private bool _isBusy;
     private InstallResult? _installResult;
 
-    public MainWindow(bool isUninstallMode = false)
+    public MainWindow(bool isUninstallMode = false, string? explicitFramesDir = null)
     {
         InitializeComponent();
         _isUninstallMode = isUninstallMode;
+        _explicitFramesDir = explicitFramesDir;
         _isEnglish = !CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("ru", StringComparison.OrdinalIgnoreCase);
         _isDark = !SetupBackdropAndTheme.IsSystemLightTheme();
 
@@ -88,7 +91,25 @@ public partial class MainWindow : Window
                 _windowScale.SnapTo(1.0);
                 _windowOpacity.SnapTo(1.0);
             }
+
+            if (!_isUninstallMode)
+            {
+                _heroFramePlayer.TryStartOpenSequence(
+                    SetupHeroImage,
+                    _explicitFramesDir,
+                    reduceMotion: SpringTicker.ReduceMotion,
+                    stopFrame: 77);
+            }
         };
+        Closed += (_, _) => _heroFramePlayer.Dispose();
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Minimized)
+            _heroFramePlayer.Pause();
+        else if (_currentStep == 0 && !_isUninstallMode)
+            _heroFramePlayer.Resume();
     }
 
     private string T(string ru, string en) => _isEnglish ? en : ru;
@@ -208,6 +229,8 @@ public partial class MainWindow : Window
         int prev = _currentStep;
         int clamped = Math.Clamp(step, 0, TotalSteps - 1);
         _currentStep = clamped;
+        if (_currentStep != 0)
+            _heroFramePlayer.Stop();
         RefreshNavButtons();
 
         bool showNav = _currentStep < 3;
@@ -292,7 +315,7 @@ public partial class MainWindow : Window
     {
         Title = _isUninstallMode
             ? T("Aeris — Удаление", "Aeris — Uninstall")
-            : T("Aeris 2.3 — Установка", "Aeris 2.3 — Setup");
+            : T("Aeris 3.0 — Установка", "Aeris 3.0 — Setup");
         TxtLangCode.Text = _isEnglish ? "RU" : "EN";
 
         TxtWelcomeTitle.Text = T("Добро пожаловать в Aeris", "Welcome to Aeris");
@@ -542,7 +565,16 @@ public partial class MainWindow : Window
         }
 
         string dir = string.IsNullOrWhiteSpace(TxtInstallDir.Text) ? SetupEngine.GetDefaultInstallDir() : TxtInstallDir.Text.Trim();
-        SetupEngine.LaunchAerisDeElevated(dir);
+        // If Step 0 already played the open-case animation, tell Aeris WelcomeWindow to start from open case (frame 077)
+        // so the user doesn't watch the lid open twice in a row!
+        string launchArgs = _heroFramePlayer.HasFrames ? "--from-setup" : string.Empty;
+        if (!string.IsNullOrWhiteSpace(_explicitFramesDir))
+        {
+            launchArgs = string.IsNullOrEmpty(launchArgs)
+                ? $"--frames-dir \"{_explicitFramesDir}\""
+                : $"{launchArgs} --frames-dir \"{_explicitFramesDir}\"";
+        }
+        SetupEngine.LaunchAerisDeElevated(dir, launchArgs);
         Close();
     }
 

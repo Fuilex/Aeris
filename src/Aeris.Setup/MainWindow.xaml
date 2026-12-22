@@ -8,8 +8,9 @@
         ResizeMode="NoResize"
         ShowInTaskbar="True"
         Background="Transparent"
-        Title="Aeris 2.3 — Установка"
-        AllowsTransparency="False">
+        Title="Aeris 3.0 — Установка"
+        AllowsTransparency="False"
+        StateChanged="OnWindowStateChanged">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome GlassFrameThickness="-1" CaptionHeight="0" ResizeBorderThickness="0" CornerRadius="8" />
     </shell:WindowChrome.WindowChrome>
@@ -25,17 +26,17 @@
         </Border.RenderTransform>
 
         <Grid>
-            <!-- Subtle whisper studio spotlight strictly behind hero area (zero loud blue wash) -->
+            <!-- Soft neutral studio overhead light (no colored wash) -->
             <Ellipse x:Name="BackdropGlowTop"
-                     Width="380" Height="220"
+                     Width="400" Height="220"
                      HorizontalAlignment="Center" VerticalAlignment="Top"
-                     Margin="0,-80,0,0"
-                     Opacity="0.16"
+                     Margin="0,-90,0,0"
+                     Opacity="0.14"
                      IsHitTestVisible="False">
                 <Ellipse.Fill>
                     <RadialGradientBrush>
-                        <GradientStop Color="#44FFFFFF" Offset="0.0" />
-                        <GradientStop Color="#160A84FF" Offset="0.55" />
+                        <GradientStop Color="#40FFFFFF" Offset="0.0" />
+                        <GradientStop Color="#10FFFFFF" Offset="0.55" />
                         <GradientStop Color="#00000000" Offset="1.0" />
                     </RadialGradientBrush>
                 </Ellipse.Fill>
@@ -61,7 +62,7 @@
                                    FontSize="14.5" FontWeight="SemiBold"
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    VerticalAlignment="Center" />
-                        <TextBlock Text="2.3"
+                        <TextBlock Text="3.0"
                                    FontFamily="{DynamicResource AerisDisplayFont}"
                                    FontSize="12" FontWeight="Medium"
                                    Foreground="{DynamicResource TertiaryTextBrush}"
@@ -116,25 +117,18 @@
                             </TransformGroup>
                         </Grid.RenderTransform>
                         <StackPanel VerticalAlignment="Center">
-                            <Grid Height="186" Margin="0,0,0,10">
-                                <Ellipse Width="220" Height="136" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.45">
+                            <Grid Height="210" Margin="0,-6,0,6">
+                                <Ellipse Width="132" Height="16" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,20" IsHitTestVisible="False">
                                     <Ellipse.Fill>
                                         <RadialGradientBrush>
-                                            <GradientStop Color="#2CFFFFFF" Offset="0.0" />
-                                            <GradientStop Color="#00FFFFFF" Offset="1.0" />
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                </Ellipse>
-                                <Ellipse Width="136" Height="18" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,4">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#44000000" Offset="0.0" />
+                                            <GradientStop Color="#48000000" Offset="0.0" />
                                             <GradientStop Color="#00000000" Offset="1.0" />
                                         </RadialGradientBrush>
                                     </Ellipse.Fill>
                                 </Ellipse>
-                                <Image Source="pack://application:,,,/Assets/hero.png"
-                                       Height="172" Stretch="Uniform"
+                                <Image x:Name="SetupHeroImage"
+                                       Source="pack://application:,,,/Assets/hero.png"
+                                       Height="210" Stretch="Uniform"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                        RenderOptions.BitmapScalingMode="HighQuality" />
                             </Grid>
