@@ -196,6 +196,17 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
     public Task<bool> SendMicrophoneModeAsync(MicrophoneMode mode, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetMicrophoneMode(mode), ct);
 
+    public Task<bool> SendPressSpeedAsync(PressSpeed speed, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetPressSpeed(speed), ct);
+
+    public Task<bool> SendHoldDurationAsync(HoldDuration duration, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetHoldDuration(duration), ct);
+
+    public Task<bool> SendStemModesAsync(StemModes modes, CancellationToken ct = default) =>
+        AacpPacketBuilder.IsValidStemModes(modes)
+            ? SendRawAsync(AacpPacketBuilder.BuildSetStemModes(modes), ct)
+            : Task.FromResult(false);
+
     public Task<bool> SendEarDetectionAsync(bool enabled, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetEarDetection(enabled), ct);
 

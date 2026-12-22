@@ -15,11 +15,20 @@ public sealed record BatteryStatus
     public int? LastKnownCasePercent { get; init; }
     public DateTimeOffset? LastKnownCaseUpdatedAt { get; init; }
 
+    public DateTimeOffset? LeftUpdatedAt { get; init; }
+    public DateTimeOffset? RightUpdatedAt { get; init; }
+    public DateTimeOffset? CaseUpdatedAt { get; init; }
+    public DateTimeOffset? SingleUpdatedAt { get; init; }
+
     /// <summary>1 for AACP/HFP exact percent, 10 for BLE Continuity nibble steps.</summary>
     public int PrecisionStep { get; init; } = 10;
 
     public BatteryDataSource Source { get; init; } = BatteryDataSource.None;
     public DateTimeOffset UpdatedAt { get; init; } = DateTimeOffset.MinValue;
+    public bool IsApproximate => PrecisionStep > 1 || Source == BatteryDataSource.BleContinuity;
+
+    public bool IsStale(DateTimeOffset now, TimeSpan? maxAge = null) =>
+        UpdatedAt == DateTimeOffset.MinValue || (now - UpdatedAt) > (maxAge ?? TimeSpan.FromMinutes(10));
 
     public bool HasAnyReading =>
         LeftPercent.HasValue || RightPercent.HasValue || CasePercent.HasValue || SinglePercent.HasValue;
@@ -56,6 +65,12 @@ public sealed record DeviceCapabilities
     public bool HasChargingCase { get; init; } = true;
     public bool SupportsMicrophoneSelection { get; init; } = true;
     public bool SupportsPressHoldConfig { get; init; }
+    public bool SupportsPressSpeed { get; init; }
+    public bool SupportsHoldDuration { get; init; }
+    public bool SupportsStemModes { get; init; }
+    public bool SupportsOneBudAnc { get; init; }
+    public bool SupportsToneVolume { get; init; }
+    public bool UsesHeadControlButton { get; init; }
     public bool SupportsCustomEq { get; init; }
 
     public bool SupportsAnyListeningModeControl =>
@@ -112,6 +127,9 @@ public sealed record AirPodsDeviceState
     public bool? AllowOffListeningMode { get; init; }
     public bool? EarDetectionHardwareEnabled { get; init; }
     public MicrophoneMode? MicrophoneMode { get; init; }
+    public PressSpeed? PressSpeed { get; init; }
+    public HoldDuration? HoldDuration { get; init; }
+    public StemModes? StemModes { get; init; }
     public PressHoldAction PressHoldLeft { get; init; } = PressHoldAction.NoiseControl;
     public PressHoldAction PressHoldRight { get; init; } = PressHoldAction.NoiseControl;
 
@@ -122,6 +140,9 @@ public sealed record AirPodsDeviceState
     public HardwareSettingState<int> AdaptiveNoiseStrengthSync { get; init; } = HardwareSettingState<int>.UnknownState;
     public HardwareSettingState<int> ChimeVolumeSync { get; init; } = HardwareSettingState<int>.UnknownState;
     public HardwareSettingState<MicrophoneMode> MicrophoneModeSync { get; init; } = HardwareSettingState<MicrophoneMode>.UnknownState;
+    public HardwareSettingState<PressSpeed> PressSpeedSync { get; init; } = HardwareSettingState<PressSpeed>.UnknownState;
+    public HardwareSettingState<HoldDuration> HoldDurationSync { get; init; } = HardwareSettingState<HoldDuration>.UnknownState;
+    public HardwareSettingState<StemModes> StemModesSync { get; init; } = HardwareSettingState<StemModes>.UnknownState;
 
     public bool? EffectiveConversationAwareness => ConversationAwarenessSync.EffectiveValue ?? ConversationAwarenessEnabled;
     public bool? EffectivePersonalizedVolume => PersonalizedVolumeSync.EffectiveValue ?? PersonalizedVolumeEnabled;
@@ -130,6 +151,12 @@ public sealed record AirPodsDeviceState
     public int? EffectiveAdaptiveNoiseStrength => AdaptiveNoiseStrengthSync.EffectiveValue ?? AdaptiveNoiseStrength;
     public int? EffectiveChimeVolume => ChimeVolumeSync.EffectiveValue ?? ChimeVolume;
     public MicrophoneMode? EffectiveMicrophoneMode => MicrophoneModeSync.EffectiveValue ?? MicrophoneMode;
+    public PressSpeed? EffectivePressSpeed => PressSpeedSync.EffectiveValue ?? PressSpeed;
+    public HoldDuration? EffectiveHoldDuration => HoldDurationSync.EffectiveValue ?? HoldDuration;
+    public StemModes? EffectiveStemModes => StemModesSync.EffectiveValue ?? StemModes;
+
+    public IReadOnlyList<KnownPairSummary> KnownPairs { get; init; } = [];
+    public bool IsCaseLidStateInferred { get; init; }
 
     public byte? LastConversationLevel { get; init; }
     public ConversationDuckDiagnostics ConversationDiagnostics { get; init; } = ConversationDuckDiagnostics.Empty;

@@ -96,6 +96,15 @@
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
+                        <Grid Height="44">
+                            <TextBlock x:Name="LblFollowAccent" Text="Акцентный цвет Windows" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleFollowAccent" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnFollowAccentToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
                         <!-- Dedicated Style sub-page entry row -->
                         <Grid x:Name="RowStyle" Height="44" Background="Transparent" Cursor="Hand"
                               MouseLeftButtonUp="OnOpenStyleClick">
@@ -244,6 +253,54 @@
                                            Foreground="{DynamicResource SecondaryTextBrush}" />
                             </StackPanel>
                         </Grid>
+                        <Border x:Name="DivPressSpeed" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Press Speed (AACP 0x09 ID 0x17, W06) -->
+                        <Grid x:Name="RowPressSpeed" Height="44">
+                            <TextBlock x:Name="LblPressSpeed" Text="Скорость нажатий" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboPressSpeed" Width="148" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnPressSpeedChanged">
+                                <ComboBoxItem Tag="0" Content="По умолчанию" />
+                                <ComboBoxItem Tag="1" Content="Медленнее" />
+                                <ComboBoxItem Tag="2" Content="Самая медленная" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivHoldDuration" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Hold Duration (AACP 0x09 ID 0x18, W06) -->
+                        <Grid x:Name="RowHoldDuration" Height="44">
+                            <TextBlock x:Name="LblHoldDuration" Text="Длительность удержания" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       MaxWidth="185" TextTrimming="CharacterEllipsis" />
+                            <ComboBox x:Name="ComboHoldDuration" Width="148" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnHoldDurationChanged">
+                                <ComboBoxItem Tag="0" Content="По умолчанию" />
+                                <ComboBoxItem Tag="1" Content="Короче" />
+                                <ComboBoxItem Tag="2" Content="Самая короткая" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivStemModes" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Stem Press & Hold Mode Cycle (AACP 0x09 ID 0x1A bitmask, W07) -->
+                        <StackPanel x:Name="RowStemModes" Margin="0,8">
+                            <TextBlock x:Name="LblStemModes" Text="Переключение удержанием"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,7" />
+                            <WrapPanel Orientation="Horizontal">
+                                <CheckBox x:Name="ChkStemOff" Content="Выкл." Margin="0,0,12,4"
+                                          Foreground="{DynamicResource PrimaryTextBrush}" Click="OnStemModeCheckClick" />
+                                <CheckBox x:Name="ChkStemTransparency" Content="Прозрачность" Margin="0,0,12,4"
+                                          Foreground="{DynamicResource PrimaryTextBrush}" Click="OnStemModeCheckClick" />
+                                <CheckBox x:Name="ChkStemAdaptive" Content="Адаптивный" Margin="0,0,12,4"
+                                          Foreground="{DynamicResource PrimaryTextBrush}" Click="OnStemModeCheckClick" />
+                                <CheckBox x:Name="ChkStemAnc" Content="Шумоподавление" Margin="0,0,0,4"
+                                          Foreground="{DynamicResource PrimaryTextBrush}" Click="OnStemModeCheckClick" />
+                            </WrapPanel>
+                            <TextBlock x:Name="TxtStemModesHint" Text="" FontSize="11"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed" />
+                        </StackPanel>
                         <Border x:Name="DivSettingsEqualizer" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid x:Name="RowSettingsEqualizer" Height="44" Background="Transparent" Cursor="Hand"
@@ -261,9 +318,9 @@
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <StackPanel Margin="0,4">
-                            <Grid Height="40">
-                                <TextBlock x:Name="LblHotkey" Text="Горячая клавиша режима" VerticalAlignment="Center"
+                        <StackPanel Margin="0,6">
+                            <Grid Height="38">
+                                <TextBlock x:Name="LblHotkey" Text="Горячие клавиши" VerticalAlignment="Center"
                                            FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                                 <Button x:Name="BtnHotkeyRecord"
                                         Style="{StaticResource AppleSecondaryButtonStyle}"
@@ -278,6 +335,8 @@
                                         PreviewKeyDown="OnHotkeyPreviewKeyDown"
                                         LostKeyboardFocus="OnHotkeyLostFocus" />
                             </Grid>
+                            <ComboBox x:Name="ComboHotkeyAction" Height="28" Margin="0,2,0,4"
+                                      SelectionChanged="OnHotkeyActionChanged" />
                             <TextBlock x:Name="TxtHotkeyHint"
                                        Text=""
                                        FontSize="11"
@@ -286,6 +345,15 @@
                                        Margin="0,0,2,4"
                                        Visibility="Collapsed" />
                         </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="44">
+                            <TextBlock x:Name="LblHotkeySound" Text="Звук подтверждения клавиш" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleHotkeySound" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnHotkeySoundToggled" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 
@@ -332,6 +400,15 @@
                             <ToggleButton x:Name="TogglePopup" Style="{StaticResource AppleToggleSwitchStyle}"
                                           HorizontalAlignment="Right" VerticalAlignment="Center"
                                           Click="OnPopupToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="44">
+                            <TextBlock x:Name="LblCasePopup" Text="Окно при открытии кейса" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleCasePopup" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnCasePopupToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
@@ -462,8 +539,46 @@
                                 Content="Показать приветствие"
                                 FontSize="12.5"
                                 Padding="12,8"
-                                Margin="0,0,0,4"
+                                Margin="0,0,0,6"
                                 Click="OnReplayWelcomeClick" />
+
+                        <!-- Multi-Pair Controls & Pairing Guide (W01 / W02) -->
+                        <StackPanel x:Name="PairManagementPanel" Margin="0,2,0,4">
+                            <Grid x:Name="RowPairSelect" Height="40" Visibility="Collapsed">
+                                <TextBlock x:Name="LblPairSelect" Text="Активная пара" VerticalAlignment="Center"
+                                           FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox x:Name="ComboActivePair" Width="188" Height="28"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          SelectionChanged="OnActivePairChanged" />
+                            </Grid>
+                            <Grid Margin="0,4,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnPairDisconnect" Grid.Column="0"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Отключить" FontSize="11.5" Padding="6,6.5"
+                                        Click="OnPairDisconnectClick" />
+                                <Button x:Name="BtnPairReconnect" Grid.Column="2"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Переподключить" FontSize="11.5" Padding="6,6.5"
+                                        Click="OnPairReconnectClick" />
+                                <Button x:Name="BtnPairForget" Grid.Column="4"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Забыть профиль" FontSize="11.5" Padding="6,6.5"
+                                        Click="OnPairForgetClick" />
+                            </Grid>
+                            <TextBlock x:Name="LblPairingGuideHeader" Text="Как подключить новые AirPods"
+                                       FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,4,0,4" />
+                            <TextBlock x:Name="TxtPairingGuideSteps" Text="" TextWrapping="Wrap"
+                                       FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Margin="2,0,2,4" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 

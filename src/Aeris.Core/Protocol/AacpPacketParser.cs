@@ -20,6 +20,9 @@ public abstract record AacpParsedEvent
     public sealed record AdaptiveNoiseStrengthChanged(int Level) : AacpParsedEvent;
     public sealed record ChimeVolumeChanged(int Level) : AacpParsedEvent;
     public sealed record MicrophoneModeChanged(MicrophoneMode Mode) : AacpParsedEvent;
+    public sealed record PressSpeedChanged(PressSpeed Speed) : AacpParsedEvent;
+    public sealed record HoldDurationChanged(HoldDuration Duration) : AacpParsedEvent;
+    public sealed record StemModesChanged(StemModes Modes) : AacpParsedEvent;
     public sealed record MetadataReceived(string? ModelName, string? FirmwareVersion, string? SerialNumber, string? DeviceName = null) : AacpParsedEvent;
     public sealed record CustomEqReceived(CustomEqSettings Settings) : AacpParsedEvent;
 }
@@ -182,6 +185,30 @@ public static class AacpPacketParser
                 if (data1 <= 2)
                 {
                     parsed = new AacpParsedEvent.MicrophoneModeChanged((MicrophoneMode)data1);
+                    return true;
+                }
+                return false;
+
+            case AacpPacketBuilder.CmdPressSpeed:
+                if (data1 <= 2)
+                {
+                    parsed = new AacpParsedEvent.PressSpeedChanged((PressSpeed)data1);
+                    return true;
+                }
+                return false;
+
+            case AacpPacketBuilder.CmdHoldDuration:
+                if (data1 <= 2)
+                {
+                    parsed = new AacpParsedEvent.HoldDurationChanged((HoldDuration)data1);
+                    return true;
+                }
+                return false;
+
+            case AacpPacketBuilder.CmdStemModes:
+                if (AacpPacketBuilder.IsValidStemModes((StemModes)data1))
+                {
+                    parsed = new AacpParsedEvent.StemModesChanged((StemModes)data1);
                     return true;
                 }
                 return false;

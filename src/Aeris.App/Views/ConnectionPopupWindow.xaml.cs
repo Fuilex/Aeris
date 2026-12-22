@@ -100,6 +100,44 @@ public partial class ConnectionPopupWindow : Window
         _dismissTimer.Start();
     }
 
+    public void ShowCaseOpened(
+        AirPodsDeviceState state,
+        DeviceAssetManager assets,
+        AppThemePreference theme,
+        bool enableTransparency,
+        double glassOpacity,
+        string? glassLook = null,
+        int durationSeconds = 12)
+    {
+        if (FullscreenDndDetector.ShouldSuppressPopup())
+            return;
+
+        _isOtherDeviceMode = false;
+        _isConnectingToPc = false;
+        _isDismissing = false;
+        _dismissTimer.Stop();
+        _dismissTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(durationSeconds, 3, 20));
+
+        Width = 396;
+        Height = 152;
+        CardRoot.Cursor = Cursors.Hand;
+
+        DeviceNameText.Text = state.FriendlyName;
+        StatusText.Text = state.IsCaseLidStateInferred
+            ? $"{Loc.Current.CaseOpenedStatus} (BLE)"
+            : Loc.Current.CaseOpenedStatus;
+        StatusDot.Fill = (Brush)Application.Current.Resources["AccentBrush"];
+
+        BatteryPills.Visibility = Visibility.Visible;
+        OtherDevicePanel.Visibility = Visibility.Collapsed;
+
+        LoadHeroImage(state, assets);
+        BuildBatteryPills(state);
+        PresentSlideIn(theme, enableTransparency, glassLook, glassOpacity);
+
+        _dismissTimer.Start();
+    }
+
     public void UpdateBatteryIfVisible(AirPodsDeviceState state)
     {
         if (!IsVisible || _isDismissing || _isOtherDeviceMode || !state.IsConnected)

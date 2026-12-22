@@ -19,12 +19,19 @@ public static class DeviceCapabilitiesService
         AirPodsModel.AirPods3 => new DeviceCapabilities
         {
             SupportsEarDetection = true,
-            HasChargingCase = true
+            HasChargingCase = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsToneVolume = true
         },
         AirPodsModel.AirPods4 => new DeviceCapabilities
         {
             SupportsEarDetection = true,
             HasChargingCase = true,
+            SupportsPersonalizedVolume = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsToneVolume = true,
             SupportsCustomEq = true
         },
         AirPodsModel.AirPods4Anc => new DeviceCapabilities
@@ -39,6 +46,11 @@ public static class DeviceCapabilitiesService
             SupportsEarDetection = true,
             HasChargingCase = true,
             SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsOneBudAnc = true,
+            SupportsToneVolume = true,
             SupportsCustomEq = true
         },
         AirPodsModel.AirPodsPro1 => new DeviceCapabilities
@@ -50,7 +62,12 @@ public static class DeviceCapabilitiesService
             RequiresAllowOffSetting = false,
             SupportsEarDetection = true,
             HasChargingCase = true,
-            SupportsPressHoldConfig = true
+            SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsOneBudAnc = true,
+            SupportsToneVolume = true
         },
         AirPodsModel.AirPodsPro2 or AirPodsModel.AirPodsPro2UsbC => new DeviceCapabilities
         {
@@ -64,6 +81,11 @@ public static class DeviceCapabilitiesService
             SupportsEarDetection = true,
             HasChargingCase = true,
             SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsOneBudAnc = true,
+            SupportsToneVolume = true,
             SupportsCustomEq = true
         },
         AirPodsModel.AirPodsPro3 => new DeviceCapabilities
@@ -78,6 +100,11 @@ public static class DeviceCapabilitiesService
             SupportsEarDetection = true,
             HasChargingCase = true,
             SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsOneBudAnc = true,
+            SupportsToneVolume = true,
             SupportsCustomEq = true
         },
         AirPodsModel.AirPodsMax => new DeviceCapabilities
@@ -91,7 +118,12 @@ public static class DeviceCapabilitiesService
             IsOverEarSingleBattery = true,
             HasChargingCase = false,
             SupportsMicrophoneSelection = false,
-            SupportsPressHoldConfig = true
+            SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsToneVolume = true,
+            UsesHeadControlButton = true
         },
         AirPodsModel.AirPodsMaxUsbC => new DeviceCapabilities
         {
@@ -105,6 +137,11 @@ public static class DeviceCapabilitiesService
             HasChargingCase = false,
             SupportsMicrophoneSelection = false,
             SupportsPressHoldConfig = true,
+            SupportsPressSpeed = true,
+            SupportsHoldDuration = true,
+            SupportsStemModes = true,
+            SupportsToneVolume = true,
+            UsesHeadControlButton = true,
             SupportsCustomEq = true
         },
         _ => new DeviceCapabilities

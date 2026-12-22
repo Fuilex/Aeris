@@ -33,9 +33,26 @@ public partial class SettingsView : UserControl
     private int? _pendingAdaptiveLevel;
     private int? _pendingToneVolume;
     private bool _isRecordingHotkey;
+    private HotkeyActionKind _selectedHotkeyAction = HotkeyActionKind.CycleListeningMode;
     private bool _isDevOpen;
     private bool _isLoading;
     private string? _latestReleaseUrl;
+
+    private static readonly HotkeyActionKind[] ConfigurableHotkeyActions =
+    [
+        HotkeyActionKind.CycleListeningMode,
+        HotkeyActionKind.PreviousListeningMode,
+        HotkeyActionKind.ModeOff,
+        HotkeyActionKind.ModeTransparency,
+        HotkeyActionKind.ModeAdaptive,
+        HotkeyActionKind.ModeNoiseCancellation,
+        HotkeyActionKind.ToggleConversationAwareness,
+        HotkeyActionKind.ToggleMute,
+        HotkeyActionKind.ToggleConnect,
+        HotkeyActionKind.ConnectLast,
+        HotkeyActionKind.DisconnectActive,
+        HotkeyActionKind.ToggleWindow
+    ];
 
     public event EventHandler? BackRequested;
     public event EventHandler? LanguageChanged;
@@ -121,6 +138,7 @@ public partial class SettingsView : UserControl
             LblStartMinimized.Text = loc.StartMinimized;
             LblSmoothScroll.Text = loc.SmoothScrollingLabel;
             LblLanguage.Text = loc.LanguageLabel;
+            LblFollowAccent.Text = loc.FollowWindowsAccentLabel;
             LblStyleRow.Text = loc.StyleTitle;
             ValStyleSummary.Text = loc.FormatBackgroundStyleName(s.BackgroundStyle);
             UpdateStylePreviewSwatch(s);
@@ -146,10 +164,47 @@ public partial class SettingsView : UserControl
             }
             LblAdaptiveStrength.Text = loc.AdaptiveStrengthLabel;
             LblToneVolume.Text = loc.ToneVolumeLabel;
+            LblHoldDuration.Text = loc.HoldDurationLabel;
+            if (ComboPressSpeed.Items.Count >= 3)
+            {
+                ((ComboBoxItem)ComboPressSpeed.Items[0]).Content = loc.PressSpeedDefault;
+                ((ComboBoxItem)ComboPressSpeed.Items[1]).Content = loc.PressSpeedSlower;
+                ((ComboBoxItem)ComboPressSpeed.Items[2]).Content = loc.PressSpeedSlowest;
+            }
+            if (ComboHoldDuration.Items.Count >= 3)
+            {
+                ((ComboBoxItem)ComboHoldDuration.Items[0]).Content = loc.HoldDurationDefault;
+                ((ComboBoxItem)ComboHoldDuration.Items[1]).Content = loc.HoldDurationShorter;
+                ((ComboBoxItem)ComboHoldDuration.Items[2]).Content = loc.HoldDurationShortest;
+            }
+            LblStemModes.Text = loc.StemModesLabel;
+            ChkStemOff.Content = loc.ModeOff;
+            ChkStemTransparency.Content = loc.ModeTransparency;
+            ChkStemAdaptive.Content = loc.ModeAdaptive;
+            ChkStemAnc.Content = loc.ModeNoiseCancellation;
             LblSettingsEqualizer.Text = loc.EqualizerTitle;
             LblHotkey.Text = loc.HotkeysLabel;
+            LblHotkeySound.Text = loc.HotkeySoundLabel;
+
+            ComboHotkeyAction.Items.Clear();
+            int selIdx = 0;
+            for (int i = 0; i < ConfigurableHotkeyActions.Length; i++)
+            {
+                var act = ConfigurableHotkeyActions[i];
+                ComboHotkeyAction.Items.Add(new ComboBoxItem { Tag = act, Content = loc.FormatHotkeyAction(act) });
+                if (act == _selectedHotkeyAction) selIdx = i;
+            }
+            ComboHotkeyAction.SelectedIndex = selIdx;
+
             if (!_isRecordingHotkey)
-                UpdateHotkeyButtonVisual(s.Hotkeys.CycleListeningMode);
+                UpdateHotkeyButtonVisual(s.Hotkeys.GetGesture(_selectedHotkeyAction));
+
+            LblCasePopup.Text = loc.CasePopupLabel;
+            LblPairSelect.Text = loc.PairSwitcherLabel;
+            BtnPairDisconnect.Content = loc.PairDisconnect;
+            BtnPairReconnect.Content = loc.PairReconnect;
+            BtnPairForget.Content = loc.PairForgetLocal;
+            LblPairingGuideHeader.Text = loc.PairingGuideTitle;
 
             HdrAudioFindMy.Text = loc.SectionAudioFindMy;
             LblFindMyTitle.Text = loc.FindMyTitle;
@@ -190,7 +245,10 @@ public partial class SettingsView : UserControl
             ToggleStartMinimized.IsChecked = s.StartMinimized;
             ToggleSmoothScroll.IsChecked = s.SmoothScrolling;
             SmoothSpringScrollBehavior.GlobalEnabled = s.SmoothScrolling;
+            ToggleFollowAccent.IsChecked = s.FollowWindowsAccent;
             TogglePopup.IsChecked = s.ShowConnectionPopup;
+            ToggleCasePopup.IsChecked = s.ShowCaseOpenPopup;
+            ToggleHotkeySound.IsChecked = s.Hotkeys.PlayConfirmationSound;
             ToggleAutoPause.IsChecked = s.AutoPauseOnEarRemove;
             var pair = _manager.GetActivePairSettings();
             ComboAutoPauseMode.SelectedIndex = pair.EarPauseMode == EarPauseMode.OnOneBudRemoved ? 1 : 0;
@@ -248,6 +306,13 @@ public partial class SettingsView : UserControl
         RowAdaptiveStrength.Visibility = caps.SupportsAdaptive ? Visibility.Visible : Visibility.Collapsed;
         DivAdaptiveStrength.Visibility = RowAdaptiveStrength.Visibility;
         RowMicrophone.Visibility = caps.SupportsMicrophoneSelection ? Visibility.Visible : Visibility.Collapsed;
+        RowPressSpeed.Visibility = caps.SupportsPressSpeed ? Visibility.Visible : Visibility.Collapsed;
+        DivPressSpeed.Visibility = RowPressSpeed.Visibility;
+        LblPressSpeed.Text = caps.UsesHeadControlButton ? loc.PressSpeedMaxLabel : loc.PressSpeedLabel;
+        RowHoldDuration.Visibility = caps.SupportsHoldDuration ? Visibility.Visible : Visibility.Collapsed;
+        DivHoldDuration.Visibility = RowHoldDuration.Visibility;
+        RowStemModes.Visibility = caps.SupportsStemModes ? Visibility.Visible : Visibility.Collapsed;
+        DivStemModes.Visibility = RowStemModes.Visibility;
 
         bool prevLoading = _isLoading;
         _isLoading = true;
@@ -274,6 +339,53 @@ public partial class SettingsView : UserControl
             SliderToneVolume.Value = effChime;
             SliderToneVolume.IsEnabled = canAap;
             TxtToneVolumeVal.Text = state.EffectiveChimeVolume.HasValue ? $"{effChime}%" : "—";
+
+            ComboPressSpeed.SelectedIndex = (int)(state.EffectivePressSpeed ?? PressSpeed.Default);
+            ComboPressSpeed.IsEnabled = canAap;
+            ComboHoldDuration.SelectedIndex = (int)(state.EffectiveHoldDuration ?? HoldDuration.Default);
+            ComboHoldDuration.IsEnabled = canAap;
+
+            bool allowOffNow = (_manager?.Settings.AllowOffModeInBar ?? true) && (state.EffectiveAllowOff ?? true);
+            var supportedStem = Aeris.Core.Services.StemModesPolicy.GetSupportedMask(caps, allowOffNow);
+            var activeStem = state.EffectiveStemModes ?? (StemModes.NoiseCancellation | StemModes.Transparency);
+            ChkStemOff.Visibility = (supportedStem & StemModes.Off) != 0 ? Visibility.Visible : Visibility.Collapsed;
+            ChkStemTransparency.Visibility = (supportedStem & StemModes.Transparency) != 0 ? Visibility.Visible : Visibility.Collapsed;
+            ChkStemAdaptive.Visibility = (supportedStem & StemModes.Adaptive) != 0 ? Visibility.Visible : Visibility.Collapsed;
+            ChkStemAnc.Visibility = (supportedStem & StemModes.NoiseCancellation) != 0 ? Visibility.Visible : Visibility.Collapsed;
+            ChkStemOff.IsChecked = (activeStem & StemModes.Off) != 0;
+            ChkStemTransparency.IsChecked = (activeStem & StemModes.Transparency) != 0;
+            ChkStemAdaptive.IsChecked = (activeStem & StemModes.Adaptive) != 0;
+            ChkStemAnc.IsChecked = (activeStem & StemModes.NoiseCancellation) != 0;
+            ChkStemOff.IsEnabled = canAap;
+            ChkStemTransparency.IsEnabled = canAap;
+            ChkStemAdaptive.IsEnabled = canAap;
+            ChkStemAnc.IsEnabled = canAap;
+
+            // Multi-pair selector & model-specific pairing guide (W01 / W02)
+            if (state.KnownPairs.Count > 1)
+            {
+                RowPairSelect.Visibility = Visibility.Visible;
+                ComboActivePair.Items.Clear();
+                int activeIdx = 0;
+                for (int i = 0; i < state.KnownPairs.Count; i++)
+                {
+                    var p = state.KnownPairs[i];
+                    string badge = p.IsConnected ? "● " : "○ ";
+                    ComboActivePair.Items.Add(new ComboBoxItem { Tag = p.BluetoothAddress, Content = $"{badge}{p.DisplayName}" });
+                    if (p.IsSelected) activeIdx = i;
+                }
+                ComboActivePair.SelectedIndex = activeIdx;
+            }
+            else
+            {
+                RowPairSelect.Visibility = Visibility.Collapsed;
+            }
+            BtnPairDisconnect.IsEnabled = state.IsConnected;
+            BtnPairReconnect.IsEnabled = state.IsPaired;
+            BtnPairForget.IsEnabled = !string.IsNullOrWhiteSpace(state.BluetoothAddress);
+
+            var guide = PairingGuideCatalog.GetGuide(state.ResolvedModel, loc.IsEn);
+            TxtPairingGuideSteps.Text = string.Join("\n", guide.Steps.Select((step, idx) => $"{idx + 1}. {step}")) + "\n" + guide.SwitchNotice;
 
             if (_manager is not null)
             {
@@ -396,6 +508,103 @@ public partial class SettingsView : UserControl
         _manager.Settings.SmoothScrolling = enabled;
         SmoothSpringScrollBehavior.GlobalEnabled = enabled;
         _manager.SaveSettings();
+    }
+
+    private void OnFollowAccentToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.FollowWindowsAccent = ToggleFollowAccent.IsChecked == true;
+        _manager.SaveSettings();
+        LanguageChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnCasePopupToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.ShowCaseOpenPopup = ToggleCasePopup.IsChecked == true;
+        _manager.SaveSettings();
+    }
+
+    private void OnHotkeySoundToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.Hotkeys.PlayConfirmationSound = ToggleHotkeySound.IsChecked == true;
+        _manager.SaveSettings();
+    }
+
+    private void OnPressSpeedChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboPressSpeed.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag?.ToString(), out int val))
+            _ = _manager.SetPressSpeedAsync((PressSpeed)Math.Clamp(val, 0, 2));
+    }
+
+    private void OnHoldDurationChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboHoldDuration.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag?.ToString(), out int val))
+            _ = _manager.SetHoldDurationAsync((HoldDuration)Math.Clamp(val, 0, 2));
+    }
+
+    private async void OnStemModeCheckClick(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        StemModes desired = StemModes.None;
+        if (ChkStemOff.IsChecked == true) desired |= StemModes.Off;
+        if (ChkStemTransparency.IsChecked == true) desired |= StemModes.Transparency;
+        if (ChkStemAdaptive.IsChecked == true) desired |= StemModes.Adaptive;
+        if (ChkStemAnc.IsChecked == true) desired |= StemModes.NoiseCancellation;
+
+        var caps = Aeris.Core.Services.DeviceCapabilitiesService.GetCapabilities(_manager.CurrentState.ResolvedModel);
+        bool allowOff = _manager.Settings.AllowOffModeInBar && (_manager.CurrentState.EffectiveAllowOff ?? true);
+        if (!Aeris.Core.Services.StemModesPolicy.TryValidate(desired, caps, allowOff, out var sanitized, out _))
+        {
+            TxtStemModesHint.Text = Loc.Current.StemModesHint;
+            TxtStemModesHint.Visibility = Visibility.Visible;
+            RefreshAboutSection(_manager.CurrentState);
+            return;
+        }
+        TxtStemModesHint.Visibility = Visibility.Collapsed;
+        await _manager.SetStemModesAsync(sanitized);
+    }
+
+    private void OnHotkeyActionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboHotkeyAction.SelectedItem is ComboBoxItem item && item.Tag is HotkeyActionKind action)
+        {
+            _selectedHotkeyAction = action;
+            _isRecordingHotkey = false;
+            TxtHotkeyHint.Visibility = Visibility.Collapsed;
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.GetGesture(action));
+        }
+    }
+
+    private void OnActivePairChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboActivePair.SelectedItem is ComboBoxItem item && item.Tag is string addr && !string.IsNullOrWhiteSpace(addr))
+        {
+            _ = _manager.SelectPairAsync(addr);
+        }
+    }
+
+    private void OnPairDisconnectClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null || string.IsNullOrWhiteSpace(_manager.CurrentState.BluetoothAddress)) return;
+        _ = _manager.DisconnectPairAsync(_manager.CurrentState.BluetoothAddress);
+    }
+
+    private void OnPairReconnectClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null || string.IsNullOrWhiteSpace(_manager.CurrentState.BluetoothAddress)) return;
+        _ = _manager.ReconnectPairAsync(_manager.CurrentState.BluetoothAddress);
+    }
+
+    private void OnPairForgetClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null || string.IsNullOrWhiteSpace(_manager.CurrentState.BluetoothAddress)) return;
+        _manager.ForgetLocalPairProfile(_manager.CurrentState.BluetoothAddress);
     }
 
     private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
@@ -522,14 +731,14 @@ public partial class SettingsView : UserControl
         _isRecordingHotkey = !_isRecordingHotkey;
         if (_isRecordingHotkey)
         {
-            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.GetGesture(_selectedHotkeyAction));
             BtnHotkeyRecord.Focus();
             Keyboard.Focus(BtnHotkeyRecord);
         }
         else
         {
             TxtHotkeyHint.Visibility = Visibility.Collapsed;
-            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.GetGesture(_selectedHotkeyAction));
         }
     }
 
@@ -538,7 +747,7 @@ public partial class SettingsView : UserControl
         if (!_isRecordingHotkey || _manager is null) return;
         _isRecordingHotkey = false;
         TxtHotkeyHint.Visibility = Visibility.Collapsed;
-        UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+        UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.GetGesture(_selectedHotkeyAction));
     }
 
     private void OnHotkeyPreviewKeyDown(object sender, KeyEventArgs e)
@@ -559,14 +768,14 @@ public partial class SettingsView : UserControl
         {
             _isRecordingHotkey = false;
             TxtHotkeyHint.Visibility = Visibility.Collapsed;
-            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.CycleListeningMode);
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.GetGesture(_selectedHotkeyAction));
             return;
         }
 
         if (key is Key.Back or Key.Delete)
         {
             _isRecordingHotkey = false;
-            _manager.Settings.Hotkeys.CycleListeningMode = string.Empty;
+            _manager.Settings.Hotkeys.SetGesture(_selectedHotkeyAction, string.Empty);
             _manager.SaveSettings();
             HotkeysChanged?.Invoke();
             TxtHotkeyHint.Visibility = Visibility.Collapsed;
@@ -579,7 +788,6 @@ public partial class SettingsView : UserControl
 
         var mods = Keyboard.Modifiers;
         bool isFunctionKey = key is >= Key.F1 and <= Key.F24;
-        // Require at least one modifier for regular keys (letters/digits/space) so typing isn't hijacked; F1..F24 allowed standalone!
         if (mods == ModifierKeys.None && !isFunctionKey)
             return;
 
@@ -594,8 +802,25 @@ public partial class SettingsView : UserControl
         if (!GlobalHotkeyService.IsValidGesture(gesture))
             return;
 
-        string prevGesture = _manager.Settings.Hotkeys.CycleListeningMode;
-        _manager.Settings.Hotkeys.CycleListeningMode = gesture;
+        var validation = Aeris.Core.Services.HotkeyRegistryPlanner.ValidateAssignment(
+            _selectedHotkeyAction,
+            gesture,
+            _manager.Settings.Hotkeys.GetAllActiveGestures());
+
+        if (validation.Conflict != Aeris.Core.Services.HotkeyConflictKind.None)
+        {
+            _isRecordingHotkey = false;
+            UpdateHotkeyButtonVisual(_manager.Settings.Hotkeys.GetGesture(_selectedHotkeyAction));
+            TxtHotkeyHint.Text = validation.Conflict == Aeris.Core.Services.HotkeyConflictKind.ReservedByWindows
+                ? Loc.Current.HotkeyReservedHint
+                : Loc.Current.HotkeyDuplicateHint(Loc.Current.FormatHotkeyAction(validation.ConflictingAction ?? HotkeyActionKind.CycleListeningMode));
+            TxtHotkeyHint.Foreground = (Brush)Application.Current.Resources["BatteryRedBrush"];
+            TxtHotkeyHint.Visibility = Visibility.Visible;
+            return;
+        }
+
+        string prevGesture = _manager.Settings.Hotkeys.GetGesture(_selectedHotkeyAction);
+        _manager.Settings.Hotkeys.SetGesture(_selectedHotkeyAction, validation.NormalizedGesture);
         bool registered = HotkeysChanged?.Invoke() ?? true;
 
         _isRecordingHotkey = false;
@@ -603,12 +828,11 @@ public partial class SettingsView : UserControl
         {
             _manager.SaveSettings();
             TxtHotkeyHint.Visibility = Visibility.Collapsed;
-            UpdateHotkeyButtonVisual(gesture);
+            UpdateHotkeyButtonVisual(validation.NormalizedGesture);
         }
         else
         {
-            // Restore previous working shortcut and inform the user cleanly
-            _manager.Settings.Hotkeys.CycleListeningMode = prevGesture;
+            _manager.Settings.Hotkeys.SetGesture(_selectedHotkeyAction, prevGesture);
             HotkeysChanged?.Invoke();
             UpdateHotkeyButtonVisual(prevGesture);
             TxtHotkeyHint.Text = Loc.Current.HotkeyConflictHint;

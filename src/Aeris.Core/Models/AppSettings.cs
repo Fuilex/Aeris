@@ -11,6 +11,49 @@ public sealed class HotkeySettings
     public string CycleListeningMode { get; set; } = "Ctrl+Alt+N";
     public string ToggleMute { get; set; } = "Ctrl+Alt+M";
     public string ToggleConnect { get; set; } = "Ctrl+Alt+C";
+    public bool PlayConfirmationSound { get; set; } = true;
+    public bool ShowHotkeyToast { get; set; } = true;
+
+    /// <summary>
+    /// Extended per-action shortcut map keyed by <see cref="HotkeyActionKind"/> name.
+    /// Legacy top-level properties remain synced for backwards compatibility on upgrade.
+    /// </summary>
+    public Dictionary<string, string> Actions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public string GetGesture(HotkeyActionKind action)
+    {
+        if (Actions.TryGetValue(action.ToString(), out var g))
+            return g ?? string.Empty;
+
+        return action switch
+        {
+            HotkeyActionKind.CycleListeningMode => CycleListeningMode ?? string.Empty,
+            HotkeyActionKind.ToggleMute => ToggleMute ?? string.Empty,
+            HotkeyActionKind.ToggleConnect => ToggleConnect ?? string.Empty,
+            _ => string.Empty
+        };
+    }
+
+    public void SetGesture(HotkeyActionKind action, string? gesture)
+    {
+        string normalized = (gesture ?? string.Empty).Trim();
+        Actions[action.ToString()] = normalized;
+        if (action == HotkeyActionKind.CycleListeningMode) CycleListeningMode = normalized;
+        else if (action == HotkeyActionKind.ToggleMute) ToggleMute = normalized;
+        else if (action == HotkeyActionKind.ToggleConnect) ToggleConnect = normalized;
+    }
+
+    public Dictionary<HotkeyActionKind, string> GetAllActiveGestures()
+    {
+        var map = new Dictionary<HotkeyActionKind, string>();
+        foreach (HotkeyActionKind kind in Enum.GetValues<HotkeyActionKind>())
+        {
+            string g = GetGesture(kind);
+            if (!string.IsNullOrWhiteSpace(g))
+                map[kind] = g;
+        }
+        return map;
+    }
 }
 
 public sealed class PairProfileSettings
@@ -58,6 +101,9 @@ public sealed class AppSettings
     public bool SmoothScrolling { get; set; } = true;
     public bool ReduceMotion { get; set; }
     public bool ShowConnectionPopup { get; set; } = true;
+    public bool ShowCaseOpenPopup { get; set; } = true;
+    public int CaseOpenPopupSeconds { get; set; } = 12;
+    public bool FollowWindowsAccent { get; set; } = false;
 
     public bool AutoPauseOnEarRemove { get; set; } = true;
     public bool AutoResumeOnEarInsert { get; set; } = true;
@@ -73,6 +119,7 @@ public sealed class AppSettings
     public bool NotifyOnOtherDevice { get; set; } = true;
     public int LowBatteryThreshold { get; set; } = 20;
 
+    public string? SelectedDeviceAddress { get; set; }
     public string? LastConnectedDeviceAddress { get; set; }
     public string? LastConnectedDeviceName { get; set; }
     public AirPodsModel? LastConnectedModel { get; set; }
@@ -80,6 +127,7 @@ public sealed class AppSettings
 
     public Dictionary<string, DeviceVisualOverride> PerDeviceOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, PairProfileSettings> PerPairSettings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, KnownPairProfile> KnownPairProfiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public HotkeySettings Hotkeys { get; set; } = new();
 
     public PairProfileSettings GetOrCreatePairSettings(string? bluetoothAddress)

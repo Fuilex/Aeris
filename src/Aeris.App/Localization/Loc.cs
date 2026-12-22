@@ -1,34 +1,53 @@
 using System.ComponentModel;
+using System.IO;
 using Aeris.Core.Models;
+using Aeris.Core.Services;
 
 namespace Aeris.App.Localization;
 
 /// <summary>
-/// Live Russian (default) / English localization provider.
-/// Switching Language updates every bound string immediately without restart.
+/// Live Russian (default) / English / external JSON localization provider (W10 / W22).
+/// Loads optional external language packs from locales/*.json without code changes.
 /// </summary>
 public sealed class Loc : INotifyPropertyChanged
 {
     public static Loc Current { get; } = new();
 
+    private readonly LocalizationCatalog _catalog = new();
     private string _language = "ru";
+
+    public LocalizationCatalog Catalog => _catalog;
+
+    public Loc()
+    {
+        try
+        {
+            string localesDir = Path.Combine(AppContext.BaseDirectory, "locales");
+            _catalog.LoadFromDirectory(localesDir);
+        }
+        catch { }
+    }
+
     public string Language
     {
         get => _language;
         set
         {
-            string normalized = value == "en" ? "en" : "ru";
+            string normalized = string.IsNullOrWhiteSpace(value) ? "ru" : value.Trim().ToLowerInvariant();
             if (_language == normalized) return;
             _language = normalized;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
         }
     }
 
-    public bool IsEn => _language == "en";
+    public bool IsEn => !string.Equals(_language, "ru", StringComparison.OrdinalIgnoreCase);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private string T(string ru, string en) => IsEn ? en : ru;
+
+    public string Get(string key, string ruFallback, string enFallback) =>
+        _catalog.TryGetString(_language, key, out var value) ? value : T(ruFallback, enFallback);
 
     // Status
     public string StatusConnected => T("Подключено", "Connected");
@@ -155,6 +174,57 @@ public sealed class Loc : INotifyPropertyChanged
     public string HotkeyDisabled => T("Откл.", "Off");
     public string HotkeyHint => T("Esc — отмена • Backspace — отключить", "Esc to cancel • Backspace to clear");
     public string HotkeyConflictHint => T("Комбинация занята другой программой", "Shortcut is already in use by another app");
+    public string HotkeyReservedHint => Get("HotkeyReservedConflict", "Комбинация зарезервирована Windows", "Shortcut is reserved by Windows");
+    public string HotkeyDuplicateHint(string actionName) => string.Format(Get("HotkeyDuplicateConflict", "Комбинация уже назначена на: {0}", "Shortcut is already bound to: {0}"), actionName);
+
+    public string PressSpeedLabel => Get("PressSpeedLabel", "Скорость нажатий", "Press Speed");
+    public string PressSpeedMaxLabel => Get("PressSpeedMaxLabel", "Скорость кнопки Max", "Max Button Speed");
+    public string PressSpeedDefault => Get("PressSpeedDefault", "По умолчанию", "Default");
+    public string PressSpeedSlower => Get("PressSpeedSlower", "Медленнее", "Slower");
+    public string PressSpeedSlowest => Get("PressSpeedSlowest", "Самая медленная", "Slowest");
+
+    public string HoldDurationLabel => Get("HoldDurationLabel", "Длительность удержания", "Press & Hold Duration");
+    public string HoldDurationDefault => Get("HoldDurationDefault", "По умолчанию", "Default");
+    public string HoldDurationShorter => Get("HoldDurationShorter", "Короче", "Shorter");
+    public string HoldDurationShortest => Get("HoldDurationShortest", "Самая короткая", "Shortest");
+
+    public string StemModesLabel => Get("StemModesLabel", "Переключение удержанием", "Press & Hold Cycles Through");
+    public string StemModesHint => Get("StemModesHint", "Выберите минимум 2 доступных режима", "Select at least 2 supported modes");
+    public string CasePopupLabel => Get("CasePopupLabel", "Окно при открытии кейса", "Case Open Pop-up");
+    public string CaseOpenedStatus => Get("CaseOpenedStatus", "Кейс открыт", "Case Opened");
+    public string HotkeySoundLabel => Get("HotkeySoundLabel", "Звук подтверждения клавиш", "Hotkey Feedback Sound");
+    public string FollowWindowsAccentLabel => Get("FollowWindowsAccentLabel", "Акцентный цвет Windows", "Follow Windows Accent");
+    public string PairSwitcherLabel => Get("PairSwitcherLabel", "Активная пара", "Active Pair");
+    public string PairDisconnect => Get("PairDisconnect", "Отключить", "Disconnect");
+    public string PairReconnect => Get("PairReconnect", "Переподключить", "Reconnect");
+    public string PairForgetLocal => Get("PairForgetLocal", "Забыть профиль", "Forget Profile");
+    public string PairingGuideTitle => Get("PairingGuideTitle", "Как подключить новые AirPods", "Pair New AirPods");
+
+    public string FormatHotkeyAction(HotkeyActionKind action) => action switch
+    {
+        HotkeyActionKind.CycleListeningMode => T("Следующий режим прослушивания", "Next Listening Mode"),
+        HotkeyActionKind.PreviousListeningMode => T("Предыдущий режим прослушивания", "Previous Listening Mode"),
+        HotkeyActionKind.ModeOff => T("Режим: Выкл.", "Mode: Off"),
+        HotkeyActionKind.ModeTransparency => T("Режим: Прозрачность", "Mode: Transparency"),
+        HotkeyActionKind.ModeAdaptive => T("Режим: Адаптивный", "Mode: Adaptive"),
+        HotkeyActionKind.ModeNoiseCancellation => T("Режим: Шумоподавление", "Mode: Noise Cancellation"),
+        HotkeyActionKind.HoldTransparency => T("Удержание: Прозрачность", "Hold: Transparency"),
+        HotkeyActionKind.ToggleConversationAwareness => T("Распознавание разговора", "Conversation Awareness"),
+        HotkeyActionKind.ToggleMute => T("Выкл./вкл. звук AirPods", "Toggle Audio Mute"),
+        HotkeyActionKind.ToggleMicMute => T("Выкл./вкл. микрофон", "Toggle Mic Mute"),
+        HotkeyActionKind.ToggleConnect => T("Подключить / настройки", "Connect / Settings"),
+        HotkeyActionKind.ConnectLast => T("Подключить последнюю пару", "Connect Last Pair"),
+        HotkeyActionKind.DisconnectActive => T("Отключить активную пару", "Disconnect Active Pair"),
+        HotkeyActionKind.ToggleWindow => T("Показать / скрыть окно", "Show / Hide Window"),
+        HotkeyActionKind.CycleMicMode => T("Следующий режим микрофона", "Cycle Mic Mode"),
+        HotkeyActionKind.ToggleMixer => T("Микшер устройств", "Toggle Mixer"),
+        HotkeyActionKind.ToggleLowAudioLatency => T("Быстрый старт вывода", "Low Audio Latency"),
+        HotkeyActionKind.ToggleLowMicLatency => T("Быстрый старт микрофона", "Low Mic Latency"),
+        HotkeyActionKind.ToggleHandsFree => T("Режим Hands-Free", "Hands-Free Mode"),
+        HotkeyActionKind.ToggleHearingAid => T("Слуховой аппарат", "Hearing Aid"),
+        HotkeyActionKind.ToggleMediaAssist => T("Media Assist", "Media Assist"),
+        _ => action.ToString()
+    };
 
     // Find My (real iPhone AirPods locator)
     public string SectionAudioFindMy => T("ПОИСК AIRPODS", "FIND MY AIRPODS");

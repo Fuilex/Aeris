@@ -186,12 +186,16 @@ public partial class MainWindow : Window
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
         SmoothSpringScrollBehavior.GlobalEnabled = _manager.Settings.SmoothScrolling;
 
+        string accentHex = _manager.Settings.FollowWindowsAccent
+            ? (SystemAppearanceReader.GetWindowsAccentColorHex() ?? _manager.Settings.AccentColorHex)
+            : _manager.Settings.AccentColorHex;
+
         ThemeService.Apply(
             _manager.Settings.Theme,
             _manager.Settings.EnableTransparency,
             _manager.Settings.GlassOpacity,
             _manager.Settings.BackgroundTintHex,
-            _manager.Settings.AccentColorHex,
+            accentHex,
             _manager.Settings.BackgroundStyle,
             _manager.Settings.GlassLook);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity, forceReapply: forceBackdropReapply);

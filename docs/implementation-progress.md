@@ -32,5 +32,14 @@
   - Updated `tools/HardwareProbe/Program.cs` to read-only diagnostics on current services and verified live output (`AirPods Pro (Danila)`, PID `0x2024`, RZ616, `Aeris.Service` & `Aeris.Aap` pipes live).
   - **Verification:** `dotnet test` → **53/53 passed**; `dotnet build Aeris.App -c Release` → 0 warnings, 0 errors; `HardwareProbe.exe` ran cleanly.
   - **Pending physical hardware check:** Live voice test on connected `AirPods Pro (Danila)` (headset disconnected during build).
-- **Next concrete step:** Execute Stage 2 (`W01–W10`): multi-pair support & switching, pairing guide, case-open/nearby popup improvements, battery & primary-bud role metadata, rapid listening mode queue, click speed (`0x17`) / hold duration (`0x18`), stem mode bitmask (`0x09 0x1A`), expanded hotkeys with conflict detection, and external JSON RU/EN localization packs.
+- **Stage 2 (`W01–W10` Completed — automated tests + Release build verified):**
+  - Implemented multi-pair support (`KnownPairSummary`, `SelectPairAsync`, `DisconnectPairAsync`, `ReconnectPairAsync`, `ForgetLocalPairProfile`, tray & settings pair switcher) with isolated per-pair settings and timer cleanup (`W01`).
+  - Added model-specific 3-step `PairingGuideCatalog` (back button case, AirPods 4/Pro 3 capacitive case, AirPods Max) (`W02`).
+  - Added case-open battery popup with 15s BLE deduplication, DND/fullscreen guard, and inferred-BLE label (`W03`).
+  - Added per-component battery timestamps + stale-AACP fallback & bud-role priority (`W04`).
+  - Upgraded `NoiseControlCoordinator` with ordered rapid-switch confirmation queue and `PreviousConfirmedMode` (`W05`).
+  - Implemented Press Speed (`0x09 0x17`), Hold Duration (`0x09 0x18`), and Stem Modes bitmask (`0x09 0x1A` + `StemModesPolicy` + `AllowOff` constraint enforcement) across protocol, client, manager, and `SettingsView` (`W06–W08`).
+  - Implemented expanded multi-action `HotkeySettings`, `HotkeyRegistryPlanner` (Windows-reserved & duplicate detection), confirmation sound toggle, Windows DWM accent following, and external JSON localization packs (`locales/ru.json`, `locales/en.json`, `LocalizationCatalog`) (`W09–W10`).
+  - **Verification:** `dotnet test` → **60/60 passed**; `dotnet build Aeris.App -c Release` → 0 warnings, 0 errors.
+- **Next concrete step:** Execute Stage 3 (`A01–A10`): unified `StateCoordinator` (`A06`), `AutomationAuditLog` + targeted Undo/Pause (`A07`), `HoldTransparencyController` (`A01`), per-app Core Audio session volume & selective conversation ducking (`A02–A03`), `ScenarioProfile` drafts & local scriptless `AutomationRuleEngine` (`A04–A05`), smart pause polish & stem capabilities (`A08–A09`), and quick output/device switching (`A10`).
 

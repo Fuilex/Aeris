@@ -52,6 +52,10 @@ public sealed class BatteryAggregator
                 IsSingleCharging = mergedSingleChg,
                 LastKnownCasePercent = lastKnownCase,
                 LastKnownCaseUpdatedAt = lastKnownCaseAt,
+                LeftUpdatedAt = hasLeft ? now : _current.LeftUpdatedAt,
+                RightUpdatedAt = hasRight ? now : _current.RightUpdatedAt,
+                CaseUpdatedAt = hasCase ? now : _current.CaseUpdatedAt,
+                SingleUpdatedAt = hasSingle ? now : _current.SingleUpdatedAt,
                 PrecisionStep = 1,
                 Source = BatteryDataSource.Aacp,
                 UpdatedAt = now
@@ -70,7 +74,8 @@ public sealed class BatteryAggregator
         lock (_gate)
         {
             // AirPods push AACP 0x0004 (1% precision) only when charge actually changes (every few minutes).
-            // Never downgrade live AACP 1%-step readings to coarse 10% BLE nibbles while the AAP channel is open!
+            // Never downgrade fresh AACP 1%-step readings to coarse 10% BLE nibbles while live & unexpired;
+            // once AACP expires (> 10 min without fresh AACP while channel isn't live), allow approximate BLE.
             if (_current.Source == BatteryDataSource.Aacp &&
                 (isAacpChannelLive || (now - _current.UpdatedAt) < TimeSpan.FromMinutes(10)))
             {
@@ -93,6 +98,7 @@ public sealed class BatteryAggregator
                 {
                     SinglePercent = left ?? right,
                     IsSingleCharging = leftChg || rightChg,
+                    SingleUpdatedAt = now,
                     PrecisionStep = 10,
                     Source = BatteryDataSource.BleContinuity,
                     UpdatedAt = now
@@ -107,6 +113,9 @@ public sealed class BatteryAggregator
                     IsCaseCharging = caseChg,
                     LastKnownCasePercent = lastKnownCase,
                     LastKnownCaseUpdatedAt = lastKnownCaseAt,
+                    LeftUpdatedAt = left.HasValue ? now : _current.LeftUpdatedAt,
+                    RightUpdatedAt = right.HasValue ? now : _current.RightUpdatedAt,
+                    CaseUpdatedAt = casePct.HasValue ? now : _current.CaseUpdatedAt,
                     PrecisionStep = 10,
                     Source = BatteryDataSource.BleContinuity,
                     UpdatedAt = now

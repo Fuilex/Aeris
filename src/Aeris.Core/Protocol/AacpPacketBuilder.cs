@@ -27,6 +27,8 @@ public static class AacpPacketBuilder
     public const byte CmdEarDetectionConfig = 0x0A;
     public const byte CmdListeningMode = 0x0D;
     public const byte CmdPressHoldMode = 0x16;
+    public const byte CmdPressSpeed = 0x17;
+    public const byte CmdHoldDuration = 0x18;
     public const byte CmdStemModes = 0x1A;
     public const byte CmdOneBudAnc = 0x1B;
     public const byte CmdChimeVolume = 0x1F;
@@ -83,6 +85,33 @@ public static class AacpPacketBuilder
 
     public static byte[] BuildSetMicrophoneMode(MicrophoneMode mode) =>
         BuildControlCommand(CmdMicMode, (byte)mode);
+
+    /// <summary>Stem/button double-press speed (0x09 id 0x17: 0=Default, 1=Slower, 2=Slowest).</summary>
+    public static byte[] BuildSetPressSpeed(PressSpeed speed) =>
+        BuildControlCommand(CmdPressSpeed, (byte)speed);
+
+    /// <summary>Stem/button press-and-hold duration (0x09 id 0x18: 0=Default, 1=Shorter, 2=Shortest).</summary>
+    public static byte[] BuildSetHoldDuration(HoldDuration duration) =>
+        BuildControlCommand(CmdHoldDuration, (byte)duration);
+
+    /// <summary>
+    /// Stem/button press-and-hold cycle bitmask (0x09 id 0x1A: Off=1, ANC=2, Transparency=4, Adaptive=8).
+    /// Distinct from opcode 0x001A (Rename). Requires at least two valid mode bits.
+    /// </summary>
+    public static byte[] BuildSetStemModes(StemModes modes)
+    {
+        if (!IsValidStemModes(modes))
+            throw new ArgumentOutOfRangeException(nameof(modes), "Stem cycle requires at least two valid listening modes.");
+        return BuildControlCommand(CmdStemModes, (byte)modes);
+    }
+
+    public static bool IsValidStemModes(StemModes modes)
+    {
+        const StemModes allowedMask = StemModes.Off | StemModes.NoiseCancellation | StemModes.Transparency | StemModes.Adaptive;
+        if ((modes & ~allowedMask) != 0)
+            return false;
+        return System.Numerics.BitOperations.PopCount((uint)modes) >= 2;
+    }
 
     public static byte[] BuildSetOneBudAnc(bool enabled) =>
         BuildControlCommand(CmdOneBudAnc, enabled ? (byte)0x01 : (byte)0x02);

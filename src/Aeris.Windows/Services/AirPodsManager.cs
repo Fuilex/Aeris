@@ -46,6 +46,8 @@ public sealed class AirPodsManager : IDisposable
     private DateTimeOffset _lastConnectAttemptUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _lastAapAttemptUtc = DateTimeOffset.MinValue;
     private DateTimeOffset _otherDeviceToastSnoozeUntilUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastCaseOpenPopupUtc = DateTimeOffset.MinValue;
+    private bool _lastObservedLidOpen;
     private bool _disposed;
 
     public bool IsDemoMode { get; }
@@ -59,6 +61,7 @@ public sealed class AirPodsManager : IDisposable
     public event EventHandler<VolumeState>? VolumeChanged;
     public event EventHandler<AirPodsDeviceState>? DeviceConnected;
     public event EventHandler<AirPodsDeviceState>? DeviceDisconnected;
+    public event EventHandler<AirPodsDeviceState>? CaseOpenedDetected;
     public event EventHandler<(AirPodsDeviceState State, int Percent)>? LowBatteryAlert;
     public event EventHandler<AirPodsDeviceState>? ConnectedToOtherDeviceDetected;
     public event EventHandler<string>? StatusMessageRequested;
@@ -203,10 +206,57 @@ public sealed class AirPodsManager : IDisposable
             return;
         }
 
-        var primary = paired.FirstOrDefault(d => _audioService.TryGetActiveEndpointName(d.ContainerId, d.FriendlyName, out _))
+        var primary = (!string.IsNullOrWhiteSpace(_settings.SelectedDeviceAddress)
+                ? paired.FirstOrDefault(d => string.Equals(d.BluetoothAddress, _settings.SelectedDeviceAddress, StringComparison.OrdinalIgnoreCase))
+                : null)
+            ?? paired.FirstOrDefault(d => _audioService.TryGetActiveEndpointName(d.ContainerId, d.FriendlyName, out _))
             ?? paired.FirstOrDefault(d => string.Equals(d.BluetoothAddress, _settings.LastConnectedDeviceAddress, StringComparison.OrdinalIgnoreCase))
             ?? paired.FirstOrDefault(d => d.IsConnected)
             ?? paired[0];
+
+        // Build full known-pairs roster (W01) with clear connection stages
+        var knownPairs = new List<KnownPairSummary>(paired.Count);
+        foreach (var d in paired)
+        {
+            bool epActive = _audioService.TryGetActiveEndpointName(d.ContainerId, d.FriendlyName, out _);
+            bool isSel = string.Equals(d.BluetoothAddress, primary.BluetoothAddress, StringComparison.OrdinalIgnoreCase);
+            bool isAap = isSel && _aapClient.IsConnected;
+            var stage = PairConnectionStage.Paired;
+            if (d.IsConnected || epActive) stage |= PairConnectionStage.Connected;
+            if (epActive) stage |= PairConnectionStage.AudioActive;
+            if (isAap) stage |= PairConnectionStage.ControlActive;
+
+            var (m, _) = AirPodsModelResolver.Resolve(d.BluetoothAddress, d.VendorId, d.ProductId, isSel ? (_lastAapModel ?? _lastBleModel) : null, d.FriendlyName, _settings.PerDeviceOverrides);
+            var col = AirPodsModelResolver.ResolveColor(d.BluetoothAddress, m, isSel ? _lastBleColor : null, _settings.PerDeviceOverrides);
+            string pairKey = AppSettings.NormalizePairKey(d.BluetoothAddress);
+            _settings.PerPairSettings.TryGetValue(pairKey, out var ps);
+
+            knownPairs.Add(new KnownPairSummary
+            {
+                BluetoothAddress = d.BluetoothAddress,
+                ContainerId = d.ContainerId,
+                FriendlyName = d.FriendlyName,
+                CustomAlias = ps?.CustomAlias,
+                Model = m,
+                Color = col,
+                Stage = stage,
+                IsSelected = isSel,
+                IsPinned = ps?.Pinned == true,
+                BatterySummary = d.BatteryPercent.HasValue ? $"{d.BatteryPercent.Value}%" : null,
+                LastSeenUtc = epActive ? DateTimeOffset.UtcNow : (_settings.KnownPairProfiles.TryGetValue(pairKey, out var kp) ? kp.LastSeenUtc : null)
+            });
+
+            _settings.KnownPairProfiles[pairKey] = new KnownPairProfile
+            {
+                BluetoothAddress = d.BluetoothAddress,
+                LastKnownName = d.FriendlyName,
+                LastKnownModel = m,
+                LastKnownColor = col,
+                LastConnectedUtc = epActive ? DateTimeOffset.UtcNow : (_settings.KnownPairProfiles.TryGetValue(pairKey, out var prevKp) ? prevKp.LastConnectedUtc : DateTimeOffset.MinValue),
+                LastSeenUtc = DateTimeOffset.UtcNow,
+                Pinned = ps?.Pinned == true
+            };
+        }
 
         // Authoritative zero-paging live connection check:
         // An AirPods headset is actively connected to this PC iff its Core Audio render endpoint
@@ -318,6 +368,12 @@ public sealed class AirPodsManager : IDisposable
                 AdaptiveNoiseStrengthSync = HardwareSettingState<int>.UnknownState,
                 ChimeVolumeSync = HardwareSettingState<int>.UnknownState,
                 MicrophoneModeSync = HardwareSettingState<MicrophoneMode>.UnknownState,
+                PressSpeed = null,
+                HoldDuration = null,
+                StemModes = null,
+                PressSpeedSync = HardwareSettingState<PressSpeed>.UnknownState,
+                HoldDurationSync = HardwareSettingState<HoldDuration>.UnknownState,
+                StemModesSync = HardwareSettingState<StemModes>.UnknownState,
                 LastConversationLevel = null,
                 PrimaryBudConfirmedByRolePacket = false
             };
@@ -336,6 +392,7 @@ public sealed class AirPodsManager : IDisposable
             IsBluetoothEnabled = btEnabled,
             IsPaired = true,
             IsConnected = isConnected,
+            KnownPairs = knownPairs,
             Battery = isConnected ? _batteryAggregator.Current : BatteryStatus.Empty,
             EarStateLeft = isConnected ? _state.EarStateLeft : EarDetectionState.Unknown,
             EarStateRight = isConnected ? _state.EarStateRight : EarDetectionState.Unknown,
@@ -529,6 +586,7 @@ public sealed class AirPodsManager : IDisposable
             DetectedColor = color,
             IsModelManuallyOverridden = isOverride,
             IsCaseLidOpen = d.IsCaseLidOpen,
+            IsCaseLidStateInferred = true,
             Battery = bat,
             EarStateLeft = useBleEar ? earL : _state.EarStateLeft,
             EarStateRight = useBleEar ? earR : _state.EarStateRight
@@ -536,11 +594,26 @@ public sealed class AirPodsManager : IDisposable
 
         UpdateState(nextBleState);
 
+        // Case-open battery popup for known connected AirPods (W03, matching WPods commit 30dc36d).
+        // Never fires for unknown/stranger AirPods; suppresses BLE repeats with 15 s cooldown.
+        var nowUtc = DateTimeOffset.UtcNow;
+        bool lidJustOpened = d.IsCaseLidOpen && !_lastObservedLidOpen;
+        _lastObservedLidOpen = d.IsCaseLidOpen;
+        if (lidJustOpened &&
+            _settings.ShowCaseOpenPopup &&
+            nextBleState.IsPaired &&
+            nextBleState.IsConnected &&
+            e.Rssi >= -82 &&
+            (nowUtc - _lastCaseOpenPopupUtc) >= TimeSpan.FromSeconds(15))
+        {
+            _lastCaseOpenPopupUtc = nowUtc;
+            CaseOpenedDetected?.Invoke(this, nextBleState);
+        }
+
         // Detect AirPods steadily worn in-ear while connected to another device (e.g., iPhone)
         // and offer a right-side banner to switch them to this PC.
         // Require 2 consecutive InEar frames and a calm period after connect/disconnect so handoff
         // transitions never trigger false prompts.
-        var nowUtc = DateTimeOffset.UtcNow;
         bool wornNearPc = (d.IsLeftInEar || d.IsRightInEar) && e.Rssi >= -82;
         bool calmWindow = !_isConnectingToPc
             && (nowUtc - _lastDisconnectUtc) >= TimeSpan.FromSeconds(8)
@@ -712,6 +785,27 @@ public sealed class AirPodsManager : IDisposable
                     MicrophoneModeSync = _state.MicrophoneModeSync.WithConfirmed(mic.Mode, DateTimeOffset.UtcNow)
                 });
                 break;
+            case AacpParsedEvent.PressSpeedChanged ps:
+                UpdateState(_state with
+                {
+                    PressSpeed = ps.Speed,
+                    PressSpeedSync = _state.PressSpeedSync.WithConfirmed(ps.Speed, DateTimeOffset.UtcNow)
+                });
+                break;
+            case AacpParsedEvent.HoldDurationChanged hd:
+                UpdateState(_state with
+                {
+                    HoldDuration = hd.Duration,
+                    HoldDurationSync = _state.HoldDurationSync.WithConfirmed(hd.Duration, DateTimeOffset.UtcNow)
+                });
+                break;
+            case AacpParsedEvent.StemModesChanged sm:
+                UpdateState(_state with
+                {
+                    StemModes = sm.Modes,
+                    StemModesSync = _state.StemModesSync.WithConfirmed(sm.Modes, DateTimeOffset.UtcNow)
+                });
+                break;
             case AacpParsedEvent.MetadataReceived meta:
             {
                 var nextModel = _state.ResolvedModel;
@@ -830,6 +924,205 @@ public sealed class AirPodsManager : IDisposable
         int idx = current.HasValue ? modes.ToList().IndexOf(current.Value) : -1;
         var next = modes[(idx + 1) % modes.Count];
         await SetListeningModeAsync(next).ConfigureAwait(false);
+    }
+
+    public async Task PreviousListeningModeAsync()
+    {
+        var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
+        bool allowOff = _settings.AllowOffModeInBar && (_state.EffectiveAllowOff ?? true);
+        var modes = caps.GetAvailableModes(allowOff);
+        if (modes.Count == 0) return;
+
+        var current = _state.EffectiveListeningMode;
+        int idx = current.HasValue ? modes.ToList().IndexOf(current.Value) : 0;
+        var prev = modes[(idx - 1 + modes.Count) % modes.Count];
+        await SetListeningModeAsync(prev).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Selects <paramref name="target"/>; if already active, returns to the previous confirmed listening mode (W09).
+    /// </summary>
+    public async Task ToggleOrSetListeningModeAsync(ListeningMode target)
+    {
+        var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
+        bool allowOff = _settings.AllowOffModeInBar && (_state.EffectiveAllowOff ?? true);
+        var modes = caps.GetAvailableModes(allowOff);
+        if (!modes.Contains(target)) return;
+
+        if (_state.EffectiveListeningMode == target &&
+            _noiseCoordinator.PreviousConfirmedMode is { } prev &&
+            prev != target &&
+            modes.Contains(prev))
+        {
+            await SetListeningModeAsync(prev).ConfigureAwait(false);
+            return;
+        }
+
+        await SetListeningModeAsync(target).ConfigureAwait(false);
+    }
+
+    public Task ToggleConversationAwarenessAsync() =>
+        SetConversationAwarenessAsync(_state.EffectiveConversationAwareness != true);
+
+    public async Task SelectPairAsync(string bluetoothAddress)
+    {
+        if (string.IsNullOrWhiteSpace(bluetoothAddress) || IsDemoMode) return;
+        if (string.Equals(_settings.SelectedDeviceAddress, bluetoothAddress, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(_state.BluetoothAddress, bluetoothAddress, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _settings.SelectedDeviceAddress = bluetoothAddress;
+        SaveSettings();
+
+        // Isolate timers, AAP channel, and endpoint binding before switching to the newly chosen pair (W01)
+        long gen = Interlocked.Increment(ref _connectionGeneration);
+        _conversationDucker.BindEndpoint(null, null, gen, "pair-switched");
+        _aapClient.Disconnect();
+        _noiseCoordinator.ResetState();
+        _mediaService.Reset();
+        _batteryAggregator.Reset();
+        _wasConnected = false;
+
+        await RefreshRealDevicesAsync().ConfigureAwait(false);
+    }
+
+    public async Task<bool> ConnectPairAsync(string bluetoothAddress)
+    {
+        await SelectPairAsync(bluetoothAddress).ConfigureAwait(false);
+        return await TryConnectToPcAsync(openSettingsOnFailure: false).ConfigureAwait(false);
+    }
+
+    public async Task<bool> DisconnectPairAsync(string bluetoothAddress)
+    {
+        if (IsDemoMode || string.IsNullOrWhiteSpace(bluetoothAddress)) return false;
+        var match = _state.KnownPairs.FirstOrDefault(p =>
+            string.Equals(p.BluetoothAddress, bluetoothAddress, StringComparison.OrdinalIgnoreCase));
+        if (match is null) return false;
+
+        if (string.Equals(_state.BluetoothAddress, bluetoothAddress, StringComparison.OrdinalIgnoreCase))
+        {
+            long gen = Interlocked.Increment(ref _connectionGeneration);
+            _conversationDucker.BindEndpoint(null, null, gen, "manual-disconnect");
+            _aapClient.Disconnect();
+        }
+
+        bool ok = await _bluetoothService.RequestDisconnectAsync(match.ContainerId, match.FriendlyName, _audioService).ConfigureAwait(false);
+        await Task.Delay(450).ConfigureAwait(false);
+        await RefreshRealDevicesAsync().ConfigureAwait(false);
+        return ok;
+    }
+
+    public async Task<bool> ReconnectPairAsync(string bluetoothAddress)
+    {
+        await DisconnectPairAsync(bluetoothAddress).ConfigureAwait(false);
+        await Task.Delay(600).ConfigureAwait(false);
+        return await ConnectPairAsync(bluetoothAddress).ConfigureAwait(false);
+    }
+
+    /// <summary>Removes local Aeris profile/overrides for a pair without unpairing in Windows (W01).</summary>
+    public void ForgetLocalPairProfile(string bluetoothAddress)
+    {
+        if (string.IsNullOrWhiteSpace(bluetoothAddress)) return;
+        string key = AppSettings.NormalizePairKey(bluetoothAddress);
+        _settings.PerPairSettings.Remove(key);
+        _settings.KnownPairProfiles.Remove(key);
+        _settings.PerDeviceOverrides.Remove(bluetoothAddress);
+        if (string.Equals(_settings.SelectedDeviceAddress, bluetoothAddress, StringComparison.OrdinalIgnoreCase))
+            _settings.SelectedDeviceAddress = null;
+        SaveSettings();
+        _ = RefreshRealDevicesAsync();
+    }
+
+    public async Task<bool> SetPressSpeedAsync(PressSpeed speed)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (IsDemoMode)
+        {
+            UpdateState(_state with
+            {
+                PressSpeed = speed,
+                PressSpeedSync = _state.PressSpeedSync.WithConfirmed(speed, now)
+            });
+            return true;
+        }
+        if (!_aapClient.IsConnected) return false;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
+        {
+            PressSpeedSync = _state.PressSpeedSync.WithPending(speed, now, seq)
+        });
+        bool sent = await _aapClient.SendPressSpeedAsync(speed).ConfigureAwait(false);
+        if (!sent)
+        {
+            UpdateState(_state with { PressSpeedSync = _state.PressSpeedSync.WithFailed(seq, _aapClient.LastError) });
+            return false;
+        }
+        ScheduleUnconfirmedCheck(seq, s => s.PressSpeedSync, (s, next) => s with { PressSpeedSync = next });
+        return true;
+    }
+
+    public async Task<bool> SetHoldDurationAsync(HoldDuration duration)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (IsDemoMode)
+        {
+            UpdateState(_state with
+            {
+                HoldDuration = duration,
+                HoldDurationSync = _state.HoldDurationSync.WithConfirmed(duration, now)
+            });
+            return true;
+        }
+        if (!_aapClient.IsConnected) return false;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
+        {
+            HoldDurationSync = _state.HoldDurationSync.WithPending(duration, now, seq)
+        });
+        bool sent = await _aapClient.SendHoldDurationAsync(duration).ConfigureAwait(false);
+        if (!sent)
+        {
+            UpdateState(_state with { HoldDurationSync = _state.HoldDurationSync.WithFailed(seq, _aapClient.LastError) });
+            return false;
+        }
+        ScheduleUnconfirmedCheck(seq, s => s.HoldDurationSync, (s, next) => s with { HoldDurationSync = next });
+        return true;
+    }
+
+    public async Task<bool> SetStemModesAsync(StemModes requestedModes)
+    {
+        var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
+        bool allowOff = _settings.AllowOffModeInBar && (_state.EffectiveAllowOff ?? true);
+        if (!StemModesPolicy.TryValidate(requestedModes, caps, allowOff, out var sanitized, out _))
+            return false;
+
+        var now = DateTimeOffset.UtcNow;
+        if (IsDemoMode)
+        {
+            UpdateState(_state with
+            {
+                StemModes = sanitized,
+                StemModesSync = _state.StemModesSync.WithConfirmed(sanitized, now)
+            });
+            return true;
+        }
+        if (!_aapClient.IsConnected) return false;
+
+        long seq = Interlocked.Increment(ref _settingSequence);
+        UpdateState(_state with
+        {
+            StemModesSync = _state.StemModesSync.WithPending(sanitized, now, seq)
+        });
+        bool sent = await _aapClient.SendStemModesAsync(sanitized).ConfigureAwait(false);
+        if (!sent)
+        {
+            UpdateState(_state with { StemModesSync = _state.StemModesSync.WithFailed(seq, _aapClient.LastError) });
+            return false;
+        }
+        ScheduleUnconfirmedCheck(seq, s => s.StemModesSync, (s, next) => s with { StemModesSync = next });
+        return true;
     }
 
     private void ScheduleUnconfirmedCheck<T>(
@@ -966,6 +1259,23 @@ public sealed class AirPodsManager : IDisposable
                 seq,
                 s => s.AllowOffSync,
                 (s, next) => s with { AllowOffSync = next });
+
+            // Per W07 / WPods EnforceAllowOffAsync: turning Allow Off off also removes Off from stem cycle
+            // and shifts away from ListeningMode.Off to Transparency if active.
+            if (!allowed)
+            {
+                var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
+                if (_state.EffectiveStemModes is { } currentStem && (currentStem & StemModes.Off) != 0)
+                {
+                    var enforced = StemModesPolicy.EnforceConstraints(currentStem, caps, allowOff: false);
+                    if (enforced != currentStem)
+                        await SetStemModesAsync(enforced).ConfigureAwait(false);
+                }
+                if (_state.EffectiveListeningMode == ListeningMode.Off && caps.SupportsTransparency)
+                {
+                    await SetListeningModeAsync(ListeningMode.Transparency).ConfigureAwait(false);
+                }
+            }
         }
         else
         {
