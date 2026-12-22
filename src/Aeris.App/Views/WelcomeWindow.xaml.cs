@@ -350,6 +350,62 @@ public partial class WelcomeWindow : Window
         UpdateSlide1ModeSelection(snapPill || modesChanged);
     }
 
+    internal int ActiveSlide1ModeCount => _activeSlide1Modes.Length;
+
+    internal void SelectModeForDocs(int idx)
+    {
+        if (_activeSlide1Modes.Length == 0) return;
+        _selectedModeIndex = Math.Clamp(idx, 0, _activeSlide1Modes.Length - 1);
+        UpdateSlide1ModeSelection(snapPill: false);
+    }
+
+    internal void PrepareForDocsExport()
+    {
+        _sequenceSet = null;
+        _casePlayer.Stop();
+        CaseShadow.Opacity = 0.0;
+        _currentStep = 0;
+        ShowExclusiveSlide(Slide0, Slide0Y);
+        Slide0.Opacity = 1.0;
+        Slide0Y.Y = 0.0;
+        QuietFooterBar.Visibility = Visibility.Collapsed;
+        UpdateStepIndicators();
+        UpdateDotBrushes();
+    }
+
+    internal void SetSlideForDocs(int step)
+    {
+        int clamped = Math.Clamp(step, 0, TotalSteps - 1);
+        _currentStep = clamped;
+        UpdateStepIndicators();
+        UpdateDotBrushes();
+        QuietFooterBar.Visibility = clamped is >= 1 and <= 3 ? Visibility.Visible : Visibility.Collapsed;
+        QuietFooterBar.Opacity = 1.0;
+
+        if (clamped == 0)
+        {
+            ShowExclusiveSlide(Slide0, Slide0Y);
+        }
+        else if (clamped == 1)
+        {
+            ConfigureSlide1ModesForCurrentDevice(snapPill: true);
+            ShowExclusiveSlide(Slide1, Slide1Y);
+        }
+        else if (clamped == 2)
+        {
+            ShowExclusiveSlide(Slide2, Slide2Y);
+            UpdateQuickSelectorHighlights(snapThemePill: true);
+        }
+        else if (clamped == 3)
+        {
+            ShowExclusiveSlide(Slide3, Slide3Y);
+        }
+        else
+        {
+            ShowExclusiveSlide(Slide4, Slide4Y);
+        }
+    }
+
     private void RebuildSlide1ModeButtons()
     {
         ModeButtonsRow.Children.Clear();

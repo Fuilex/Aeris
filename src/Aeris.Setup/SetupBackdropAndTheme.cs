@@ -270,6 +270,24 @@ public static class SpringTicker
 
     public static bool ReduceMotion => !SystemParameters.ClientAreaAnimation;
 
+    public static void StepManualForDocs(double dt)
+    {
+        List<SpringValue> snapshot;
+        lock (Gate)
+        {
+            if (Active.Count == 0) return;
+            snapshot = new List<SpringValue>(Active);
+        }
+        foreach (var s in snapshot)
+        {
+            bool alive = s.Step(dt);
+            if (!alive)
+            {
+                lock (Gate) Active.Remove(s);
+            }
+        }
+    }
+
     public static void Register(SpringValue spring)
     {
         lock (Gate)

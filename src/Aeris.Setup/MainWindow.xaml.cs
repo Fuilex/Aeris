@@ -11,6 +11,7 @@ public partial class MainWindow : Window
     private const int TotalSteps = 5;
 
     private readonly bool _isUninstallMode;
+    private readonly bool _isDocsExport;
     private readonly string? _explicitFramesDir;
     private readonly SetupFramePlayer _heroFramePlayer = new();
     private readonly SpringValue _windowScale = new(0.96, 0.92, 0.24);
@@ -33,13 +34,14 @@ public partial class MainWindow : Window
     private bool _isBusy;
     private InstallResult? _installResult;
 
-    public MainWindow(bool isUninstallMode = false, string? explicitFramesDir = null)
+    public MainWindow(bool isUninstallMode = false, string? explicitFramesDir = null, bool isDocsExport = false)
     {
         InitializeComponent();
         _isUninstallMode = isUninstallMode;
+        _isDocsExport = isDocsExport;
         _explicitFramesDir = explicitFramesDir;
-        _isEnglish = !CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("ru", StringComparison.OrdinalIgnoreCase);
-        _isDark = !SetupBackdropAndTheme.IsSystemLightTheme();
+        _isEnglish = isDocsExport || !CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("ru", StringComparison.OrdinalIgnoreCase);
+        _isDark = isDocsExport || !SetupBackdropAndTheme.IsSystemLightTheme();
 
         _steps = [Step0, Step1, Step2, Step3, Step4];
         _stepX = [Step0X, Step1X, Step2X, Step3X, Step4X];
@@ -89,7 +91,7 @@ public partial class MainWindow : Window
                 _windowOpacity.SnapTo(1.0);
             }
 
-            if (!_isUninstallMode)
+            if (!_isUninstallMode && !_isDocsExport)
             {
                 bool started = _heroFramePlayer.TryStartOpenSequence(
                     SetupHeroImage,
@@ -548,7 +550,9 @@ public partial class MainWindow : Window
 
     private void OnFinishSecondaryClick(object sender, RoutedEventArgs e) => Close();
 
-    private async void OnConfirmUninstallClick(object sender, RoutedEventArgs e)
+    private void OnConfirmUninstallClick(object sender, RoutedEventArgs e) => OnConfirmUninstallAsync();
+
+    private async void OnConfirmUninstallAsync()
     {
         if (_isBusy) return;
         _isBusy = true;
@@ -579,5 +583,141 @@ public partial class MainWindow : Window
         BtnUninstConfirm.Visibility = Visibility.Collapsed;
         BtnUninstCancel.Content = T("Закрыть", "Close");
         UninstButtons.Visibility = Visibility.Visible;
+    }
+
+    internal void ExportDocsFrames(string outDir)
+    {
+        System.IO.Directory.CreateDirectory(outDir);
+        const int outW = 640;
+        const int outH = 820;
+        const double dt = 1.0 / 30.0;
+        const int totalFrames = 72; // 2.4s
+
+        ApplyTheme();
+        RefreshLocalization();
+        _windowScale.SnapTo(1.0);
+        _windowOpacity.SnapTo(1.0);
+        WindowEnterScale.ScaleX = 1.0;
+        WindowEnterScale.ScaleY = 1.0;
+        WindowSurface.Opacity = 1.0;
+        GoToStep(0);
+        _stepProgress.SnapTo(0.0);
+        UpdateCarousel(0.0);
+        UpdateLayout();
+
+        var captionTypeface = new Typeface(
+            new FontFamily("SF Pro Display, Inter, Segoe UI Variable Display, Segoe UI"),
+            FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+
+        for (int f = 0; f < totalFrames; f++)
+        {
+            if (f == 14) GoToStep(1);
+            if (f == 28) GoToStep(3);
+            if (f is >= 30 and <= 54)
+            {
+                double u = (f - 30) / 24.0;
+                double pct = u * u * (3.0 - 2.0 * u) * 100.0;
+                _progressSpring.SetTarget(pct);
+                TxtProgStatus.Text = pct < 35
+                    ? "Extracting Aeris runtime…"
+                    : pct < 70
+                        ? "Installing Bluetooth service…"
+                        : pct < 96
+                            ? "Configuring Secure Boot safe drivers…"
+                            : "Finishing setup…";
+            }
+            if (f == 56)
+            {
+                _installResult = new InstallResult(true, false, null);
+                TxtDoneTitle.Text = "Aeris Is Ready";
+                TxtDoneBody.Text = "Open Aeris from the Start Menu or system tray.";
+                BtnFinishPrimary.Content = "Launch Aeris";
+                BtnFinishSecondary.Content = "Close";
+                GoToStep(4);
+                _doneBadgeScale.SnapTo(0.84);
+                _doneBadgeScale.SetTarget(1.0);
+                _doneContentY.SnapTo(14.0);
+                _doneContentY.SetTarget(0.0);
+            }
+
+            SpringTicker.StepManualForDocs(dt * 0.5);
+            SpringTicker.StepManualForDocs(dt * 0.5);
+            UpdateLayout();
+
+            double wDip = WindowSurface.ActualWidth > 10 ? WindowSurface.ActualWidth : Width;
+            double hDip = WindowSurface.ActualHeight > 10 ? WindowSurface.ActualHeight : Height;
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                Math.Max(64, (int)Math.Round(wDip * 2.0)),
+                Math.Max(64, (int)Math.Round(hDip * 2.0)),
+                192.0, 192.0, PixelFormats.Pbgra32);
+            rtb.Render(WindowSurface);
+            rtb.Freeze();
+
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                // Studio dark background matching DocsShowcaseExporter
+                var bg = new RadialGradientBrush(Color.FromRgb(0x1B, 0x1E, 0x29), Color.FromRgb(0x0D, 0x0E, 0x12))
+                {
+                    Center = new Point(0.5, 0.36),
+                    GradientOrigin = new Point(0.5, 0.36),
+                    RadiusX = 0.78,
+                    RadiusY = 0.78
+                };
+                dc.DrawRectangle(bg, null, new Rect(0, 0, outW, outH));
+
+                double cardW = 486.0;
+                double cardH = cardW * (hDip / wDip);
+                if (cardH > 690.0) { cardH = 690.0; cardW = cardH * (wDip / hDip); }
+                double cardX = (outW - cardW) * 0.5;
+                double cardY = (742.0 - cardH) * 0.5 + 14.0;
+                var rect = new Rect(cardX, cardY, cardW, cardH);
+
+                // Soft elevation shadow
+                for (int i = 3; i >= 1; i--)
+                {
+                    double pad = i * 5.0;
+                    byte alpha = (byte)(i == 1 ? 0x3A : i == 2 ? 0x20 : 0x10);
+                    dc.DrawRoundedRectangle(
+                        new SolidColorBrush(Color.FromArgb(alpha, 0, 0, 0)),
+                        null,
+                        new Rect(rect.X - pad * 0.5, rect.Y + i * 3.0, rect.Width + pad, rect.Height + pad * 0.6),
+                        16, 16);
+                }
+
+                dc.PushClip(new RectangleGeometry(rect, 14, 14));
+                dc.DrawImage(rtb, rect);
+                dc.Pop();
+                dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 0.9), rect, 14, 14);
+
+                const string caption = "Studio Installer & Secure Boot Safe Setup";
+                var ft = new FormattedText(
+                    caption,
+                    CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight,
+                    captionTypeface,
+                    13.5,
+                    new SolidColorBrush(Color.FromRgb(0xE8, 0xEA, 0xF0)),
+                    1.0);
+                double pillW = ft.Width + 28.0;
+                double pillH = 28.0;
+                double pillX = (outW - pillW) * 0.5;
+                double pillY = 766.0;
+                dc.DrawRoundedRectangle(
+                    new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
+                    new Pen(new SolidColorBrush(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)), 0.8),
+                    new Rect(pillX, pillY, pillW, pillH), 14, 14);
+                dc.DrawText(ft, new Point(pillX + 14.0, pillY + (pillH - ft.Height) * 0.5));
+            }
+
+            var finalBmp = new System.Windows.Media.Imaging.RenderTargetBitmap(outW, outH, 96.0, 96.0, PixelFormats.Pbgra32);
+            finalBmp.Render(dv);
+            finalBmp.Freeze();
+
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(finalBmp));
+            using var fs = System.IO.File.Create(System.IO.Path.Combine(outDir, $"frame_{f:D4}.png"));
+            enc.Save(fs);
+        }
     }
 }
