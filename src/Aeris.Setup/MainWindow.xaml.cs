@@ -94,7 +94,8 @@ public partial class MainWindow : Window
                 bool started = _heroFramePlayer.TryStartOpenSequence(
                     SetupHeroImage,
                     _explicitFramesDir,
-                    reduceMotion: SpringTicker.ReduceMotion);
+                    reduceMotion: SpringTicker.ReduceMotion,
+                    blendImage: SetupHeroBlendImage);
                 if (started)
                 {
                     // Exact 428 x 462 DIP uncropped full-scale AirPods stage matching WelcomeWindow Slide 0!

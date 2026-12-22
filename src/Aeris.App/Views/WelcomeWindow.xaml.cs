@@ -158,6 +158,7 @@ public partial class WelcomeWindow : Window
                 lastOpenFrame,
                 fps: 60.0,
                 showFirstFrameImmediately: true,
+                blendImage: WelcomeHeroCrossfadeImage,
                 onFrameShown: null,
                 onCompleted: () =>
                 {
@@ -1006,6 +1007,7 @@ public partial class WelcomeWindow : Window
             endFrame: lastRevealFrame,
             fps: 60.0,
             showFirstFrameImmediately: !alreadyShowingZero,
+            blendImage: WelcomeHeroCrossfadeImage,
             onFrameShown: frame =>
             {
                 if (!_revealTitleShown && frame >= titleRevealFrame && _currentStep == 1)

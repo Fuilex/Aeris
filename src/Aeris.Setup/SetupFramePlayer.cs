@@ -1,22 +1,20 @@
-using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace Aeris.Setup;
 
 /// <summary>
-/// Zero-judder, VSync-locked 60 fps offline streaming PNG sequence player for Aeris.Setup Step 0.
-/// - Copies embedded uncompressed zip resource into RAM once (~8 ms), then decodes across 4 parallel workers
-///   into ArrayPool Pbgra32 buffers (zero GC pauses).
-/// - Blits into a SINGLE persistent WriteableBitmap via BackBuffer copy (<0.2 ms, zero texture churn).
-/// - Locks frame cadence to DWM RenderingEventArgs.RenderingTime to eliminate 3:2 VSync judder.
+/// High-refresh (60-240 Hz) DWM VSync-paced offline PNG sequence player for Aeris.Setup Step 0.
+/// - Copies embedded uncompressed zip resource into RAM once, then decodes across 4 parallel workers into frozen BitmapImage buffers.
+/// - Paced by native hardware DwmFlush() + timeBeginPeriod(1) (eliminates WPF 80Hz jitter and WriteableBitmap.Lock() stalls).
+/// - Supports GPU sub-frame temporal blending via an overlay Image for native 165-240 Hz smoothness.
 /// </summary>
 public sealed class SetupFramePlayer : IDisposable
 {
@@ -25,47 +23,45 @@ public sealed class SetupFramePlayer : IDisposable
     private const int KeepBehindFrames = 2;
     private const int WorkerCount = 4;
 
-    private sealed class DecodedFrame : IDisposable
-    {
-        public byte[]? Pixels;
-        public int Width;
-        public int Height;
-        public int Stride;
-        public int ByteCount;
+    [DllImport("winmm.dll")]
+    private static extern uint timeBeginPeriod(uint uPeriod);
 
-        public void Dispose()
-        {
-            var buf = Interlocked.Exchange(ref Pixels, null);
-            if (buf is not null)
-                ArrayPool<byte>.Shared.Return(buf);
-        }
-    }
+    [DllImport("winmm.dll")]
+    private static extern uint timeEndPeriod(uint uPeriod);
 
-    private readonly ConcurrentDictionary<int, DecodedFrame?> _buffer = new();
-    private CancellationTokenSource? _decodeCts;
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
+
+    private readonly ConcurrentDictionary<int, BitmapSource?> _buffer = new();
+    private CancellationTokenSource? _runCts;
     private Image? _targetImage;
-    private WriteableBitmap? _surface;
+    private Image? _blendImage;
+    private Dispatcher? _dispatcher;
+    private string? _openDir;
+    private byte[]? _zipBytes;
     private double _fps = 60.0;
     private int _startFrame;
     private int _endFrame;
-    private int _lastDisplayedFrame = -1;
+    private int _lastBaseFrame = -1;
+    private int _lastBlendFrame = -1;
     private volatile int _cursorFrame;
-    private TimeSpan _startRenderingTime = TimeSpan.MinValue;
-    private TimeSpan _lastRenderingTime = TimeSpan.MinValue;
+    private long _startTimestamp;
     private double _pausedElapsedSeconds;
     private bool _isPlaying;
     private bool _isPaused;
-    private bool _renderingHooked;
+    private bool _timerPeriodActive;
     private bool _disposed;
     private int _runGeneration;
+    private int _uiDispatchPending;
 
     public bool HasFrames { get; private set; }
-    public int LastPlayedFrame => _lastDisplayedFrame;
+    public int LastPlayedFrame => _lastBaseFrame;
 
     public bool TryStartOpenSequence(
         Image target,
         string? explicitFramesDir,
-        bool reduceMotion)
+        bool reduceMotion,
+        Image? blendImage = null)
     {
         Stop();
         if (_disposed) return false;
@@ -102,24 +98,24 @@ public sealed class SetupFramePlayer : IDisposable
 
         if (reduceMotion)
         {
-            using var staticFrameData = openDir is not null
-                ? TryDecodeFromDisk(Path.Combine(openDir, $"{staticFrame:D3}.png"))
-                : TryDecodeSingleFromZipBytes(zipBytes!, staticFrame);
-            if (staticFrameData is null)
+            var staticBmp = openDir is not null
+                ? TryLoadFromDisk(Path.Combine(openDir, $"{staticFrame:D3}.png"))
+                : TryLoadSingleFromZipBytes(zipBytes!, staticFrame);
+            if (staticBmp is null)
             {
                 HasFrames = false;
                 return false;
             }
-            BlitToSurface(target, staticFrameData);
-            _lastDisplayedFrame = staticFrame;
+            target.Source = staticBmp;
+            _lastBaseFrame = staticFrame;
             HasFrames = true;
             return true;
         }
 
-        using var firstFrameData = openDir is not null
-            ? TryDecodeFromDisk(Path.Combine(openDir, "000.png"))
-            : TryDecodeSingleFromZipBytes(zipBytes!, 0);
-        if (firstFrameData is null)
+        var firstBmp = openDir is not null
+            ? TryLoadFromDisk(Path.Combine(openDir, "000.png"))
+            : TryLoadSingleFromZipBytes(zipBytes!, 0);
+        if (firstBmp is null)
         {
             HasFrames = false;
             return false;
@@ -127,32 +123,44 @@ public sealed class SetupFramePlayer : IDisposable
 
         HasFrames = true;
         _targetImage = target;
+        _blendImage = blendImage;
+        _dispatcher = target.Dispatcher;
+        _openDir = openDir;
+        _zipBytes = zipBytes;
         _startFrame = 0;
         _endFrame = lastFrame;
         _fps = 60.0;
-        _lastDisplayedFrame = 0;
+        _lastBaseFrame = 0;
+        _lastBlendFrame = -1;
         _cursorFrame = 0;
-        _startRenderingTime = TimeSpan.MinValue;
-        _lastRenderingTime = TimeSpan.MinValue;
         _pausedElapsedSeconds = 0.0;
         _isPaused = false;
+        _uiDispatchPending = 0;
         _runGeneration++;
         int gen = _runGeneration;
 
-        BlitToSurface(target, firstFrameData);
+        target.Source = firstBmp;
+        _buffer[0] = firstBmp;
+        if (_blendImage is not null)
+        {
+            _blendImage.Opacity = 0.0;
+            _blendImage.Source = null;
+        }
 
         if (_endFrame <= 0)
             return true;
 
         _isPlaying = true;
+        EnableHighResTimer();
         var cts = new CancellationTokenSource();
-        _decodeCts = cts;
-        if (openDir is not null)
-            StartDiskWorkers(openDir, _startFrame, _endFrame, gen, cts.Token);
-        else
-            StartZipWorkers(zipBytes!, _startFrame, _endFrame, gen, cts.Token);
+        _runCts = cts;
 
-        HookRendering();
+        if (openDir is not null)
+            StartDiskWorkers(openDir, 0, _endFrame, gen, cts.Token);
+        else
+            StartZipWorkers(zipBytes!, 0, _endFrame, gen, cts.Token);
+
+        StartVsyncLoop(0, _endFrame, gen, cts.Token);
         return true;
     }
 
@@ -160,18 +168,26 @@ public sealed class SetupFramePlayer : IDisposable
     {
         if (!_isPlaying || _isPaused) return;
         _isPaused = true;
-        if (_startRenderingTime != TimeSpan.MinValue && _lastRenderingTime != TimeSpan.MinValue)
-            _pausedElapsedSeconds = Math.Max(0.0, (_lastRenderingTime - _startRenderingTime).TotalSeconds);
-        UnhookRendering();
+        if (_startTimestamp != 0)
+            _pausedElapsedSeconds = Math.Max(0.0, (Stopwatch.GetTimestamp() - _startTimestamp) / (double)Stopwatch.Frequency);
+        CancelRunCts();
+        DisableHighResTimer();
     }
 
     public void Resume()
     {
-        if (!_isPlaying || !_isPaused || _disposed) return;
+        if (!_isPlaying || !_isPaused || _disposed || _targetImage is null) return;
         _isPaused = false;
-        _startRenderingTime = TimeSpan.MinValue;
-        _lastRenderingTime = TimeSpan.MinValue;
-        HookRendering();
+        _runGeneration++;
+        int gen = _runGeneration;
+        EnableHighResTimer();
+        var cts = new CancellationTokenSource();
+        _runCts = cts;
+        if (_openDir is not null)
+            StartDiskWorkers(_openDir, _cursorFrame, _endFrame, gen, cts.Token);
+        else if (_zipBytes is not null)
+            StartZipWorkers(_zipBytes, _cursorFrame, _endFrame, gen, cts.Token);
+        StartVsyncLoop(_startFrame, _endFrame, gen, cts.Token);
     }
 
     public void Stop()
@@ -179,15 +195,28 @@ public sealed class SetupFramePlayer : IDisposable
         _runGeneration++;
         _isPlaying = false;
         _isPaused = false;
-        UnhookRendering();
+        _startTimestamp = 0;
+        CancelRunCts();
+        DisableHighResTimer();
+        _buffer.Clear();
 
-        var cts = Interlocked.Exchange(ref _decodeCts, null);
-        if (cts is not null)
+        if (_blendImage is not null && _dispatcher is not null)
         {
-            try { cts.Cancel(); } catch { }
-            cts.Dispose();
+            var bi = _blendImage;
+            if (_dispatcher.CheckAccess())
+            {
+                bi.Opacity = 0.0;
+                bi.Source = null;
+            }
+            else
+            {
+                _dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+                {
+                    bi.Opacity = 0.0;
+                    bi.Source = null;
+                });
+            }
         }
-        ClearAndReturnBuffers();
     }
 
     public void Dispose()
@@ -196,16 +225,33 @@ public sealed class SetupFramePlayer : IDisposable
         _disposed = true;
         Stop();
         _targetImage = null;
-        _surface = null;
+        _blendImage = null;
+        _dispatcher = null;
+        _zipBytes = null;
     }
 
-    private void ClearAndReturnBuffers()
+    private void CancelRunCts()
     {
-        foreach (int key in _buffer.Keys)
+        var cts = Interlocked.Exchange(ref _runCts, null);
+        if (cts is not null)
         {
-            if (_buffer.TryRemove(key, out var f))
-                f?.Dispose();
+            try { cts.Cancel(); } catch { }
+            cts.Dispose();
         }
+    }
+
+    private void EnableHighResTimer()
+    {
+        if (_timerPeriodActive) return;
+        _timerPeriodActive = true;
+        try { timeBeginPeriod(1); } catch { }
+    }
+
+    private void DisableHighResTimer()
+    {
+        if (!_timerPeriodActive) return;
+        _timerPeriodActive = false;
+        try { timeEndPeriod(1); } catch { }
     }
 
     private void EvictBehind(int cursor)
@@ -213,34 +259,8 @@ public sealed class SetupFramePlayer : IDisposable
         int evictBefore = cursor - KeepBehindFrames;
         foreach (int key in _buffer.Keys)
         {
-            if (key < evictBefore && _buffer.TryRemove(key, out var old))
-                old?.Dispose();
-        }
-    }
-
-    private void BlitToSurface(Image target, DecodedFrame frame)
-    {
-        if (frame.Pixels is null) return;
-
-        if (_surface is null || _surface.PixelWidth != frame.Width || _surface.PixelHeight != frame.Height)
-        {
-            _surface = new WriteableBitmap(frame.Width, frame.Height, 96, 96, PixelFormats.Pbgra32, null);
-            target.Source = _surface;
-        }
-        else if (!ReferenceEquals(target.Source, _surface))
-        {
-            target.Source = _surface;
-        }
-
-        _surface.Lock();
-        try
-        {
-            Marshal.Copy(frame.Pixels, 0, _surface.BackBuffer, frame.ByteCount);
-            _surface.AddDirtyRect(new Int32Rect(0, 0, frame.Width, frame.Height));
-        }
-        finally
-        {
-            _surface.Unlock();
+            if (key < evictBefore)
+                _buffer.TryRemove(key, out _);
         }
     }
 
@@ -257,10 +277,7 @@ public sealed class SetupFramePlayer : IDisposable
             resStream.CopyTo(ms);
             return ms.ToArray();
         }
-        catch
-        {
-            return null;
-        }
+        catch { return null; }
     }
 
     private static string? ResolveLocalOpenDirectory(string? explicitFramesDir)
@@ -274,9 +291,7 @@ public sealed class SetupFramePlayer : IDisposable
 
         Add(explicitFramesDir);
         Add(Environment.GetEnvironmentVariable("AERIS_FRAMES_DIR"));
-        string localAppData = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Aeris");
+        string localAppData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Aeris");
         Add(Path.Combine(localAppData, "CustomAssets", "CaseAnimation"));
         Add(Path.Combine(AppContext.BaseDirectory, "Assets", "CaseAnimation"));
 
@@ -324,41 +339,32 @@ public sealed class SetupFramePlayer : IDisposable
                 count++;
             return count;
         }
-        catch
-        {
-            return 0;
-        }
+        catch { return 0; }
     }
 
-    private static DecodedFrame? TryDecodeFromDisk(string path)
+    private static BitmapSource? TryLoadFromDisk(string path)
     {
         if (!File.Exists(path)) return null;
         try
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
-            return DecodeStreamToRawPixels(fs);
+            return DecodeFrozenBitmap(fs);
         }
-        catch
-        {
-            return null;
-        }
+        catch { return null; }
     }
 
-    private static DecodedFrame? TryDecodeSingleFromZipBytes(byte[] zipBytes, int index)
+    private static BitmapSource? TryLoadSingleFromZipBytes(byte[] zipBytes, int index)
     {
         try
         {
             using var ms = new MemoryStream(zipBytes, writable: false);
             using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
-            return TryDecodeEntryFromZip(zip, index);
+            return TryLoadEntryFromZip(zip, index);
         }
-        catch
-        {
-            return null;
-        }
+        catch { return null; }
     }
 
-    private static DecodedFrame? TryDecodeEntryFromZip(ZipArchive zip, int index)
+    private static BitmapSource? TryLoadEntryFromZip(ZipArchive zip, int index)
     {
         try
         {
@@ -368,54 +374,21 @@ public sealed class SetupFramePlayer : IDisposable
             using var ms = new MemoryStream((int)Math.Min(entry.Length, 262144));
             entryStream.CopyTo(ms);
             ms.Position = 0;
-            return DecodeStreamToRawPixels(ms);
+            return DecodeFrozenBitmap(ms);
         }
-        catch
-        {
-            return null;
-        }
+        catch { return null; }
     }
 
-    private static DecodedFrame DecodeStreamToRawPixels(Stream stream)
+    private static BitmapSource DecodeFrozenBitmap(Stream stream)
     {
-        var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
-        BitmapSource src = decoder.Frames[0];
-        if (src.Format != PixelFormats.Pbgra32)
-        {
-            var conv = new FormatConvertedBitmap(src, PixelFormats.Pbgra32, null, 0);
-            conv.Freeze();
-            src = conv;
-        }
-
-        int w = src.PixelWidth;
-        int h = src.PixelHeight;
-        int stride = w * 4;
-        int byteCount = stride * h;
-        byte[] buf = ArrayPool<byte>.Shared.Rent(byteCount);
-        src.CopyPixels(buf, stride, 0);
-
-        return new DecodedFrame
-        {
-            Pixels = buf,
-            Width = w,
-            Height = h,
-            Stride = stride,
-            ByteCount = byteCount
-        };
-    }
-
-    private void HookRendering()
-    {
-        if (_renderingHooked) return;
-        _renderingHooked = true;
-        CompositionTarget.Rendering += OnCompositionRendering;
-    }
-
-    private void UnhookRendering()
-    {
-        if (!_renderingHooked) return;
-        _renderingHooked = false;
-        CompositionTarget.Rendering -= OnCompositionRendering;
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+        bmp.StreamSource = stream;
+        bmp.EndInit();
+        bmp.Freeze();
+        return bmp;
     }
 
     private void StartDiskWorkers(string openDir, int startFrame, int endFrame, int generation, CancellationToken ct)
@@ -432,8 +405,7 @@ public sealed class SetupFramePlayer : IDisposable
                     int maxAhead = Math.Min(endFrame, cursor + LookaheadFrames);
 
                     int curNext = Volatile.Read(ref sharedNext);
-                    if (curNext < cursor)
-                        Interlocked.CompareExchange(ref sharedNext, cursor, curNext);
+                    if (curNext < cursor) Interlocked.CompareExchange(ref sharedNext, cursor, curNext);
 
                     int idx = Interlocked.Increment(ref sharedNext);
                     if (idx > maxAhead)
@@ -441,7 +413,7 @@ public sealed class SetupFramePlayer : IDisposable
                         Interlocked.Decrement(ref sharedNext);
                         if (workerId == 0) EvictBehind(cursor);
                         if (Volatile.Read(ref sharedNext) >= endFrame && cursor >= endFrame) return;
-                        try { await Task.Delay(3, ct).ConfigureAwait(false); }
+                        try { await Task.Delay(2, ct).ConfigureAwait(false); }
                         catch (OperationCanceledException) { return; }
                         continue;
                     }
@@ -449,18 +421,11 @@ public sealed class SetupFramePlayer : IDisposable
 
                     if (!_buffer.ContainsKey(idx))
                     {
-                        var decoded = TryDecodeFromDisk(Path.Combine(openDir, $"{idx:D3}.png"));
-                        if (ct.IsCancellationRequested || generation != _runGeneration)
-                        {
-                            decoded?.Dispose();
-                            return;
-                        }
-                        if (!_buffer.TryAdd(idx, decoded))
-                            decoded?.Dispose();
+                        var bmp = TryLoadFromDisk(Path.Combine(openDir, $"{idx:D3}.png"));
+                        if (ct.IsCancellationRequested || generation != _runGeneration) return;
+                        _buffer[idx] = bmp;
                     }
-
-                    if (workerId == 0 && (idx & 3) == 0)
-                        EvictBehind(_cursorFrame);
+                    if (workerId == 0 && (idx & 3) == 0) EvictBehind(_cursorFrame);
                 }
             }, ct);
         }
@@ -474,7 +439,6 @@ public sealed class SetupFramePlayer : IDisposable
             int workerId = worker;
             _ = Task.Run(async () =>
             {
-                // Each worker gets its own read-only ZipArchive view over the shared in-RAM byte[] (zero lock contention!)
                 using var ms = new MemoryStream(zipBytes, writable: false);
                 using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
 
@@ -484,8 +448,7 @@ public sealed class SetupFramePlayer : IDisposable
                     int maxAhead = Math.Min(endFrame, cursor + LookaheadFrames);
 
                     int curNext = Volatile.Read(ref sharedNext);
-                    if (curNext < cursor)
-                        Interlocked.CompareExchange(ref sharedNext, cursor, curNext);
+                    if (curNext < cursor) Interlocked.CompareExchange(ref sharedNext, cursor, curNext);
 
                     int idx = Interlocked.Increment(ref sharedNext);
                     if (idx > maxAhead)
@@ -493,7 +456,7 @@ public sealed class SetupFramePlayer : IDisposable
                         Interlocked.Decrement(ref sharedNext);
                         if (workerId == 0) EvictBehind(cursor);
                         if (Volatile.Read(ref sharedNext) >= endFrame && cursor >= endFrame) return;
-                        try { await Task.Delay(3, ct).ConfigureAwait(false); }
+                        try { await Task.Delay(2, ct).ConfigureAwait(false); }
                         catch (OperationCanceledException) { return; }
                         continue;
                     }
@@ -501,84 +464,143 @@ public sealed class SetupFramePlayer : IDisposable
 
                     if (!_buffer.ContainsKey(idx))
                     {
-                        var decoded = TryDecodeEntryFromZip(zip, idx);
-                        if (ct.IsCancellationRequested || generation != _runGeneration)
-                        {
-                            decoded?.Dispose();
-                            return;
-                        }
-                        if (!_buffer.TryAdd(idx, decoded))
-                            decoded?.Dispose();
+                        var bmp = TryLoadEntryFromZip(zip, idx);
+                        if (ct.IsCancellationRequested || generation != _runGeneration) return;
+                        _buffer[idx] = bmp;
                     }
-
-                    if (workerId == 0 && (idx & 3) == 0)
-                        EvictBehind(_cursorFrame);
+                    if (workerId == 0 && (idx & 3) == 0) EvictBehind(_cursorFrame);
                 }
             }, ct);
         }
     }
 
-    private void OnCompositionRendering(object? sender, EventArgs e)
+    private void StartVsyncLoop(int startFrame, int endFrame, int generation, CancellationToken ct)
     {
-        if (!_isPlaying || _isPaused || _targetImage is null)
+        var thread = new Thread(() =>
         {
-            UnhookRendering();
-            return;
-        }
+            int warmEnd = Math.Min(endFrame, Math.Max(startFrame, _cursorFrame) + 8);
+            long warmLimit = Stopwatch.GetTimestamp() + (long)(0.12 * Stopwatch.Frequency);
+            while (!ct.IsCancellationRequested && generation == _runGeneration && Stopwatch.GetTimestamp() < warmLimit)
+            {
+                bool ready = true;
+                for (int k = Math.Max(startFrame + 1, _cursorFrame); k <= warmEnd; k++)
+                {
+                    if (!_buffer.ContainsKey(k)) { ready = false; break; }
+                }
+                if (ready) break;
+                Thread.Sleep(2);
+            }
 
-        TimeSpan renderingTime = e is RenderingEventArgs rea ? rea.RenderingTime : TimeSpan.Zero;
-        if (renderingTime != TimeSpan.Zero && renderingTime == _lastRenderingTime)
-            return;
-
-        if (_startRenderingTime == TimeSpan.MinValue)
-        {
-            int warmTarget = Math.Min(_endFrame, _startFrame + 4);
-            if (_buffer.Count < Math.Min(4, _endFrame - _startFrame) && !_buffer.ContainsKey(warmTarget))
+            if (ct.IsCancellationRequested || generation != _runGeneration)
                 return;
 
-            _startRenderingTime = renderingTime - TimeSpan.FromSeconds(_pausedElapsedSeconds);
-            _lastRenderingTime = renderingTime;
-        }
-        else
-        {
-            _lastRenderingTime = renderingTime;
-        }
+            _startTimestamp = Stopwatch.GetTimestamp() - (long)(_pausedElapsedSeconds * Stopwatch.Frequency);
+            double totalDuration = (endFrame - startFrame) / _fps;
 
-        double elapsed = Math.Max(0.0, (renderingTime - _startRenderingTime).TotalSeconds);
-        double totalDuration = (_endFrame - _startFrame) / _fps;
-        int desired = Math.Clamp(_startFrame + (int)Math.Round(elapsed * _fps), _startFrame, _endFrame);
-        _cursorFrame = desired;
-
-        if (desired != _lastDisplayedFrame)
-        {
-            if (_buffer.TryGetValue(desired, out var exact))
+            while (!ct.IsCancellationRequested && generation == _runGeneration)
             {
-                if (exact is not null)
-                    BlitToSurface(_targetImage, exact);
-                _lastDisplayedFrame = desired;
+                if (DwmFlush() != 0)
+                    Thread.Sleep(4);
+
+                if (ct.IsCancellationRequested || generation != _runGeneration)
+                    return;
+
+                double elapsed = Math.Max(0.0, (Stopwatch.GetTimestamp() - _startTimestamp) / (double)Stopwatch.Frequency);
+                double exactPos = startFrame + elapsed * _fps;
+                if (exactPos > endFrame) exactPos = endFrame;
+
+                int f0 = Math.Clamp((int)Math.Floor(exactPos), startFrame, endFrame);
+                int f1 = Math.Min(endFrame, f0 + 1);
+                double frac = Math.Clamp(exactPos - f0, 0.0, 1.0);
+                bool reachedEnd = exactPos >= endFrame && (_lastBaseFrame >= endFrame || elapsed > totalDuration + 0.15);
+
+                _cursorFrame = f0;
+
+                if (Interlocked.CompareExchange(ref _uiDispatchPending, 1, 0) == 0)
+                {
+                    var disp = _dispatcher;
+                    if (disp is null || disp.HasShutdownStarted)
+                        return;
+
+                    int capF0 = f0;
+                    int capF1 = f1;
+                    double capFrac = frac;
+                    bool capEnd = reachedEnd;
+
+                    disp.BeginInvoke(DispatcherPriority.Render, () =>
+                    {
+                        Interlocked.Exchange(ref _uiDispatchPending, 0);
+                        if (generation != _runGeneration || !_isPlaying || _isPaused || _targetImage is null)
+                            return;
+
+                        ApplyFrameToUi(capF0, capF1, capFrac, capEnd);
+                    });
+                }
+
+                if (reachedEnd && _lastBaseFrame >= endFrame)
+                    return;
+            }
+        })
+        {
+            IsBackground = true,
+            Priority = ThreadPriority.AboveNormal,
+            Name = "AerisSetupAnimationVSync"
+        };
+        thread.Start();
+    }
+
+    private void ApplyFrameToUi(int f0, int f1, double frac, bool reachedEnd)
+    {
+        if (_targetImage is null) return;
+
+        if (f0 != _lastBaseFrame)
+        {
+            if (_buffer.TryGetValue(f0, out var exact0) && exact0 is not null)
+            {
+                _targetImage.Source = exact0;
+                _lastBaseFrame = f0;
             }
             else
             {
-                for (int probe = desired - 1; probe > _lastDisplayedFrame; probe--)
+                for (int probe = f0 - 1; probe > _lastBaseFrame; probe--)
                 {
-                    if (_buffer.TryGetValue(probe, out var f) && f is not null)
+                    if (_buffer.TryGetValue(probe, out var fb) && fb is not null)
                     {
-                        BlitToSurface(_targetImage, f);
-                        _lastDisplayedFrame = probe;
+                        _targetImage.Source = fb;
+                        _lastBaseFrame = probe;
                         break;
                     }
                 }
             }
         }
 
-        bool finished = _lastDisplayedFrame >= _endFrame ||
-                        (desired >= _endFrame && elapsed > totalDuration + 0.35);
-        if (finished)
+        if (_blendImage is not null)
         {
-            if (_lastDisplayedFrame < _endFrame && _buffer.TryGetValue(_endFrame, out var finalFrame) && finalFrame is not null)
+            if (reachedEnd || f1 <= _lastBaseFrame || frac <= 0.02 || frac >= 0.98)
             {
-                BlitToSurface(_targetImage, finalFrame);
-                _lastDisplayedFrame = _endFrame;
+                _blendImage.Opacity = 0.0;
+            }
+            else if (_buffer.TryGetValue(f1, out var bmp1) && bmp1 is not null)
+            {
+                if (f1 != _lastBlendFrame)
+                {
+                    _blendImage.Source = bmp1;
+                    _lastBlendFrame = f1;
+                }
+                _blendImage.Opacity = frac;
+            }
+            else
+            {
+                _blendImage.Opacity = 0.0;
+            }
+        }
+
+        if (reachedEnd)
+        {
+            if (_lastBaseFrame < _endFrame && _buffer.TryGetValue(_endFrame, out var finalBmp) && finalBmp is not null)
+            {
+                _targetImage.Source = finalBmp;
+                _lastBaseFrame = _endFrame;
             }
             Stop();
         }

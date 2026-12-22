@@ -126,6 +126,12 @@
                                    Stretch="Uniform"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    RenderOptions.BitmapScalingMode="Linear" />
+                            <Image x:Name="SetupHeroBlendImage"
+                                   Width="428" Height="462"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Opacity="0"
+                                   RenderOptions.BitmapScalingMode="Linear" />
                         </Grid>
 
                         <StackPanel Margin="36,302,36,24" VerticalAlignment="Top" HorizontalAlignment="Center">
