@@ -46,6 +46,7 @@ public partial class SettingsView : UserControl
         HotkeyActionKind.ModeTransparency,
         HotkeyActionKind.ModeAdaptive,
         HotkeyActionKind.ModeNoiseCancellation,
+        HotkeyActionKind.HoldTransparency,
         HotkeyActionKind.ToggleConversationAwareness,
         HotkeyActionKind.ToggleMute,
         HotkeyActionKind.ToggleConnect,
@@ -152,6 +153,34 @@ public partial class SettingsView : UserControl
             }
             LblAutoResume.Text = loc.AutoResumeLabel;
             LblConvWindowsDuck.Text = loc.ConvWindowsDuckLabel;
+            LblConvActionMode.Text = loc.IsEn ? "Conversation Action" : "Действие при разговоре";
+            if (ComboConvActionMode.Items.Count >= 5)
+            {
+                ((ComboBoxItem)ComboConvActionMode.Items[0]).Content = loc.IsEn ? "Duck All Media" : "Приглушить всё";
+                ((ComboBoxItem)ComboConvActionMode.Items[1]).Content = loc.IsEn ? "Music Only" : "Только музыка";
+                ((ComboBoxItem)ComboConvActionMode.Items[2]).Content = loc.IsEn ? "Selected Apps" : "Список программ";
+                ((ComboBoxItem)ComboConvActionMode.Items[3]).Content = loc.IsEn ? "Pause Media" : "Пауза";
+                ((ComboBoxItem)ComboConvActionMode.Items[4]).Content = loc.IsEn ? "Hardware Only" : "Только аппаратно";
+            }
+            HdrScenarios.Text = loc.IsEn ? "SCENARIOS & APPS" : "СЦЕНАРИИ И ПРОГРАММЫ";
+            LblScenarioProfile.Text = loc.IsEn ? "Scenario Profile" : "Профиль сценария";
+            BtnApplyScenario.Content = loc.IsEn ? "Apply" : "Применить";
+            LblQuickTransparency.Text = loc.IsEn ? "Timed Transparency" : "Временная прозрачность";
+            BtnReleaseDevice.Content = loc.IsEn ? "Release" : "Отпустить";
+            BtnUndoAutomation.Content = loc.IsEn ? "Undo Last" : "Отменить последнее";
+            BtnPauseAutomations.Content = _manager.StateCoordinator.AreRulesPaused
+                ? (loc.IsEn ? "Resume Rules" : "Возобновить")
+                : (loc.IsEn ? "Pause Rules (1h)" : "Пауза правил (1 ч)");
+            LblAppSessions.Text = loc.IsEn ? "Per-App Volume on AirPods" : "Громкость программ на AirPods";
+            BtnRefreshSessions.Content = loc.IsEn ? "Refresh" : "Обновить";
+
+            ComboScenarioProfile.Items.Clear();
+            foreach (var prof in s.ScenarioProfiles)
+                ComboScenarioProfile.Items.Add(new ComboBoxItem { Tag = prof.Id, Content = prof.Name });
+            if (ComboScenarioProfile.Items.Count > 0)
+                ComboScenarioProfile.SelectedIndex = 0;
+
+            RefreshAutomationAuditAndSessions();
             LblConvDuckLevel.Text = loc.ConvDuckLevelLabel;
             LblAllowOff.Text = loc.AllowOffModeTitle;
             LblOneBudAnc.Text = loc.OneBudAncLabel;
@@ -392,9 +421,12 @@ public partial class SettingsView : UserControl
                 var pair = _manager.GetActivePairSettings();
                 ComboAutoPauseMode.SelectedIndex = pair.EarPauseMode == EarPauseMode.OnOneBudRemoved ? 1 : 0;
                 ToggleConvWindowsDuck.IsChecked = pair.ConversationWindowsDuckingEnabled;
+                ComboConvActionMode.SelectedIndex = Math.Clamp((int)pair.ConversationActionMode, 0, 4);
                 int duckPct = Math.Clamp(pair.ConversationDuckLevelPercent, 10, 90);
                 SliderConvDuckLevel.Value = duckPct;
                 TxtConvDuckLevelVal.Text = $"{duckPct}%";
+                RowConvActionMode.Visibility = RowConvWindowsDuck.Visibility;
+                DivConvActionMode.Visibility = RowConvWindowsDuck.Visibility;
             }
 
             BtnFindLeft.IsEnabled = state.IsConnected;
@@ -654,6 +686,132 @@ public partial class SettingsView : UserControl
     {
         if (_isLoading || _manager is null) return;
         _manager.SetConversationWindowsDucking(ToggleConvWindowsDuck.IsChecked == true);
+    }
+
+    private void OnConvActionModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        if (ComboConvActionMode.SelectedItem is ComboBoxItem item && int.TryParse(item.Tag?.ToString(), out int val))
+            _manager.SetConversationActionMode((ConversationActionMode)Math.Clamp(val, 0, 4));
+    }
+
+    private async void OnApplyScenarioClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null || ComboScenarioProfile.SelectedItem is not ComboBoxItem item || item.Tag is not string id)
+            return;
+        var profile = _manager.Settings.ScenarioProfiles.FirstOrDefault(p => p.Id == id);
+        if (profile is not null)
+        {
+            await _manager.ApplyScenarioProfileAsync(profile);
+            RefreshAutomationAuditAndSessions();
+        }
+    }
+
+    private void OnTimedTransparency15Click(object sender, RoutedEventArgs e) => _ = _manager?.TriggerTimedTransparencyAsync(15);
+    private void OnTimedTransparency30Click(object sender, RoutedEventArgs e) => _ = _manager?.TriggerTimedTransparencyAsync(30);
+    private void OnTimedTransparency60Click(object sender, RoutedEventArgs e) => _ = _manager?.TriggerTimedTransparencyAsync(60);
+
+    private async void OnReleaseAirPodsClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        string msg = await _manager.ReleaseAirPodsToOtherDeviceAsync();
+        TxtLastAutomationReason.Text = msg;
+    }
+
+    private async void OnUndoAutomationClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        await _manager.UndoLastAutomatedChangeAsync();
+        RefreshAutomationAuditAndSessions();
+    }
+
+    private void OnPauseAutomationsClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        if (_manager.StateCoordinator.AreRulesPaused)
+            _manager.StateCoordinator.ResumeAutomations();
+        else
+            _manager.StateCoordinator.PauseAutomations(TimeSpan.FromHours(1));
+        RefreshUI();
+    }
+
+    private void OnRefreshAppSessionsClick(object sender, RoutedEventArgs e) => RefreshAutomationAuditAndSessions();
+
+    private void RefreshAutomationAuditAndSessions()
+    {
+        if (_manager is null) return;
+        bool en = Loc.Current.IsEn;
+        var latest = _manager.StateCoordinator.GetLatestChange();
+        if (latest is not null)
+        {
+            string undoneTag = latest.Undone ? (en ? " (undone)" : " (отменено)") : string.Empty;
+            TxtLastAutomationReason.Text = $"{latest.SourceName}: {latest.Parameter} {latest.PreviousValue} → {latest.NewValue}{undoneTag}";
+        }
+        else
+        {
+            TxtLastAutomationReason.Text = en
+                ? "No automated changes yet"
+                : "Автоматических изменений пока не было";
+        }
+        BtnUndoAutomation.IsEnabled = latest is { Undone: false };
+
+        AppSessionsListPanel.Children.Clear();
+        var sessions = _manager.SessionController.GetActiveSessions();
+        if (sessions.Count == 0)
+        {
+            AppSessionsListPanel.Children.Add(new TextBlock
+            {
+                Text = en ? "No active audio apps on AirPods" : "Нет активных аудиопрограмм на AirPods",
+                FontSize = 11.5,
+                Foreground = (Brush)Application.Current.Resources["SecondaryTextBrush"],
+                Margin = new Thickness(0, 2, 0, 4)
+            });
+            return;
+        }
+
+        foreach (var sess in sessions.Take(8))
+        {
+            var row = new Grid { Height = 34 };
+            row.Children.Add(new TextBlock
+            {
+                Text = sess.DisplayName,
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                MaxWidth = 148,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = (Brush)Application.Current.Resources["PrimaryTextBrush"]
+            });
+
+            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var valText = new TextBlock
+            {
+                Text = $"{(int)Math.Round(sess.Volume01 * 100)}%",
+                Width = 34,
+                TextAlignment = TextAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                FontSize = 11.5,
+                Foreground = (Brush)Application.Current.Resources["SecondaryTextBrush"]
+            };
+            var slider = new Slider
+            {
+                Width = 104,
+                Minimum = 0,
+                Maximum = 100,
+                Value = Math.Round(sess.Volume01 * 100),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            string appId = sess.AppId;
+            slider.ValueChanged += (_, args) =>
+            {
+                int pct = (int)Math.Round(args.NewValue);
+                valText.Text = $"{pct}%";
+                _manager.SessionController.SetAppVolume(appId, pct / 100f);
+            };
+            right.Children.Add(slider);
+            right.Children.Add(valText);
+            row.Children.Add(right);
+            AppSessionsListPanel.Children.Add(row);
+        }
     }
 
     private void OnConvDuckLevelChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

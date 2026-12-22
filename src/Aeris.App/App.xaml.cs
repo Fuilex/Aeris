@@ -204,6 +204,7 @@ public partial class App : Application
         });
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
 
         await _manager.StartAsync();
 
@@ -268,6 +269,14 @@ public partial class App : Application
                 HotkeyActionKind.ModeTransparency => () => { Feedback(); _ = _manager.ToggleOrSetListeningModeAsync(ListeningMode.Transparency); },
                 HotkeyActionKind.ModeAdaptive => () => { Feedback(); _ = _manager.ToggleOrSetListeningModeAsync(ListeningMode.Adaptive); },
                 HotkeyActionKind.ModeNoiseCancellation => () => { Feedback(); _ = _manager.ToggleOrSetListeningModeAsync(ListeningMode.NoiseCancellation); },
+                HotkeyActionKind.HoldTransparency => () =>
+                {
+                    Feedback();
+                    if (_manager.HoldTransparency.IsActive)
+                        _ = _manager.ReleaseHoldTransparencyAsync("hotkey-toggle");
+                    else
+                        _ = _manager.TriggerTimedTransparencyAsync(_manager.Settings.HoldTransparencyQuickSeconds);
+                },
                 HotkeyActionKind.ToggleConversationAwareness => () => { Feedback(); _ = _manager.ToggleConversationAwarenessAsync(); },
                 HotkeyActionKind.ToggleMute => () => { Feedback(); _manager.ToggleMute(); },
                 HotkeyActionKind.ToggleConnect => () => { Feedback(); _ = _manager.ConnectOrOpenSettingsAsync(); },
@@ -451,9 +460,18 @@ public partial class App : Application
         }
     }
 
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect)
+        {
+            _manager?.OnWorkstationLocked();
+        }
+    }
+
     private void ExitCleanly()
     {
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         _hwndSource?.RemoveHook(WndProc);
         _hotkeys?.Dispose();
         _tray?.Dispose();

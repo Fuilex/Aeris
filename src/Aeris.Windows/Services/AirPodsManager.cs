@@ -18,10 +18,17 @@ public sealed class AirPodsManager : IDisposable
     private readonly AerisServiceMonitor _serviceMonitor = new();
     private readonly AerisAapClient _aapClient = new();
     private readonly AudioEndpointService _audioService = new();
+    private readonly AudioSessionController _sessionController;
     private readonly EarDetectionMediaService _mediaService = new();
     private readonly ConversationDuckerService _conversationDucker;
+    private readonly StateCoordinator _stateCoordinator = new();
+    private readonly HoldTransparencyController _holdTransparency;
+    private readonly AutomationRuleEngine _automationEngine;
     private readonly BatteryAggregator _batteryAggregator = new();
     private readonly NoiseControlCoordinator _noiseCoordinator = new();
+    private readonly Timer _automationTimer;
+    private string? _previousPcOutputName;
+    private string? _pausedByLongSpeechSessionId;
     private readonly DemoAirPodsProvider? _demoProvider;
     private readonly Timer? _connectionWatchTimer;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
@@ -56,6 +63,12 @@ public sealed class AirPodsManager : IDisposable
     public AirPodsDeviceState CurrentState => _state;
     public VolumeState CurrentVolume => _volumeState;
     public DemoAirPodsProvider? DemoProvider => _demoProvider;
+    public StateCoordinator StateCoordinator => _stateCoordinator;
+    public AudioSessionController SessionController => _sessionController;
+    public HoldTransparencyController HoldTransparency => _holdTransparency;
+    public AutomationRuleEngine AutomationEngine => _automationEngine;
+    public string? PreviousPcOutputName => _previousPcOutputName;
+    public string? PausedByLongSpeechSessionId => _pausedByLongSpeechSessionId;
 
     public event EventHandler<AirPodsDeviceState>? StateChanged;
     public event EventHandler<VolumeState>? VolumeChanged;
@@ -71,10 +84,18 @@ public sealed class AirPodsManager : IDisposable
         IsDemoMode = isDemoMode;
         _settingsService = new JsonSettingsService();
         _settings = _settingsService.Load();
+        if (_settings.ScenarioProfiles.Count == 0)
+        {
+            _settings.ScenarioProfiles = DefaultScenarioDrafts.CreateDrafts(_settings.Language == "en");
+        }
         _assetManager = new DeviceAssetManager();
+        _sessionController = new AudioSessionController(_audioService);
+        _holdTransparency = new HoldTransparencyController(_stateCoordinator);
+        _automationEngine = new AutomationRuleEngine(_stateCoordinator);
         _conversationDucker = new ConversationDuckerService(_audioService, () => _aapClient.CallAudioActive);
         _conversationDucker.DiagnosticsChanged += OnConversationDiagnosticsChanged;
-        _conversationDucker.LongSpeechPauseRequested += (_, _) => _ = _mediaService.PauseActiveMediaForConversationAsync();
+        _conversationDucker.LongSpeechPauseRequested += OnLongSpeechPauseRequested;
+        _automationTimer = new Timer(_ => OnAutomationWatchTick(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
 
         _mediaService.SetCanActPredicate(() =>
             !IsDemoMode && _state.IsConnected && _audioService.IsDefaultConsoleRenderEndpoint(_state.ContainerId, _state.FriendlyName));
@@ -723,6 +744,9 @@ public sealed class AirPodsManager : IDisposable
                 break;
             }
             case AacpParsedEvent.ListeningModeChanged mode:
+                // If user changed mode physically on the AirPods stem, record manual override in StateCoordinator (A06)
+                if (!_state.PendingListeningMode.HasValue)
+                    _stateCoordinator.RecordManualOverride(ManagedParameter.ListeningMode, "active", mode.Mode.ToString());
                 _noiseCoordinator.ApplyDeviceConfirmation(mode.Mode);
                 break;
             case AacpParsedEvent.AllowOffChanged allowOff:
@@ -741,12 +765,42 @@ public sealed class AirPodsManager : IDisposable
                 });
                 break;
             case AacpParsedEvent.ConversationLevelChanged convLevel:
-                _conversationDucker.PostConversationLevel(
-                    convLevel.Level,
-                    _audioService.ActiveEndpointId,
-                    Volatile.Read(ref _connectionGeneration));
+            {
+                var pairCfg = GetActivePairSettings();
+                if (pairCfg.ConversationActionMode == ConversationActionMode.HardwareOnly)
+                {
+                    // Hardware-only mode: do not modify any Windows audio
+                }
+                else if (pairCfg.ConversationActionMode == ConversationActionMode.PauseMedia)
+                {
+                    if (convLevel.Level <= 2)
+                        _ = PauseMediaForSpeechAsync();
+                }
+                else if (pairCfg.ConversationActionMode is ConversationActionMode.DuckMusicOnly or ConversationActionMode.DuckSelectedApps)
+                {
+                    if (convLevel.Level <= 2)
+                    {
+                        _sessionController.ApplyTargetedConversationDuck(
+                            pairCfg.ConversationActionMode,
+                            pairCfg.ConversationDuckLevelPercent,
+                            pairCfg.ConversationTargetApps,
+                            pairCfg.ConversationExcludedApps);
+                    }
+                    else if (convLevel.Level >= 8)
+                    {
+                        _sessionController.RestoreTargetedConversationDucks();
+                    }
+                }
+                else
+                {
+                    _conversationDucker.PostConversationLevel(
+                        convLevel.Level,
+                        _audioService.ActiveEndpointId,
+                        Volatile.Read(ref _connectionGeneration));
+                }
                 UpdateState(_state with { LastConversationLevel = convLevel.Level });
                 break;
+            }
             case AacpParsedEvent.EarDetectionSettingChanged earCfg:
                 UpdateState(_state with { EarDetectionHardwareEnabled = earCfg.Enabled });
                 break;
@@ -881,7 +935,210 @@ public sealed class AirPodsManager : IDisposable
 
     private void OnAudioVolumeNotificationReceived(object? sender, VolumeNotificationEventArgs e)
     {
+        if (!e.IsConversationDuckContext)
+        {
+            _stateCoordinator.RecordManualOverride(
+                ManagedParameter.MasterVolume,
+                "active",
+                e.Level.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
+        }
         _conversationDucker.PostExternalVolumeNotification(e, Volatile.Read(ref _connectionGeneration));
+    }
+
+    private async void OnLongSpeechPauseRequested(object? sender, EventArgs e) =>
+        await PauseMediaForSpeechAsync().ConfigureAwait(false);
+
+    private async Task PauseMediaForSpeechAsync()
+    {
+        string? pausedId = await _mediaService.PauseActiveMediaForConversationAsync().ConfigureAwait(false);
+        if (!string.IsNullOrWhiteSpace(pausedId))
+        {
+            _pausedByLongSpeechSessionId = pausedId;
+            bool en = _settings.Language == "en";
+            StatusMessageRequested?.Invoke(this, en
+                ? "Media paused during conversation"
+                : "Воспроизведение на паузе во время разговора");
+        }
+    }
+
+    public async Task<bool> ResumeMediaPausedForConversationAsync()
+    {
+        string? id = _pausedByLongSpeechSessionId;
+        _pausedByLongSpeechSessionId = null;
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        return await _mediaService.ResumeSpecificSessionDirectAsync(id).ConfigureAwait(false);
+    }
+
+    public async Task TriggerTimedTransparencyAsync(int seconds = 15)
+    {
+        var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
+        var act = _holdTransparency.TriggerTimed(
+            seconds,
+            caps,
+            _state.EffectiveListeningMode,
+            _volumeState.Level,
+            _volumeState.IsMuted,
+            _settings.HoldTransparencyDuckPercent);
+        await ApplyHoldTransparencyActionAsync(act).ConfigureAwait(false);
+    }
+
+    public async Task BeginHoldTransparencyAsync()
+    {
+        var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
+        var act = _holdTransparency.BeginHold(
+            caps,
+            _state.EffectiveListeningMode,
+            _volumeState.Level,
+            _volumeState.IsMuted,
+            _settings.HoldTransparencyDuckPercent);
+        await ApplyHoldTransparencyActionAsync(act).ConfigureAwait(false);
+    }
+
+    public async Task ReleaseHoldTransparencyAsync(string reason = "release")
+    {
+        var act = _holdTransparency.Release(reason);
+        await ApplyHoldTransparencyActionAsync(act).ConfigureAwait(false);
+    }
+
+    private async Task ApplyHoldTransparencyActionAsync(HoldTransparencyAction act)
+    {
+        if (act.ShouldSetListeningMode && act.TargetListeningMode.HasValue)
+            await SetListeningModeAsync(act.TargetListeningMode.Value).ConfigureAwait(false);
+        if (act.ShouldSetVolume && act.TargetVolume.HasValue)
+            SetVolume(act.TargetVolume.Value);
+    }
+
+    public async Task ApplyScenarioProfileAsync(ScenarioProfile profile)
+    {
+        if (profile is null) return;
+        if (profile.ListeningMode.HasValue)
+        {
+            var res = _stateCoordinator.AcquireLease(
+                ManagedParameter.ListeningMode,
+                "active",
+                StateOwnerPriority.AppProfile,
+                profile.Id,
+                profile.Name,
+                (_state.EffectiveListeningMode ?? ListeningMode.Off).ToString(),
+                profile.ListeningMode.Value.ToString(),
+                "scenario-profile");
+            if (res.Accepted)
+                await SetListeningModeAsync(profile.ListeningMode.Value).ConfigureAwait(false);
+        }
+        if (profile.AdaptiveNoiseStrength.HasValue)
+            await SetAdaptiveNoiseStrengthAsync(profile.AdaptiveNoiseStrength.Value).ConfigureAwait(false);
+        if (profile.MicrophoneMode.HasValue)
+            await SetMicrophoneModeAsync(profile.MicrophoneMode.Value).ConfigureAwait(false);
+        if (profile.ConversationActionMode.HasValue)
+            SetConversationActionMode(profile.ConversationActionMode.Value);
+        if (profile.ConversationDuckLevelPercent.HasValue)
+            SetConversationDuckLevelPercent(profile.ConversationDuckLevelPercent.Value);
+        if (profile.EarPauseMode.HasValue)
+            SetEarPauseMode(profile.EarPauseMode.Value);
+        if (profile.ApplyVolume && profile.TargetVolume01.HasValue)
+            SetVolume(profile.TargetVolume01.Value);
+        if (profile.ApplyCustomEq && profile.TargetCustomEq is not null)
+            await SetCustomEqAsync(profile.TargetCustomEq).ConfigureAwait(false);
+        foreach (var (appId, vol) in profile.AppVolumeOverrides)
+            _sessionController.SetAppVolume(appId, vol);
+    }
+
+    public async Task<bool> UndoLastAutomatedChangeAsync()
+    {
+        var latest = _stateCoordinator.GetLatestChange();
+        if (latest is null) return false;
+        var res = _stateCoordinator.UndoAuditEntry(latest.Id);
+        if (!res.ShouldRestore || string.IsNullOrWhiteSpace(res.RestoreValue)) return false;
+
+        if (latest.Parameter == ManagedParameter.ListeningMode && Enum.TryParse<ListeningMode>(res.RestoreValue, out var mode))
+        {
+            await SetListeningModeAsync(mode).ConfigureAwait(false);
+            return true;
+        }
+        if (latest.Parameter == ManagedParameter.MasterVolume &&
+            float.TryParse(res.RestoreValue, System.Globalization.CultureInfo.InvariantCulture, out float vol))
+        {
+            SetVolume(vol);
+            return true;
+        }
+        return false;
+    }
+
+    public void SetConversationActionMode(ConversationActionMode mode)
+    {
+        GetActivePairSettings().ConversationActionMode = mode;
+        if (mode != ConversationActionMode.DuckAllMedia)
+            _sessionController.RestoreTargetedConversationDucks();
+        SaveSettings();
+    }
+
+    /// <summary>
+    /// Releases AirPods from this PC cleanly and reports honestly without pretending iPhone accepted (A10).
+    /// </summary>
+    public async Task<string> ReleaseAirPodsToOtherDeviceAsync()
+    {
+        bool en = _settings.Language == "en";
+        if (string.IsNullOrWhiteSpace(_state.BluetoothAddress))
+            return en ? "No active AirPods pair" : "Нет активной пары AirPods";
+
+        var (_, defaultName) = _audioService.GetDefaultConsoleRenderEndpointInfo();
+        if (!string.IsNullOrWhiteSpace(defaultName) &&
+            !defaultName.Contains(_state.FriendlyName, StringComparison.OrdinalIgnoreCase))
+        {
+            _previousPcOutputName = defaultName;
+        }
+
+        bool ok = await DisconnectPairAsync(_state.BluetoothAddress).ConfigureAwait(false);
+        if (ok)
+        {
+            return en
+                ? "Released from this PC. Your phone or another device can now connect."
+                : "Наушники отпущены этим ПК. Теперь их может подключить телефон или другое устройство.";
+        }
+        return en
+            ? "Could not release audio link; opening Windows sound settings."
+            : "Не удалось отпустить аудиоканал; открываю настройки звука Windows.";
+    }
+
+    private void OnAutomationWatchTick()
+    {
+        if (_disposed) return;
+
+        // Enforce Hold/Timed Transparency deadline (A01 lost KeyUp watchdog / 15-30-60s timer)
+        if (_holdTransparency.CheckTimeout() is { } expired)
+        {
+            _ = ApplyHoldTransparencyActionAsync(expired);
+        }
+
+        // Evaluate local scriptless rules (A05)
+        if (!IsDemoMode && _state.IsConnected && _settings.AutomationRules.Any(r => r.IsEnabled))
+        {
+            var caps = DeviceCapabilitiesService.GetCapabilities(_state.ResolvedModel);
+            var sessions = _sessionController.GetActiveSessions();
+            var activeApps = sessions.Where(s => s.IsActive).Select(s => s.AppId).ToList();
+            var snap = new AutomationContextSnapshot(
+                _state.IsConnected,
+                _state.BluetoothAddress,
+                _state.EarStateLeft,
+                _state.EarStateRight,
+                _state.Battery.LowestActivePercent(caps.IsOverEarSingleBattery),
+                _aapClient.CallAudioActive || _audioService.HasActiveVoiceCaptureSession(),
+                activeApps,
+                DateTimeOffset.Now,
+                _state.EffectiveListeningMode);
+
+            var actions = _automationEngine.Evaluate(_settings.AutomationRules, snap);
+            foreach (var act in actions)
+            {
+                if (act.TargetListeningMode.HasValue)
+                    _ = SetListeningModeAsync(act.TargetListeningMode.Value);
+                else if (act.IsEntering && !string.IsNullOrWhiteSpace(act.TargetProfileId))
+                {
+                    var prof = _settings.ScenarioProfiles.FirstOrDefault(p => p.Id == act.TargetProfileId);
+                    if (prof is not null) _ = ApplyScenarioProfileAsync(prof);
+                }
+            }
+        }
     }
 
     private void OnConversationDiagnosticsChanged(object? sender, ConversationDuckDiagnostics diag)
@@ -1461,13 +1718,23 @@ public sealed class AirPodsManager : IDisposable
     public void OnSystemSuspend()
     {
         if (IsDemoMode || _disposed) return;
+        _ = ReleaseHoldTransparencyAsync("system-suspend");
+        _sessionController.RestoreTargetedConversationDucks();
+        _stateCoordinator.AdvanceGeneration();
         _conversationDucker.OnSystemSuspend();
+    }
+
+    public void OnWorkstationLocked()
+    {
+        if (IsDemoMode || _disposed) return;
+        _ = ReleaseHoldTransparencyAsync("workstation-locked");
     }
 
     public void OnSystemResume()
     {
         if (IsDemoMode || _disposed) return;
         long gen = Interlocked.Increment(ref _connectionGeneration);
+        _stateCoordinator.AdvanceGeneration();
         _conversationDucker.BindEndpoint(null, null, gen, "system-resume");
         _ = RefreshRealDevicesAsync();
     }
@@ -1813,6 +2080,8 @@ public sealed class AirPodsManager : IDisposable
         if (_disposed) return;
         _disposed = true;
         _connectionWatchTimer?.Dispose();
+        _automationTimer.Dispose();
+        _sessionController.RestoreTargetedConversationDucks();
         _conversationDucker.Dispose();
         _bleDiscovery.Dispose();
         _serviceMonitor.Dispose();

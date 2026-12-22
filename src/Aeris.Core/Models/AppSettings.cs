@@ -128,6 +128,10 @@ public sealed class AppSettings
     public Dictionary<string, DeviceVisualOverride> PerDeviceOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, PairProfileSettings> PerPairSettings { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, KnownPairProfile> KnownPairProfiles { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<ScenarioProfile> ScenarioProfiles { get; set; } = [];
+    public List<AutomationRule> AutomationRules { get; set; } = [];
+    public int HoldTransparencyDuckPercent { get; set; } = 35;
+    public int HoldTransparencyQuickSeconds { get; set; } = 15;
     public HotkeySettings Hotkeys { get; set; } = new();
 
     public PairProfileSettings GetOrCreatePairSettings(string? bluetoothAddress)

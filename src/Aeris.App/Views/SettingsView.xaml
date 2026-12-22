@@ -175,6 +175,23 @@
                         </Grid>
                         <Border x:Name="DivConvWindowsDuck" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
+                        <!-- Conversation Action Policy (A02) -->
+                        <Grid x:Name="RowConvActionMode" Height="44">
+                            <TextBlock x:Name="LblConvActionMode" Text="Действие при разговоре" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                       MaxWidth="185" TextTrimming="CharacterEllipsis" />
+                            <ComboBox x:Name="ComboConvActionMode" Width="154" Height="28"
+                                      HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      SelectionChanged="OnConvActionModeChanged">
+                                <ComboBoxItem Tag="0" Content="Приглушить всё" />
+                                <ComboBoxItem Tag="1" Content="Только музыка" />
+                                <ComboBoxItem Tag="2" Content="Список программ" />
+                                <ComboBoxItem Tag="3" Content="Пауза" />
+                                <ComboBoxItem Tag="4" Content="Только аппаратно" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivConvActionMode" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
                         <Grid x:Name="RowConvDuckLevel" Height="48">
                             <TextBlock x:Name="LblConvDuckLevel" Text="Уровень при разговоре" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
@@ -354,6 +371,78 @@
                                           HorizontalAlignment="Right" VerticalAlignment="Center"
                                           Click="OnHotkeySoundToggled" />
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2.4. SCENARIOS, QUICK TRANSPARENCY & PER-APP MIXER (A01-A07, A10) -->
+                <TextBlock x:Name="HdrScenarios" Text="СЦЕНАРИИ И ПРОГРАММЫ" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
+                <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
+                    <StackPanel>
+                        <Grid Height="42">
+                            <TextBlock x:Name="LblScenarioProfile" Text="Профиль сценария" VerticalAlignment="Center"
+                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <ComboBox x:Name="ComboScenarioProfile" Width="126" Height="28" Margin="0,0,6,0" />
+                                <Button x:Name="BtnApplyScenario" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Применить" FontSize="11.5" Padding="9,5.5"
+                                        Click="OnApplyScenarioClick" />
+                            </StackPanel>
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Timed Transparency 15 / 30 / 60s (A01) -->
+                        <StackPanel Margin="0,6,0,8">
+                            <TextBlock x:Name="LblQuickTransparency" Text="Временная прозрачность"
+                                       FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,7" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnTransp15" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}" Content="15с" FontSize="11.5" Padding="6,6" Click="OnTimedTransparency15Click" />
+                                <Button x:Name="BtnTransp30" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}" Content="30с" FontSize="11.5" Padding="6,6" Click="OnTimedTransparency30Click" />
+                                <Button x:Name="BtnTransp60" Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}" Content="60с" FontSize="11.5" Padding="6,6" Click="OnTimedTransparency60Click" />
+                                <Button x:Name="BtnReleaseDevice" Grid.Column="6" Style="{StaticResource AppleSecondaryButtonStyle}" Content="Отпустить" FontSize="11" Padding="4,6" Click="OnReleaseAirPodsClick" />
+                            </Grid>
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Why did a setting change? + Undo + Pause 1h (A07) -->
+                        <StackPanel Margin="0,6,0,6">
+                            <TextBlock x:Name="TxtLastAutomationReason" Text="Автоматических изменений пока не было"
+                                       FontSize="11.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,6" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnUndoAutomation" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Отменить последнее" FontSize="11.5" Padding="8,6" Click="OnUndoAutomationClick" />
+                                <Button x:Name="BtnPauseAutomations" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Пауза правил (1 ч)" FontSize="11.5" Padding="8,6" Click="OnPauseAutomationsClick" />
+                            </Grid>
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Per-App Audio Sessions on AirPods (A03) -->
+                        <StackPanel Margin="0,6,0,4">
+                            <Grid Margin="0,0,0,4">
+                                <TextBlock x:Name="LblAppSessions" Text="Громкость программ на AirPods"
+                                           FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
+                                <Button x:Name="BtnRefreshSessions" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Обновить" FontSize="11" Padding="8,4"
+                                        HorizontalAlignment="Right" Click="OnRefreshAppSessionsClick" />
+                            </Grid>
+                            <StackPanel x:Name="AppSessionsListPanel" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
