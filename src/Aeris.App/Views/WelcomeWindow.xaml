@@ -477,6 +477,98 @@
                                                 </StackPanel>
                                             </Border>
                                         </Grid>
+
+                                        <!-- Tactile Apple Studio Accent Color selector (Blue & Adaptive White) -->
+                                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" Margin="4,12,4,10" />
+                                        <Grid Margin="4,0,4,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="LblQuickAccent" Grid.Column="0"
+                                                       Text="Акцент"
+                                                       FontFamily="{DynamicResource AerisTextFont}"
+                                                       FontSize="12.5" FontWeight="Medium"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                                       VerticalAlignment="Center" Margin="0,0,14,0" />
+                                            <UniformGrid Grid.Column="1" Columns="2" HorizontalAlignment="Right" Width="228">
+                                                <Button x:Name="BtnWelcomeAccentBlue" Height="38" Margin="0,0,5,0"
+                                                        Cursor="Hand" FocusVisualStyle="{x:Null}" Click="OnWelcomeAccentBlueClick">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border CornerRadius="13"
+                                                                    Background="{TemplateBinding Background}"
+                                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                                    Padding="10,0">
+                                                                <ContentPresenter VerticalAlignment="Center" />
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                    <Grid>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Grid Width="18" Height="18" Margin="0,0,7,0">
+                                                                <Ellipse>
+                                                                    <Ellipse.Fill>
+                                                                        <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.78" RadiusY="0.78">
+                                                                            <GradientStop Color="#5AB2FF" Offset="0.0" />
+                                                                            <GradientStop Color="#0A84FF" Offset="0.58" />
+                                                                            <GradientStop Color="#0055CC" Offset="1.0" />
+                                                                        </RadialGradientBrush>
+                                                                    </Ellipse.Fill>
+                                                                </Ellipse>
+                                                                <Ellipse Stroke="#44FFFFFF" StrokeThickness="0.75" />
+                                                            </Grid>
+                                                            <TextBlock x:Name="LblWelcomeAccentBlue" Text="Синий" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <Path x:Name="CheckWelcomeAccentBlue"
+                                                              Data="{StaticResource IconCheckmark}"
+                                                              Stroke="#0A84FF" StrokeThickness="2.1"
+                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                              Width="11" Height="11" Stretch="Uniform"
+                                                              HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </Button>
+
+                                                <Button x:Name="BtnWelcomeAccentWhite" Height="38" Margin="5,0,0,0"
+                                                        Cursor="Hand" FocusVisualStyle="{x:Null}" Click="OnWelcomeAccentWhiteClick">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border CornerRadius="13"
+                                                                    Background="{TemplateBinding Background}"
+                                                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                                                    Padding="10,0">
+                                                                <ContentPresenter VerticalAlignment="Center" />
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                    <Grid>
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Grid Width="18" Height="18" Margin="0,0,7,0">
+                                                                <Ellipse x:Name="DotWelcomeAccentWhite" Stroke="#559094A0" StrokeThickness="0.85">
+                                                                    <Ellipse.Fill>
+                                                                        <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.78" RadiusY="0.78">
+                                                                            <GradientStop Color="#FFFFFF" Offset="0.0" />
+                                                                            <GradientStop Color="#EBECEF" Offset="0.68" />
+                                                                            <GradientStop Color="#C9CCD4" Offset="1.0" />
+                                                                        </RadialGradientBrush>
+                                                                    </Ellipse.Fill>
+                                                                </Ellipse>
+                                                            </Grid>
+                                                            <TextBlock x:Name="LblWelcomeAccentWhite" Text="Белый" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <Path x:Name="CheckWelcomeAccentWhite"
+                                                              Data="{StaticResource IconCheckmark}"
+                                                              Stroke="#F5F5F7" StrokeThickness="2.1"
+                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                                              Width="11" Height="11" Stretch="Uniform"
+                                                              HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                              Visibility="Collapsed" />
+                                                    </Grid>
+                                                </Button>
+                                            </UniformGrid>
+                                        </Grid>
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -760,56 +852,6 @@
                                                        Foreground="{DynamicResource PrimaryTextBrush}" />
                                             <ToggleButton x:Name="ToggleQuickPopup" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
                                                           VerticalAlignment="Center" Click="OnQuickPrefChanged" />
-                                        </Grid>
-                                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
-
-                                        <Grid Height="54">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock x:Name="LblQuickAccent" Grid.Column="0" Text="Акцентный цвет"
-                                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                       FontFamily="{DynamicResource AerisTextFont}" FontSize="13.5"
-                                                       Foreground="{DynamicResource PrimaryTextBrush}" />
-                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button x:Name="BtnWelcomeAccentBlue" Height="32" Padding="12,0" Margin="0,0,8,0"
-                                                        Cursor="Hand" FocusVisualStyle="{x:Null}" Click="OnWelcomeAccentBlueClick">
-                                                    <Button.Template>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="Bd" CornerRadius="16"
-                                                                    Background="{TemplateBinding Background}"
-                                                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                                                    Padding="{TemplateBinding Padding}">
-                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                            </Border>
-                                                        </ControlTemplate>
-                                                    </Button.Template>
-                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Ellipse Width="12" Height="12" Fill="#0A84FF" Stroke="#38FFFFFF" StrokeThickness="0.7" Margin="0,0,6,0" />
-                                                        <TextBlock x:Name="LblWelcomeAccentBlue" Text="Синий" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                    </StackPanel>
-                                                </Button>
-                                                <Button x:Name="BtnWelcomeAccentWhite" Height="32" Padding="12,0"
-                                                        Cursor="Hand" FocusVisualStyle="{x:Null}" Click="OnWelcomeAccentWhiteClick">
-                                                    <Button.Template>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border x:Name="Bd" CornerRadius="16"
-                                                                    Background="{TemplateBinding Background}"
-                                                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                                                    Padding="{TemplateBinding Padding}">
-                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                            </Border>
-                                                        </ControlTemplate>
-                                                    </Button.Template>
-                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                        <Ellipse x:Name="DotWelcomeAccentWhite" Width="12" Height="12" Fill="#F5F5F7" Stroke="#44808080" StrokeThickness="0.9" Margin="0,0,6,0" />
-                                                        <TextBlock x:Name="LblWelcomeAccentWhite" Text="Белый" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                    </StackPanel>
-                                                </Button>
-                                            </StackPanel>
                                         </Grid>
                                     </StackPanel>
                                 </Border>

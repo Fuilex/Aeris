@@ -91,6 +91,8 @@ public partial class WelcomeWindow : Window
         SpringInteraction.AttachPressScale(BtnQuietBack, 0.95);
         SpringInteraction.AttachPressScale(BtnLangToggle, 0.94);
         SpringInteraction.AttachPressScale(BtnClose, 0.90);
+        SpringInteraction.AttachPressScale(BtnWelcomeAccentBlue, 0.96);
+        SpringInteraction.AttachPressScale(BtnWelcomeAccentWhite, 0.96);
 
         _manager.StateChanged += OnManagerStateChanged;
         SourceInitialized += (_, _) => ApplyThemeAndBackdrop();
@@ -1509,22 +1511,44 @@ public partial class WelcomeWindow : Window
 
         var surfaceMuted = (Brush)Application.Current.Resources["SurfaceMutedBrush"];
         var primaryText = (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        var secondaryText = (Brush)Application.Current.Resources["SecondaryTextBrush"];
         var rim = (Brush)Application.Current.Resources["GlassRimBrush"];
-        var accentBrush = (Brush)Application.Current.Resources["AccentBrush"];
-        var onAccent = (Brush)Application.Current.Resources["ButtonPrimaryTextBrush"];
 
-        DotWelcomeAccentWhite.Fill = FreezeBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E));
-
-        void StylePill(Button btn, TextBlock lbl, bool active)
+        // Studio pearlescent white orb on Dark, graphite carbon orb on Light
+        var whiteOrb = new RadialGradientBrush(
+            isDark ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0x48, 0x4A, 0x52),
+            isDark ? Color.FromRgb(0xC8, 0xCC, 0xD4) : Color.FromRgb(0x16, 0x17, 0x1B))
         {
-            btn.Background = active ? accentBrush : surfaceMuted;
-            btn.BorderBrush = active ? accentBrush : rim;
-            btn.BorderThickness = new Thickness(active ? 1.1 : 0.8);
-            lbl.Foreground = active ? onAccent : primaryText;
-        }
+            Center = new Point(0.32, 0.28),
+            GradientOrigin = new Point(0.32, 0.28),
+            RadiusX = 0.78,
+            RadiusY = 0.78
+        };
+        whiteOrb.Freeze();
+        DotWelcomeAccentWhite.Fill = whiteOrb;
 
-        StylePill(BtnWelcomeAccentBlue, LblWelcomeAccentBlue, isBlue);
-        StylePill(BtnWelcomeAccentWhite, LblWelcomeAccentWhite, isWhite);
+        // Blue card: soft translucent sapphire glass wash + crisp blue rim when active
+        BtnWelcomeAccentBlue.Background = isBlue
+            ? FreezeBrush(isDark ? Color.FromArgb(0x28, 0x0A, 0x84, 0xFF) : Color.FromArgb(0x1C, 0x00, 0x7A, 0xFF))
+            : surfaceMuted;
+        BtnWelcomeAccentBlue.BorderBrush = isBlue
+            ? FreezeBrush(isDark ? Color.FromArgb(0xCC, 0x2E, 0x98, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF))
+            : rim;
+        BtnWelcomeAccentBlue.BorderThickness = new Thickness(isBlue ? 1.35 : 0.8);
+        LblWelcomeAccentBlue.Foreground = isBlue ? primaryText : secondaryText;
+        CheckWelcomeAccentBlue.Visibility = isBlue ? Visibility.Visible : Visibility.Collapsed;
+
+        // White card: crisp luminous white glass wash on Dark / graphite wash on Light when active
+        BtnWelcomeAccentWhite.Background = isWhite
+            ? FreezeBrush(isDark ? Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x16, 0x1C, 0x1C, 0x1E))
+            : surfaceMuted;
+        BtnWelcomeAccentWhite.BorderBrush = isWhite
+            ? FreezeBrush(isDark ? Color.FromArgb(0xD8, 0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E))
+            : rim;
+        BtnWelcomeAccentWhite.BorderThickness = new Thickness(isWhite ? 1.35 : 0.8);
+        LblWelcomeAccentWhite.Foreground = isWhite ? primaryText : secondaryText;
+        CheckWelcomeAccentWhite.Stroke = FreezeBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E));
+        CheckWelcomeAccentWhite.Visibility = isWhite ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnNextClick(object sender, RoutedEventArgs e)

@@ -80,50 +80,88 @@
 
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,12" Margin="0,0,0,18">
                     <StackPanel>
-                        <!-- Primary Blue & Adaptive White accent cards -->
+                        <!-- Primary Blue & Adaptive White Apple Studio tactile cards -->
                         <UniformGrid Columns="2">
                             <Button x:Name="BtnAccentPrimaryBlue"
-                                    Margin="0,0,5,0" Height="42" Cursor="Hand"
+                                    Margin="0,0,5,0" Height="46" Cursor="Hand"
                                     BorderThickness="0" Background="Transparent"
                                     FocusVisualStyle="{x:Null}"
                                     Click="OnPrimaryAccentBlueClick">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
-                                        <Border x:Name="Bd" CornerRadius="12"
+                                        <Border x:Name="Bd" CornerRadius="14"
                                                 Background="{TemplateBinding Background}"
                                                 BorderBrush="{TemplateBinding BorderBrush}"
                                                 BorderThickness="{TemplateBinding BorderThickness}"
                                                 Padding="12,0">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <ContentPresenter VerticalAlignment="Center" />
                                         </Border>
                                     </ControlTemplate>
                                 </Button.Template>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="16" Height="16" Fill="#0A84FF" Stroke="#38FFFFFF" StrokeThickness="0.8" Margin="0,0,8,0" />
-                                    <TextBlock x:Name="LblAccentBlue" Text="Синий" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                </StackPanel>
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Grid Width="20" Height="20" Margin="0,0,9,0">
+                                            <Ellipse>
+                                                <Ellipse.Fill>
+                                                    <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.78" RadiusY="0.78">
+                                                        <GradientStop Color="#5AB2FF" Offset="0.0" />
+                                                        <GradientStop Color="#0A84FF" Offset="0.58" />
+                                                        <GradientStop Color="#0055CC" Offset="1.0" />
+                                                    </RadialGradientBrush>
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                            <Ellipse Stroke="#44FFFFFF" StrokeThickness="0.8" />
+                                        </Grid>
+                                        <TextBlock x:Name="LblAccentBlue" Text="Синий" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <Path x:Name="CheckAccentPrimaryBlue"
+                                          Data="{StaticResource IconCheckmark}"
+                                          Stroke="#0A84FF" StrokeThickness="2.2"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Width="12" Height="12" Stretch="Uniform"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </Grid>
                             </Button>
 
                             <Button x:Name="BtnAccentPrimaryWhite"
-                                    Margin="5,0,0,0" Height="42" Cursor="Hand"
+                                    Margin="5,0,0,0" Height="46" Cursor="Hand"
                                     BorderThickness="0" Background="Transparent"
                                     FocusVisualStyle="{x:Null}"
                                     Click="OnPrimaryAccentWhiteClick">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
-                                        <Border x:Name="Bd" CornerRadius="12"
+                                        <Border x:Name="Bd" CornerRadius="14"
                                                 Background="{TemplateBinding Background}"
                                                 BorderBrush="{TemplateBinding BorderBrush}"
                                                 BorderThickness="{TemplateBinding BorderThickness}"
                                                 Padding="12,0">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <ContentPresenter VerticalAlignment="Center" />
                                         </Border>
                                     </ControlTemplate>
                                 </Button.Template>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse x:Name="DotAccentWhite" Width="16" Height="16" Fill="#F5F5F7" Stroke="#44808080" StrokeThickness="1.0" Margin="0,0,8,0" />
-                                    <TextBlock x:Name="LblAccentWhite" Text="Белый" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                </StackPanel>
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Grid Width="20" Height="20" Margin="0,0,9,0">
+                                            <Ellipse x:Name="DotAccentWhite" Stroke="#559094A0" StrokeThickness="0.9">
+                                                <Ellipse.Fill>
+                                                    <RadialGradientBrush Center="0.32,0.28" GradientOrigin="0.32,0.28" RadiusX="0.78" RadiusY="0.78">
+                                                        <GradientStop Color="#FFFFFF" Offset="0.0" />
+                                                        <GradientStop Color="#EBECEF" Offset="0.68" />
+                                                        <GradientStop Color="#C9CCD4" Offset="1.0" />
+                                                    </RadialGradientBrush>
+                                                </Ellipse.Fill>
+                                            </Ellipse>
+                                        </Grid>
+                                        <TextBlock x:Name="LblAccentWhite" Text="Белый" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <Path x:Name="CheckAccentPrimaryWhite"
+                                          Data="{StaticResource IconCheckmark}"
+                                          Stroke="#F5F5F7" StrokeThickness="2.2"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Width="12" Height="12" Stretch="Uniform"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Visibility="Collapsed" />
+                                </Grid>
                             </Button>
                         </UniformGrid>
 

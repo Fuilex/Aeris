@@ -53,6 +53,8 @@ public partial class StyleView : UserControl
     {
         InitializeComponent();
         SpringInteraction.AttachPressScale(BackButton, 0.90);
+        SpringInteraction.AttachPressScale(BtnAccentPrimaryBlue, 0.96);
+        SpringInteraction.AttachPressScale(BtnAccentPrimaryWhite, 0.96);
 
         _blurSaveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(260) };
         _blurSaveDebounce.Tick += (_, _) =>
@@ -242,23 +244,41 @@ public partial class StyleView : UserControl
 
         var surfaceMuted = (Brush)Application.Current.Resources["SurfaceMutedBrush"];
         var primaryText = (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        var secondaryText = (Brush)Application.Current.Resources["SecondaryTextBrush"];
         var rim = (Brush)Application.Current.Resources["GlassRimBrush"];
-        var accentBrush = (Brush)Application.Current.Resources["AccentBrush"];
-        var onAccent = (Brush)Application.Current.Resources["ButtonPrimaryTextBrush"];
 
-        // Adaptive dot for White accent (light white on Dark, graphite on Light)
-        DotAccentWhite.Fill = new SolidColorBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E));
-
-        void StylePrimary(Button btn, TextBlock lbl, bool active)
+        var whiteOrb = new RadialGradientBrush(
+            isDark ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0x48, 0x4A, 0x52),
+            isDark ? Color.FromRgb(0xC8, 0xCC, 0xD4) : Color.FromRgb(0x16, 0x17, 0x1B))
         {
-            btn.Background = active ? accentBrush : surfaceMuted;
-            btn.BorderBrush = active ? accentBrush : rim;
-            btn.BorderThickness = new Thickness(active ? 1.2 : 0.8);
-            lbl.Foreground = active ? onAccent : primaryText;
-        }
+            Center = new Point(0.32, 0.28),
+            GradientOrigin = new Point(0.32, 0.28),
+            RadiusX = 0.78,
+            RadiusY = 0.78
+        };
+        whiteOrb.Freeze();
+        DotAccentWhite.Fill = whiteOrb;
 
-        StylePrimary(BtnAccentPrimaryBlue, LblAccentBlue, isBlue);
-        StylePrimary(BtnAccentPrimaryWhite, LblAccentWhite, isWhite);
+        BtnAccentPrimaryBlue.Background = isBlue
+            ? new SolidColorBrush(isDark ? Color.FromArgb(0x28, 0x0A, 0x84, 0xFF) : Color.FromArgb(0x1C, 0x00, 0x7A, 0xFF))
+            : surfaceMuted;
+        BtnAccentPrimaryBlue.BorderBrush = isBlue
+            ? new SolidColorBrush(isDark ? Color.FromArgb(0xCC, 0x2E, 0x98, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF))
+            : rim;
+        BtnAccentPrimaryBlue.BorderThickness = new Thickness(isBlue ? 1.35 : 0.8);
+        LblAccentBlue.Foreground = isBlue ? primaryText : secondaryText;
+        CheckAccentPrimaryBlue.Visibility = isBlue ? Visibility.Visible : Visibility.Collapsed;
+
+        BtnAccentPrimaryWhite.Background = isWhite
+            ? new SolidColorBrush(isDark ? Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x16, 0x1C, 0x1C, 0x1E))
+            : surfaceMuted;
+        BtnAccentPrimaryWhite.BorderBrush = isWhite
+            ? new SolidColorBrush(isDark ? Color.FromArgb(0xD8, 0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E))
+            : rim;
+        BtnAccentPrimaryWhite.BorderThickness = new Thickness(isWhite ? 1.35 : 0.8);
+        LblAccentWhite.Foreground = isWhite ? primaryText : secondaryText;
+        CheckAccentPrimaryWhite.Stroke = new SolidColorBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E));
+        CheckAccentPrimaryWhite.Visibility = isWhite ? Visibility.Visible : Visibility.Collapsed;
 
         Color effColor = ThemeService.ResolveEffectiveAccentColor(cur, isDark);
         CustomAccentBadgeDot.Fill = new SolidColorBrush(effColor);
