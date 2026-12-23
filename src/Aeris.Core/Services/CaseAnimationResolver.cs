@@ -76,6 +76,19 @@ public static class CaseAnimationResolver
         Add(Path.Combine(baseDir, "Assets", "CaseAnimation"));
         Add(Path.Combine(baseDir, "Frames"));
 
+        // Walk up parent directories for local dev/preview workspace frames (ignored if absent on end-user machines)
+        string? probe = baseDir;
+        for (int depth = 0; depth < 6 && !string.IsNullOrEmpty(probe); depth++)
+        {
+            string localAssets = Path.Combine(probe, "local-assets", "CaseAnimation");
+            if (Directory.Exists(localAssets))
+            {
+                Add(localAssets);
+                break;
+            }
+            probe = Directory.GetParent(probe)?.FullName;
+        }
+
         return roots;
     }
 

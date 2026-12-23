@@ -1248,11 +1248,16 @@ public partial class MainWindow : Window
 
                 if (modeGlass.HasCapsule)
                 {
-                    // Flat vivid iOS 26 active capsule (like blue '+' reference) that clarifies subtly during motion/press
+                    // Flat vivid iOS 26 active capsule that clarifies subtly during motion/press.
+                    // For adaptive White accent on dark backgrounds, boost TintOpacity to 0.97 so it reads
+                    // as crisp luminous Apple Studio White rather than muddy grey over dark Obsidian.
+                    bool isWhiteOnDark = effectiveDark && ThemeService.IsWhiteAccent(_manager.Settings.AccentColorHex);
                     float motionFluidity = Math.Clamp((modeGlass.StretchX - 1.0f) * 6.0f + modeGlass.PressDepth * 0.65f, 0f, 1f);
                     var capMat = GlassMaterialParameters.ModeCapsule with
                     {
-                        TintOpacity = 0.86f - motionFluidity * 0.28f,
+                        TintOpacity = isWhiteOnDark
+                            ? (0.97f - motionFluidity * 0.14f)
+                            : (0.86f - motionFluidity * 0.28f),
                         MaxRefractionOffsetDip = 2.4f + motionFluidity * 2.2f
                     };
 
@@ -1267,7 +1272,7 @@ public partial class MainWindow : Window
                         SquashY = modeGlass.SquashY,
                         Opacity = hostOpacity * modeGlass.Opacity * modeGlass.TrackOpacity,
                         PressDepth = modeGlass.PressDepth,
-                        TintRgb = accentVec,
+                        TintRgb = isWhiteOnDark ? Vector3.One : accentVec,
                         Material = capMat
                     };
                 }
