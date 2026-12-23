@@ -113,6 +113,18 @@
 
                 <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="6,2,6,4" />
 
+                <!-- Multi-Pair Switcher section (visible when 2+ pairs are known, W01) -->
+                <StackPanel x:Name="PairsSection" Visibility="Collapsed">
+                    <TextBlock x:Name="TxtPairsHeader"
+                               Text="УСТРОЙСТВА"
+                               FontSize="10"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TertiaryTextBrush}"
+                               Margin="10,2,10,4" />
+                    <StackPanel x:Name="PairsList" />
+                    <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="6,5,6,5" />
+                </StackPanel>
+
                 <!-- Listening Modes section (visible when connected & supported) -->
                 <StackPanel x:Name="ModesSection" Visibility="Collapsed">
                     <TextBlock x:Name="TxtModesHeader"
@@ -123,6 +135,37 @@
                                Margin="10,2,10,4" />
                     <StackPanel x:Name="ModesList" />
                     <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="6,5,6,5" />
+                </StackPanel>
+
+                <!-- A16: Compact GSMTC Mini-Player (visible when media active) -->
+                <StackPanel x:Name="MiniPlayerSection" Visibility="Collapsed" Margin="6,2,6,4">
+                    <TextBlock x:Name="TxtMiniTrack" Text="" FontSize="12" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource PrimaryTextBrush}" Margin="4,0,4,1" />
+                    <TextBlock x:Name="TxtMiniArtist" Text="" FontSize="10.5"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryTextBrush}" Margin="4,0,4,5" />
+                    <Grid Margin="2,0,2,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="4" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="4" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="BtnMiniPrev" Grid.Column="0" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,6" HorizontalContentAlignment="Center" Click="OnMiniPrevClick">
+                            <Path Data="M 10,2 L 4.5,6 L 10,10 Z M 4.5,2 L 0,6 L 4.5,10 Z"
+                                  Fill="{DynamicResource PrimaryTextBrush}" Width="11" Height="10" Stretch="Uniform" />
+                        </Button>
+                        <Button x:Name="BtnMiniPlayPause" Grid.Column="2" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,6" HorizontalContentAlignment="Center" Click="OnMiniPlayPauseClick">
+                            <Path x:Name="MiniPlayPauseIcon"
+                                  Data="{StaticResource IconPlay}"
+                                  Fill="{DynamicResource PrimaryTextBrush}" Width="11" Height="11" Stretch="Uniform" />
+                        </Button>
+                        <Button x:Name="BtnMiniNext" Grid.Column="4" Style="{StaticResource TrayMenuItemButtonStyle}" Padding="4,6" HorizontalContentAlignment="Center" Click="OnMiniNextClick">
+                            <Path Data="M 0,2 L 5.5,6 L 0,10 Z M 5.5,2 L 10,6 L 5.5,10 Z"
+                                  Fill="{DynamicResource PrimaryTextBrush}" Width="11" Height="10" Stretch="Uniform" />
+                        </Button>
+                    </Grid>
+                    <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,5,0,2" />
                 </StackPanel>
 
                 <!-- Primary navigation actions -->

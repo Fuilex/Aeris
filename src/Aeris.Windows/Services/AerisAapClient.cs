@@ -10,6 +10,8 @@ using Aeris.Core.Services;
 
 namespace Aeris.Windows.Services;
 
+public readonly record struct VoiceLinkStateEvent(byte State, ushort CodecId, byte IntervalSlots, ushort RxLength, ushort TxLength);
+
 /// <summary>
 /// Manages the live AAP L2CAP session to the connected AirPods through AerisService's named pipe.
 /// Implements IListeningModeTransport and provides real bidirectional control + event notifications.
@@ -35,8 +37,11 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
     public bool CallAudioActive { get; private set; }
 
     public event EventHandler<AacpParsedEvent>? PacketParsed;
+    public event Action<ReadOnlyMemory<byte>>? RawPacketReceived;
     public event EventHandler<DriverIntegrationStatus>? StatusChanged;
     public event EventHandler<bool>? CallAudioChanged;
+    public event EventHandler<VoiceLinkStateEvent>? VoiceLinkStateChanged;
+    public event Action<ReadOnlyMemory<byte>>? VoiceDataReceived;
 
     public void UpdateServiceAvailability(AerisServiceStatus serviceStatus)
     {
@@ -63,7 +68,7 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
         }
     }
 
-    public async Task<bool> ConnectAsync(string bluetoothAddressHex, bool allowOffOption, CancellationToken ct = default)
+    public async Task<bool> ConnectAsync(string bluetoothAddressHex, CancellationToken ct = default)
     {
         if (_disposed || !TryParseBluetoothAddress(bluetoothAddressHex, out ulong address))
         {
@@ -115,12 +120,12 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
             _readTask = Task.Run(() => ReadLoopAsync(pipe, sessionCts.Token));
         }
 
-        // Exact WPods v0.4.5 handshake sequence:
+        // Exact WPods v0.4.5 handshake sequence (read-only on connect: never auto-writes user settings on open):
         // 1. Send Handshake
         // 2. Await first inbound AAP packet (up to 10 s)
         // 3. Wait 100 ms
         // 4. Send FeatureFlags (0x4D) + RequestNotifications (0x0F)
-        // 5. Apply saved AllowOff setting (0x34) so AirPods expose Off mode if requested
+        // 5. Enable Custom EQ read/write capability (0x29)
         if (!await SendRawAsync(AacpPacketBuilder.BuildHandshake(), ct).ConfigureAwait(false))
         {
             LastError = "Handshake write failed";
@@ -152,7 +157,6 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
 
             await Task.Delay(40, waitCts.Token).ConfigureAwait(false);
             await SendRawAsync(AacpPacketBuilder.BuildEqFeatureEnable(), waitCts.Token).ConfigureAwait(false);
-            await SendRawAsync(AacpPacketBuilder.BuildSetAllowOffOption(allowOffOption), waitCts.Token).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -197,6 +201,17 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
     public Task<bool> SendMicrophoneModeAsync(MicrophoneMode mode, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetMicrophoneMode(mode), ct);
 
+    public Task<bool> SendPressSpeedAsync(PressSpeed speed, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetPressSpeed(speed), ct);
+
+    public Task<bool> SendHoldDurationAsync(HoldDuration duration, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetHoldDuration(duration), ct);
+
+    public Task<bool> SendStemModesAsync(StemModes modes, CancellationToken ct = default) =>
+        AacpPacketBuilder.IsValidStemModes(modes)
+            ? SendRawAsync(AacpPacketBuilder.BuildSetStemModes(modes), ct)
+            : Task.FromResult(false);
+
     public Task<bool> SendEarDetectionAsync(bool enabled, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetEarDetection(enabled), ct);
 
@@ -214,6 +229,43 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
 
     public Task<bool> SendCustomEqAsync(CustomEqSettings settings, CancellationToken ct = default) =>
         SendRawAsync(AacpPacketBuilder.BuildSetCustomEq(settings), ct);
+
+    public Task<bool> SendStartStereoMicAsync(CancellationToken ct = default) =>
+        SendRawAsync(Aeris.Audio.AapMicProtocol.BuildStartMicrophone(), ct);
+
+    public Task<bool> SendStopStereoMicAsync(CancellationToken ct = default) =>
+        SendRawAsync(Aeris.Audio.AapMicProtocol.BuildStopMicrophone(), ct);
+
+    public Task<bool> SendVoiceControlAsync(bool start, CancellationToken ct = default) =>
+        SendRawAsync([AerisServicePipes.VoiceControlMessage, start ? (byte)1 : (byte)0], ct);
+
+    public Task<bool> SendHearingAidAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetHearingAid(enabled), ct);
+
+    public Task<bool> SendHearingAssistAsync(bool enabled, CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildSetHearingAssist(enabled), ct);
+
+    public Task<bool> SendMediaAssistAsync(ReadOnlySpan<byte> reported140ByteRecord, bool callsEnabled, bool mediaEnabled, CancellationToken ct = default)
+    {
+        if (!AacpPacketBuilder.IsValidMediaAssistRecord(reported140ByteRecord) || reported140ByteRecord[9] != 0x01)
+            return Task.FromResult(false);
+        return SendRawAsync(AacpPacketBuilder.BuildSetMediaAssist(reported140ByteRecord, callsEnabled, mediaEnabled), ct);
+    }
+
+    public async Task<bool> StartHeartRateSessionAsync(byte sequence = 1, CancellationToken ct = default)
+    {
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateConnectService0(), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateCapabilitiesService0(), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateConnectService4(), ct).ConfigureAwait(false);
+        await SendRawAsync(AacpPacketBuilder.BuildHeartRateCapabilitiesService4(), ct).ConfigureAwait(false);
+        bool ok = await SendRawAsync(AacpPacketBuilder.BuildHeartRatePower(true), ct).ConfigureAwait(false);
+        if (!ok) return false;
+        await Task.Delay(50, ct).ConfigureAwait(false);
+        return await SendRawAsync(AacpPacketBuilder.BuildHeartRateStream(sequence, AacpPacketBuilder.HeartRateService, 1_000_000), ct).ConfigureAwait(false);
+    }
+
+    public Task<bool> StopHeartRateSessionAsync(CancellationToken ct = default) =>
+        SendRawAsync(AacpPacketBuilder.BuildHeartRatePower(false), ct);
 
     public async Task<bool> SendRawAsync(byte[] packet, CancellationToken ct = default)
     {
@@ -265,6 +317,12 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
                 {
                     case AerisServicePipes.AapPacket when n > 1:
                         _firstPacketTcs?.TrySetResult(true);
+                        if (RawPacketReceived is { } rawHandler)
+                        {
+                            byte[] copy = new byte[n - 1];
+                            Buffer.BlockCopy(buffer, 1, copy, 0, n - 1);
+                            rawHandler.Invoke(copy);
+                        }
                         if (AacpPacketParser.TryParse(buffer.AsSpan(1, n - 1), out var parsed) && parsed is not null)
                         {
                             PacketParsed?.Invoke(this, parsed);
@@ -284,6 +342,24 @@ public sealed class AerisAapClient : IListeningModeTransport, IDisposable
                         {
                             CallAudioActive = active;
                             CallAudioChanged?.Invoke(this, active);
+                        }
+                        break;
+
+                    case AerisServicePipes.VoiceStateMessage when n >= 9:
+                        byte st = buffer[1];
+                        ushort codec = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(2, 2));
+                        byte slots = buffer[4];
+                        ushort rxLen = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(5, 2));
+                        ushort txLen = BinaryPrimitives.ReadUInt16LittleEndian(buffer.AsSpan(7, 2));
+                        VoiceLinkStateChanged?.Invoke(this, new VoiceLinkStateEvent(st, codec, slots, rxLen, txLen));
+                        break;
+
+                    case AerisServicePipes.VoiceDataMessage when n > 1:
+                        if (VoiceDataReceived is { } vHandler)
+                        {
+                            byte[] vcopy = new byte[n - 1];
+                            Buffer.BlockCopy(buffer, 1, vcopy, 0, n - 1);
+                            vHandler.Invoke(vcopy);
                         }
                         break;
                 }

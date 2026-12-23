@@ -49,7 +49,7 @@
                       motion:SmoothSpringScrollBehavior.IsEnabled="True"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="20,4,20,24">
+                      Padding="20,4,20,26">
             <StackPanel>
 
                 <!-- 1. GENERAL -->
@@ -58,48 +58,81 @@
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
                     <StackPanel>
                         <Grid Height="44">
-                            <TextBlock x:Name="LblAutoStart" Text="Запускать с Windows" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleAutoStart" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnAutoStartToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAutoStart" Grid.Column="0" Text="Запускать с Windows"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleAutoStart" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnAutoStartToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
-                            <TextBlock x:Name="LblStartMinimized" Text="Запускать в трее" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleStartMinimized" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnStartMinimizedToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblStartMinimized" Grid.Column="0" Text="Запускать в трее"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleStartMinimized" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnStartMinimizedToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
-                            <TextBlock x:Name="LblSmoothScroll" Text="Плавная прокрутка" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleSmoothScroll" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnSmoothScrollToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblSmoothScroll" Grid.Column="0" Text="Плавная прокрутка"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleSmoothScroll" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnSmoothScrollToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
-                            <TextBlock x:Name="LblLanguage" Text="Язык" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ComboBox x:Name="ComboLanguage" Width="128" Height="28"
-                                      HorizontalAlignment="Right" VerticalAlignment="Center"
-                                      SelectionChanged="OnLanguageChanged">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblLanguage" Grid.Column="0" Text="Язык"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboLanguage" Grid.Column="1" Width="144" Height="29"
+                                      VerticalAlignment="Center" SelectionChanged="OnLanguageChanged">
                                 <ComboBoxItem Tag="ru" Content="Русский" />
                                 <ComboBoxItem Tag="en" Content="English" />
                             </ComboBox>
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
+                        <Grid Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblFollowAccent" Grid.Column="0" Text="Акцентный цвет Windows"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleFollowAccent" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnFollowAccentToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
                         <!-- Dedicated Style sub-page entry row -->
                         <Grid x:Name="RowStyle" Height="44" Background="Transparent" Cursor="Hand"
                               MouseLeftButtonUp="OnOpenStyleClick">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0">
                                 <Border x:Name="StylePreviewDot"
                                         Width="18" Height="18"
                                         CornerRadius="6"
@@ -109,7 +142,7 @@
                                 <TextBlock x:Name="LblStyleRow" Text="Стиль" VerticalAlignment="Center"
                                            FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="ValStyleSummary" Text="Сапфир" VerticalAlignment="Center"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,7,0" />
                                 <Path Data="{StaticResource IconChevronRight}"
@@ -127,63 +160,155 @@
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
                     <StackPanel>
                         <Grid Height="44">
-                            <TextBlock x:Name="LblAutoPause" Text="Автопауза при снятии" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleAutoPause" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnAutoPauseToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAutoPause" Grid.Column="0" Text="Автопауза при снятии"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleAutoPause" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnAutoPauseToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
+                        <Grid x:Name="RowAutoPauseMode" Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAutoPauseMode" Grid.Column="0" Text="Режим автопаузы"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboAutoPauseMode" Grid.Column="1" Width="148" Height="29"
+                                      VerticalAlignment="Center" SelectionChanged="OnAutoPauseModeChanged">
+                                <ComboBoxItem Tag="0" Content="При снятии обоих" />
+                                <ComboBoxItem Tag="1" Content="При снятии одного" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivAutoPauseMode" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
                         <Grid Height="44">
-                            <TextBlock x:Name="LblAutoResume" Text="Автовоспроизведение" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleAutoResume" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnAutoResumeToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAutoResume" Grid.Column="0" Text="Автовоспроизведение"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleAutoResume" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnAutoResumeToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
+                        <Grid x:Name="RowConvWindowsDuck" Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblConvWindowsDuck" Grid.Column="0" Text="Приглушать медиа Windows"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleConvWindowsDuck" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnConvWindowsDuckToggled" />
+                        </Grid>
+                        <Border x:Name="DivConvWindowsDuck" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Conversation Action Policy (A02) -->
+                        <Grid x:Name="RowConvActionMode" Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblConvActionMode" Grid.Column="0" Text="Действие при разговоре"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboConvActionMode" Grid.Column="1" Width="148" Height="29"
+                                      VerticalAlignment="Center" SelectionChanged="OnConvActionModeChanged">
+                                <ComboBoxItem Tag="0" Content="Приглушить всё" />
+                                <ComboBoxItem Tag="1" Content="Только музыка" />
+                                <ComboBoxItem Tag="2" Content="Список программ" />
+                                <ComboBoxItem Tag="3" Content="Пауза" />
+                                <ComboBoxItem Tag="4" Content="Только аппаратно" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivConvActionMode" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid x:Name="RowConvDuckLevel" Height="46">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblConvDuckLevel" Grid.Column="0" Text="Уровень при разговоре"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="SliderConvDuckLevel" Width="106" Minimum="10" Maximum="90"
+                                        IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
+                                        ValueChanged="OnConvDuckLevelChanged" />
+                                <TextBlock x:Name="TxtConvDuckLevelVal" Text="30%" Width="38" TextAlignment="Right"
+                                           VerticalAlignment="Center" FontSize="12.5"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                        </Grid>
+                        <Border x:Name="DivConvDuckLevel" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
                         <Grid Height="44">
-                            <TextBlock x:Name="LblAllowOff" Text="Показывать режим «Выкл.»" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleAllowOff" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnAllowOffToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAllowOff" Grid.Column="0" Text="Показывать режим «Выкл.»"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleAllowOff" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnAllowOffToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <!-- Noise Cancellation with One AirPod (AACP 0x1B) -->
                         <Grid x:Name="RowOneBudAnc" Height="44">
-                            <TextBlock x:Name="LblOneBudAnc" Text="Шумоподавление в одном наушнике" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
-                                       MaxWidth="260" TextTrimming="CharacterEllipsis" />
-                            <ToggleButton x:Name="ToggleOneBudAnc" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnOneBudAncToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblOneBudAnc" Grid.Column="0" Text="Шумоподавление в одном наушнике"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleOneBudAnc" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnOneBudAncToggled" />
                         </Grid>
                         <Border x:Name="DivOneBudAnc" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <!-- Microphone Selection (AACP 0x01) -->
+                        <!-- Microphone Selection (AACP 0x01: 0=Auto, 1=Right, 2=Left) -->
                         <Grid x:Name="RowMicrophone" Height="44">
-                            <TextBlock x:Name="LblMicrophone" Text="Микрофон" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ComboBox x:Name="ComboMicrophone" Width="148" Height="28"
-                                      HorizontalAlignment="Right" VerticalAlignment="Center"
-                                      SelectionChanged="OnMicrophoneChanged">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblMicrophone" Grid.Column="0" Text="Микрофон"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboMicrophone" Grid.Column="1" Width="148" Height="29"
+                                      VerticalAlignment="Center" SelectionChanged="OnMicrophoneChanged">
                                 <ComboBoxItem Tag="0" Content="Автоматически" />
-                                <ComboBoxItem Tag="1" Content="Всегда левый" />
-                                <ComboBoxItem Tag="2" Content="Всегда правый" />
+                                <ComboBoxItem Tag="2" Content="Всегда левый" />
+                                <ComboBoxItem Tag="1" Content="Всегда правый" />
                             </ComboBox>
                         </Grid>
                         <Border x:Name="DivAdaptiveStrength" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <!-- Adaptive Audio Noise Control Strength (AACP 0x2E) -->
-                        <Grid x:Name="RowAdaptiveStrength" Height="48">
-                            <TextBlock x:Name="LblAdaptiveStrength" Text="Адаптивное аудио" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Slider x:Name="SliderAdaptiveStrength" Width="108" Minimum="0" Maximum="100"
+                        <Grid x:Name="RowAdaptiveStrength" Height="46">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAdaptiveStrength" Grid.Column="0" Text="Адаптивное аудио"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="SliderAdaptiveStrength" Width="106" Minimum="0" Maximum="100"
                                         TickFrequency="5" IsSnapToTickEnabled="False" VerticalAlignment="Center"
                                         ValueChanged="OnAdaptiveStrengthChanged" />
                                 <TextBlock x:Name="TxtAdaptiveStrengthVal" Text="50%" Width="38" TextAlignment="Right"
@@ -194,12 +319,16 @@
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <!-- System Chime / Tone Volume (AACP 0x1F) -->
-                        <Grid x:Name="RowToneVolume" Height="48">
-                            <TextBlock x:Name="LblToneVolume" Text="Громкость системных звуков" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
-                                       MaxWidth="190" TextTrimming="CharacterEllipsis" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Slider x:Name="SliderToneVolume" Width="100" Minimum="15" Maximum="100"
+                        <Grid x:Name="RowToneVolume" Height="46">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblToneVolume" Grid.Column="0" Text="Громкость системных звуков"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="SliderToneVolume" Width="106" Minimum="15" Maximum="100"
                                         TickFrequency="5" VerticalAlignment="Center"
                                         ValueChanged="OnToneVolumeChanged" />
                                 <TextBlock x:Name="TxtToneVolumeVal" Text="100%" Width="38" TextAlignment="Right"
@@ -207,13 +336,70 @@
                                            Foreground="{DynamicResource SecondaryTextBrush}" />
                             </StackPanel>
                         </Grid>
+                        <Border x:Name="DivPressSpeed" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Press Speed (AACP 0x09 ID 0x17, W06) -->
+                        <Grid x:Name="RowPressSpeed" Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblPressSpeed" Grid.Column="0" Text="Скорость нажатий"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboPressSpeed" Grid.Column="1" Width="148" Height="29"
+                                      VerticalAlignment="Center" SelectionChanged="OnPressSpeedChanged">
+                                <ComboBoxItem Tag="0" Content="По умолчанию" />
+                                <ComboBoxItem Tag="1" Content="Медленнее" />
+                                <ComboBoxItem Tag="2" Content="Самая медленная" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivHoldDuration" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Hold Duration (AACP 0x09 ID 0x18, W06) -->
+                        <Grid x:Name="RowHoldDuration" Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblHoldDuration" Grid.Column="0" Text="Длительность удержания"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ComboBox x:Name="ComboHoldDuration" Grid.Column="1" Width="148" Height="29"
+                                      VerticalAlignment="Center" SelectionChanged="OnHoldDurationChanged">
+                                <ComboBoxItem Tag="0" Content="По умолчанию" />
+                                <ComboBoxItem Tag="1" Content="Короче" />
+                                <ComboBoxItem Tag="2" Content="Самая короткая" />
+                            </ComboBox>
+                        </Grid>
+                        <Border x:Name="DivStemModes" Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Stem Press & Hold Mode Cycle (AACP 0x09 ID 0x1A bitmask, W07) — iOS 26 Liquid Glass Pill Chips -->
+                        <StackPanel x:Name="RowStemModes" Margin="0,10,0,6">
+                            <TextBlock x:Name="LblStemModes" Text="Переключение удержанием"
+                                       HorizontalAlignment="Left" FontSize="13.5"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,9" />
+                            <WrapPanel Orientation="Horizontal">
+                                <CheckBox x:Name="ChkStemOff" Content="Выкл." Margin="0,0,6,6" Click="OnStemModeCheckClick" />
+                                <CheckBox x:Name="ChkStemTransparency" Content="Прозрачность" Margin="0,0,6,6" Click="OnStemModeCheckClick" />
+                                <CheckBox x:Name="ChkStemAdaptive" Content="Адаптивный" Margin="0,0,6,6" Click="OnStemModeCheckClick" />
+                                <CheckBox x:Name="ChkStemAnc" Content="Шумоподавление" Margin="0,0,0,6" Click="OnStemModeCheckClick" />
+                            </WrapPanel>
+                            <TextBlock x:Name="TxtStemModesHint" Text="" FontSize="11"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,0" Visibility="Collapsed" />
+                        </StackPanel>
                         <Border x:Name="DivSettingsEqualizer" Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid x:Name="RowSettingsEqualizer" Height="44" Background="Transparent" Cursor="Hand"
                               MouseLeftButtonUp="OnOpenEqualizerClick">
-                            <TextBlock x:Name="LblSettingsEqualizer" Text="Эквалайзер" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblSettingsEqualizer" Grid.Column="0" Text="Эквалайзер"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="ValSettingsEqualizer" Text="Рекомендуемый" VerticalAlignment="Center"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,7,0" />
                                 <Path Data="{StaticResource IconChevronRight}"
@@ -224,41 +410,493 @@
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <StackPanel Margin="0,4">
-                            <Grid Height="40">
-                                <TextBlock x:Name="LblHotkey" Text="Горячая клавиша режима" VerticalAlignment="Center"
-                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                        <StackPanel Margin="0,8,0,6">
+                            <Grid Height="34">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblHotkey" Grid.Column="0" Text="Горячие клавиши"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                                 <Button x:Name="BtnHotkeyRecord"
+                                        Grid.Column="1"
                                         Style="{StaticResource AppleSecondaryButtonStyle}"
                                         Content="Ctrl+Alt+N"
                                         FontSize="12"
                                         FontWeight="SemiBold"
                                         Padding="12,5.5"
                                         MinWidth="106"
-                                        HorizontalAlignment="Right"
                                         VerticalAlignment="Center"
                                         Click="OnHotkeyRecordClick"
                                         PreviewKeyDown="OnHotkeyPreviewKeyDown"
                                         LostKeyboardFocus="OnHotkeyLostFocus" />
                             </Grid>
+                            <ComboBox x:Name="ComboHotkeyAction" Height="29" Margin="0,6,0,2"
+                                      SelectionChanged="OnHotkeyActionChanged" />
                             <TextBlock x:Name="TxtHotkeyHint"
                                        Text=""
                                        FontSize="11"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
                                        HorizontalAlignment="Right"
-                                       Margin="0,0,2,4"
+                                       Margin="0,3,2,2"
                                        Visibility="Collapsed" />
+                        </StackPanel>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblHotkeySound" Grid.Column="0" Text="Звук подтверждения клавиш"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleHotkeySound" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnHotkeySoundToggled" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. SCENARIOS & AUDIO TOOLS (Calm collapsible iOS 26 accordions — zero clutter by default!) -->
+                <TextBlock x:Name="HdrScenarios" Text="СЦЕНАРИИ И АУДИО" FontSize="11.5" FontWeight="SemiBold"
+                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
+                <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
+                    <StackPanel>
+                        <!-- Accordion A: Scenarios, Timed Transparency & Per-App Volume -->
+                        <Grid Height="44" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnToggleScenariosAccordion">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblScenariosExpand" Grid.Column="0" Text="Сценарии и громкость программ"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border CornerRadius="9" Background="{DynamicResource SurfaceMutedBrush}"
+                                        Padding="8,2.5" Margin="0,0,9,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtScenariosSummary" Text="4 профиля"
+                                               FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </Border>
+                                <Path Data="{StaticResource IconChevronRight}"
+                                      Stroke="{DynamicResource TertiaryTextBrush}"
+                                      StrokeThickness="2.0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center"
+                                      RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform>
+                                        <RotateTransform x:Name="ScenariosChevronRotate" Angle="0" />
+                                    </Path.RenderTransform>
+                                </Path>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel x:Name="ScenariosPanel" Visibility="Collapsed" Margin="0,0,0,8" Opacity="0">
+                            <StackPanel.RenderTransform>
+                                <TranslateTransform x:Name="ScenariosPanelY" Y="0" />
+                            </StackPanel.RenderTransform>
+
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,0,0,6" />
+
+                            <Grid Height="40">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblScenarioProfile" Grid.Column="0" Text="Профиль"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,10,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <ComboBox x:Name="ComboScenarioProfile" Width="126" Height="29" Margin="0,0,6,0" />
+                                    <Button x:Name="BtnApplyScenario" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Применить" FontSize="11.5" Padding="10,6"
+                                            Click="OnApplyScenarioClick" />
+                                </StackPanel>
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,4,0,6" />
+
+                            <!-- Timed Transparency 15 / 30 / 60s (A01) -->
+                            <StackPanel Margin="0,2,0,6">
+                                <TextBlock x:Name="LblQuickTransparency" Text="Временная прозрачность"
+                                           HorizontalAlignment="Left" FontSize="12.5"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,7" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnTransp15" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}" Content="15с" FontSize="11.5" Padding="6,6" Click="OnTimedTransparency15Click" />
+                                    <Button x:Name="BtnTransp30" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}" Content="30с" FontSize="11.5" Padding="6,6" Click="OnTimedTransparency30Click" />
+                                    <Button x:Name="BtnTransp60" Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}" Content="60с" FontSize="11.5" Padding="6,6" Click="OnTimedTransparency60Click" />
+                                    <Button x:Name="BtnReleaseDevice" Grid.Column="6" Style="{StaticResource AppleSecondaryButtonStyle}" Content="Отпустить" FontSize="11" Padding="4,6" Click="OnReleaseAirPodsClick" />
+                                </Grid>
+                            </StackPanel>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,4,0,6" />
+
+                            <!-- Why did a setting change? + Undo + Pause 1h (A07) -->
+                            <StackPanel Margin="0,2,0,6">
+                                <TextBlock x:Name="TxtLastAutomationReason" Text="Автоматических изменений пока не было"
+                                           FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,7" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnUndoAutomation" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Отменить последнее" FontSize="11.5" Padding="8,6" Click="OnUndoAutomationClick" />
+                                    <Button x:Name="BtnPauseAutomations" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Пауза правил (1 ч)" FontSize="11.5" Padding="8,6" Click="OnPauseAutomationsClick" />
+                                </Grid>
+                            </StackPanel>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,4,0,6" />
+
+                            <!-- Per-App Audio Sessions on AirPods (A03) -->
+                            <StackPanel Margin="0,2,0,2">
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblAppSessions" Grid.Column="0" Text="Громкость программ на AirPods"
+                                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,10,0"
+                                               TextTrimming="CharacterEllipsis" FontSize="12.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    <Button x:Name="BtnRefreshSessions" Grid.Column="1" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Обновить" FontSize="11" Padding="9,4.5" Click="OnRefreshAppSessionsClick" />
+                                </Grid>
+                                <StackPanel x:Name="AppSessionsListPanel" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <!-- Accordion B: Microphone Pipeline, DSP, Mixer, Game/Chat, Sleep Timer & Backup -->
+                        <Grid Height="44" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnToggleAudioPipelineAccordion">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="HdrAudioPipeline" Grid.Column="0" Text="Микрофон, DSP и инструменты"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border CornerRadius="9" Background="{DynamicResource SurfaceMutedBrush}"
+                                        Padding="8,2.5" Margin="0,0,9,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="TxtAudioSummary" Text="Авто"
+                                               FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </Border>
+                                <Path Data="{StaticResource IconChevronRight}"
+                                      Stroke="{DynamicResource TertiaryTextBrush}"
+                                      StrokeThickness="2.0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center"
+                                      RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform>
+                                        <RotateTransform x:Name="AudioChevronRotate" Angle="0" />
+                                    </Path.RenderTransform>
+                                </Path>
+                            </StackPanel>
+                        </Grid>
+
+                        <StackPanel x:Name="AudioPipelinePanel" Visibility="Collapsed" Margin="0,0,0,8" Opacity="0">
+                            <StackPanel.RenderTransform>
+                                <TranslateTransform x:Name="AudioPanelY" Y="0" />
+                            </StackPanel.RenderTransform>
+
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,0,0,4" />
+
+                            <Grid Height="42">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblMicRoute" Grid.Column="0" Text="Маршрут микрофона"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ComboBox x:Name="ComboMicRoute" Grid.Column="1" Width="152" Height="29"
+                                          VerticalAlignment="Center" SelectionChanged="OnMicRouteChanged">
+                                    <ComboBoxItem Tag="Auto" Content="Авто" />
+                                    <ComboBoxItem Tag="HandsFreeNative" Content="Hands-Free (Windows)" />
+                                    <ComboBoxItem Tag="ExternalMic" Content="Внешний микрофон" />
+                                    <ComboBoxItem Tag="VirtualMicExperimental" Content="Вирт. мик. (эксп.)" />
+                                </ComboBox>
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <Grid x:Name="RowExternalMic" Height="42" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblExternalMic" Grid.Column="0" Text="Внешний микрофон"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox x:Name="ComboExternalMic" Grid.Column="1" Width="152" Height="29"
+                                          VerticalAlignment="Center" SelectionChanged="OnExternalMicChanged" />
+                            </Grid>
+                            <Border x:Name="DivExternalMic" Height="0.8" Background="{DynamicResource DividerBrush}" Visibility="Collapsed" />
+
+                            <Grid Height="42">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblMicDspMode" Grid.Column="0" Text="Обработка голоса"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ComboBox x:Name="ComboMicDspMode" Grid.Column="1" Width="152" Height="29"
+                                          VerticalAlignment="Center" SelectionChanged="OnMicDspModeChanged">
+                                    <ComboBoxItem Tag="Raw" Content="Raw (без обработки)" />
+                                    <ComboBoxItem Tag="Standard" Content="Стандартный DSP" />
+                                    <ComboBoxItem Tag="VoiceIsolation" Content="Изоляция голоса" />
+                                    <ComboBoxItem Tag="WideSpectrum" Content="Широкий спектр" />
+                                </ComboBox>
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <StackPanel Margin="0,8,0,6">
+                                <TextBlock x:Name="LblVoiceEnhance" Text="Улучшение голоса (DSP)"
+                                           HorizontalAlignment="Left" FontSize="12.5"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,7" />
+                                <WrapPanel>
+                                    <CheckBox x:Name="ChkMicHpf" Content="HPF" Margin="0,0,6,6" Click="OnMicEnhanceChanged" />
+                                    <CheckBox x:Name="ChkMicNs" Content="Шумодав" Margin="0,0,6,6" Click="OnMicEnhanceChanged" />
+                                    <CheckBox x:Name="ChkMicAgc" Content="AGC" Margin="0,0,6,6" Click="OnMicEnhanceChanged" />
+                                    <CheckBox x:Name="ChkMicLimiter" Content="Лимитер" Margin="0,0,0,6" Click="OnMicEnhanceChanged" />
+                                </WrapPanel>
+                                <TextBlock x:Name="TxtMicPipelineStatus" Text="—"
+                                           FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,2" />
+                            </StackPanel>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <Grid Height="42">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblLowAudioLatency" Grid.Column="0" Text="Низкая задержка звука"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleLowAudioLatency" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              VerticalAlignment="Center" Click="OnLowAudioLatencyToggled" />
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <Grid Height="42">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblLowMicLatency" Grid.Column="0" Text="Прогрев микрофона (30 мин)"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleLowMicLatency" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              VerticalAlignment="Center" Click="OnLowMicLatencyToggled" />
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <Grid Height="42">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblHdVoiceExp" Grid.Column="0" Text="HD Voice eSCO (эксп.)"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleHdVoiceExp" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              VerticalAlignment="Center" Click="OnHdVoiceExpToggled" />
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <Grid Height="42">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblAudioMixer" Grid.Column="0" Text="Микшер источников"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleAudioMixer" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              VerticalAlignment="Center" Click="OnAudioMixerToggled" />
+                            </Grid>
+                            <StackPanel x:Name="MixerSourcesPanel" Margin="0,2,0,4" />
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <!-- A15 Link Quality & A14 Pre-Call Check -->
+                            <StackPanel Margin="0,8,0,6">
+                                <TextBlock x:Name="TxtLinkQuality" Text="—" FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,7" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnPreCallCheck" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Перед звонком" FontSize="11" Padding="6,6" Click="OnPreCallCheckClick" />
+                                    <Button x:Name="BtnVoiceTestRaw" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Тест Raw" FontSize="11" Padding="6,6" Click="OnVoiceTestRawClick" />
+                                    <Button x:Name="BtnVoiceTestDsp" Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Тест DSP" FontSize="11" Padding="6,6" Click="OnVoiceTestDspClick" />
+                                </Grid>
+                                <TextBlock x:Name="TxtPreCallResult" Text="" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource AccentBrush}" Margin="0,6,0,0" Visibility="Collapsed" />
+                            </StackPanel>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <!-- A13 Game / Chat Balance -->
+                            <StackPanel Margin="0,8,0,6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblGameChatBalance" Grid.Column="0" Text="Баланс Игра / Чат"
+                                               HorizontalAlignment="Left" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock x:Name="ValGameChatBalance" Grid.Column="1" Text="Центр" FontSize="11.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </Grid>
+                                <Slider x:Name="SliderGameChatBalance" Minimum="-100" Maximum="100" Value="0" Margin="0,4,0,0"
+                                        ValueChanged="OnGameChatBalanceChanged" />
+                            </StackPanel>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <!-- A17 Sleep Timer -->
+                            <StackPanel Margin="0,8,0,6">
+                                <Grid Margin="0,0,0,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblSleepTimer" Grid.Column="0" Text="Таймер сна"
+                                               HorizontalAlignment="Left" FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <TextBlock x:Name="ValSleepTimer" Grid.Column="1" Text="Выкл." FontSize="11.5"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}" Content="15м" FontSize="11.5" Padding="4,5.5" Click="OnSleepTimer15Click" />
+                                    <Button Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}" Content="30м" FontSize="11.5" Padding="4,5.5" Click="OnSleepTimer30Click" />
+                                    <Button Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}" Content="60м" FontSize="11.5" Padding="4,5.5" Click="OnSleepTimer60Click" />
+                                    <Button x:Name="BtnSleepTimerCancel" Grid.Column="6" Style="{StaticResource AppleSecondaryButtonStyle}" Content="Стоп" FontSize="11.5" Padding="4,5.5" Click="OnSleepTimerCancelClick" />
+                                </Grid>
+                            </StackPanel>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <!-- A18-A21 Battery Forecast & Usage History + A24 Config Portability -->
+                            <StackPanel Margin="0,8,0,2">
+                                <TextBlock x:Name="TxtBatteryUsageSummary" Text="Прогноз: Собираем данные" FontSize="11.5"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,0,7" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="BtnExportConfig" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Экспорт JSON" FontSize="11" Padding="6,6" Click="OnExportConfigClick" />
+                                    <Button x:Name="BtnImportConfig" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Импорт JSON" FontSize="11" Padding="6,6" Click="OnImportConfigClick" />
+                                    <Button x:Name="BtnClearStats" Grid.Column="4" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Очистить" FontSize="11" Padding="6,6" Click="OnClearStatsClick" />
+                                </Grid>
+                                <TextBlock x:Name="TxtConfigStatus" Text="" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource AccentBrush}" Margin="0,6,0,0" Visibility="Collapsed" />
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- 2.5. FIND MY AIRPODS -->
+                <!-- 4. EXISTING HEARING ASSIST (W19) & OPT-IN HEART RATE (W20) — VISIBLE ONLY WHEN SUPPORTED/ENROLLED -->
+                <StackPanel x:Name="PanelHearingAndSensors" Visibility="Collapsed">
+                    <TextBlock x:Name="HdrHearingAndSensors" Text="СЛУХ И ДАТЧИКИ" FontSize="11.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
+                    <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
+                        <StackPanel>
+                            <Grid x:Name="RowHearingAid" Height="44" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblHearingAid" Grid.Column="0" Text="Слуховой аппарат (0x2C)"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleHearingAid" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              VerticalAlignment="Center" Click="OnHearingAidToggled" />
+                            </Grid>
+                            <Grid x:Name="RowMediaAssistCalls" Height="44" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblMediaAssistCalls" Grid.Column="0" Text="Media Assist: звонки"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleMediaAssistCalls" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              VerticalAlignment="Center" Click="OnMediaAssistToggled" />
+                            </Grid>
+                            <Grid x:Name="RowMediaAssistMedia" Height="44" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblMediaAssistMedia" Grid.Column="0" Text="Media Assist: медиа"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleMediaAssistMedia" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              VerticalAlignment="Center" Click="OnMediaAssistToggled" />
+                            </Grid>
+                            <StackPanel x:Name="RowHeartRate" Visibility="Collapsed" Margin="0,6,0,6">
+                                <Grid Height="36">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="LblHeartRateTitle" Grid.Column="0" Text="Пульс (AirPods Pro 3)"
+                                               HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                               TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                    <Button x:Name="BtnToggleHeartRate" Grid.Column="1" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                            Content="Начать" FontSize="11.5" Padding="11,5.5"
+                                            VerticalAlignment="Center" Click="OnToggleHeartRateClick" />
+                                </Grid>
+                                <TextBlock x:Name="TxtHeartRateReading" Text="Не медицинский прибор. Данные не сохраняются и не передаются."
+                                           FontSize="11.5" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,2,0,2" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- 5. FIND MY AIRPODS -->
                 <TextBlock x:Name="HdrAudioFindMy" Text="ПОИСК AIRPODS" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
-                    <StackPanel Margin="0,6,0,8">
+                    <StackPanel Margin="0,4,0,6">
                         <TextBlock x:Name="LblFindMyTitle" Text="Воспроизвести звук"
-                                   FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}"
+                                   HorizontalAlignment="Left" FontSize="13.5"
+                                   Foreground="{DynamicResource PrimaryTextBrush}"
                                    Margin="0,0,0,9" />
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -284,55 +922,89 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 3. NOTIFICATIONS -->
+                <!-- 6. NOTIFICATIONS -->
                 <TextBlock x:Name="HdrNotifications" Text="УВЕДОМЛЕНИЯ" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,4">
                     <StackPanel>
                         <Grid Height="44">
-                            <TextBlock x:Name="LblPopup" Text="Окно при подключении" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="TogglePopup" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnPopupToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblPopup" Grid.Column="0" Text="Окно при подключении"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="TogglePopup" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnPopupToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
-                            <TextBlock x:Name="LblNotifyConnect" Text="При подключении" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleNotifyConnect" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnNotifyConnectToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblCasePopup" Grid.Column="0" Text="Окно при открытии кейса"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleCasePopup" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnCasePopupToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
-                            <TextBlock x:Name="LblNotifyOtherDevice" Text="На другом устройстве" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleNotifyOtherDevice" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnNotifyOtherDeviceToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblNotifyConnect" Grid.Column="0" Text="При подключении"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleNotifyConnect" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnNotifyConnectToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid Height="44">
-                            <TextBlock x:Name="LblNotifyLow" Text="Низкий заряд" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <ToggleButton x:Name="ToggleNotifyLow" Style="{StaticResource AppleToggleSwitchStyle}"
-                                          HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Click="OnNotifyLowToggled" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblNotifyOtherDevice" Grid.Column="0" Text="На другом устройстве"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleNotifyOtherDevice" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnNotifyOtherDeviceToggled" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
-                        <Grid Height="48">
-                            <TextBlock x:Name="LblThreshold" Text="Порог уведомления" VerticalAlignment="Center"
-                                       FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Slider x:Name="SliderThreshold" Width="100" Minimum="10" Maximum="30"
+                        <Grid Height="44">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblNotifyLow" Grid.Column="0" Text="Низкий заряд"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <ToggleButton x:Name="ToggleNotifyLow" Grid.Column="1" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          VerticalAlignment="Center" Click="OnNotifyLowToggled" />
+                        </Grid>
+                        <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                        <Grid Height="46">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblThreshold" Grid.Column="0" Text="Порог уведомления"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Slider x:Name="SliderThreshold" Width="106" Minimum="10" Maximum="30"
                                         IsSnapToTickEnabled="True" TickFrequency="5" VerticalAlignment="Center"
                                         ValueChanged="OnThresholdChanged" />
-                                <TextBlock x:Name="TxtThresholdVal" Text="20%" Width="36" TextAlignment="Right"
+                                <TextBlock x:Name="TxtThresholdVal" Text="20%" Width="38" TextAlignment="Right"
                                            VerticalAlignment="Center" FontSize="12.5"
                                            Foreground="{DynamicResource SecondaryTextBrush}" />
                             </StackPanel>
@@ -340,23 +1012,31 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 5. ABOUT DEVICE -->
+                <!-- 7. ABOUT DEVICE -->
                 <TextBlock x:Name="HdrAbout" Text="ОБ УСТРОЙСТВЕ" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
                     <StackPanel>
                         <Grid MinHeight="44">
-                            <TextBlock x:Name="LblAboutName" Text="Имя" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAboutName" Grid.Column="0" Text="Имя"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Border CornerRadius="14"
+                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" CornerRadius="14"
                                         Height="29"
                                         Background="{DynamicResource SurfaceMutedBrush}"
                                         BorderBrush="{DynamicResource GlassRimBrush}"
                                         BorderThickness="0.8"
                                         Padding="10,0">
                                     <TextBox x:Name="TxtRenameInput"
-                                             Width="156"
                                              FontSize="12.5"
                                              VerticalContentAlignment="Center"
                                              Foreground="{DynamicResource PrimaryTextBrush}"
@@ -367,13 +1047,14 @@
                                              KeyDown="OnRenameKeyDown" />
                                 </Border>
                                 <Button x:Name="BtnRenameSave"
+                                        Grid.Column="1"
                                         Style="{StaticResource AppleSecondaryButtonStyle}"
                                         Content="Сохранить"
                                         FontSize="11.5"
                                         Padding="11,5.5"
                                         Margin="7,0,0,0"
                                         Click="OnRenameSaveClick" />
-                            </StackPanel>
+                            </Grid>
                         </Grid>
                         <TextBlock x:Name="TxtRenameStatus"
                                    Text=""
@@ -385,37 +1066,59 @@
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid MinHeight="38">
-                            <TextBlock x:Name="LblAboutModel" Text="Модель" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAboutModel" Grid.Column="0" Text="Модель"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <TextBlock x:Name="ValAboutModel" Text="—" VerticalAlignment="Center"
-                                       HorizontalAlignment="Right" FontSize="13" FontWeight="Medium"
+                            <TextBlock x:Name="ValAboutModel" Grid.Column="1" Text="—" VerticalAlignment="Center"
+                                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                       FontSize="13" FontWeight="Medium"
                                        Foreground="{DynamicResource PrimaryTextBrush}" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid MinHeight="38">
-                            <TextBlock x:Name="LblAboutHwId" Text="ID оборудования" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAboutHwId" Grid.Column="0" Text="ID оборудования"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <TextBlock x:Name="ValAboutHwId" Text="—" VerticalAlignment="Center"
-                                       HorizontalAlignment="Right" FontSize="12.5"
-                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock x:Name="ValAboutHwId" Grid.Column="1" Text="—" VerticalAlignment="Center"
+                                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                       FontSize="12.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid MinHeight="38">
-                            <TextBlock x:Name="LblAboutFw" Text="Прошивка" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAboutFw" Grid.Column="0" Text="Прошивка"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <TextBlock x:Name="ValAboutFw" Text="—" VerticalAlignment="Center"
-                                       HorizontalAlignment="Right" FontSize="13"
-                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock x:Name="ValAboutFw" Grid.Column="1" Text="—" VerticalAlignment="Center"
+                                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                       FontSize="13" Foreground="{DynamicResource PrimaryTextBrush}" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <Grid MinHeight="38">
-                            <TextBlock x:Name="LblAboutControl" Text="Управление AirPods" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAboutControl" Grid.Column="0" Text="Управление AirPods"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <TextBlock x:Name="ValAboutControl" Text="—" VerticalAlignment="Center"
-                                       HorizontalAlignment="Right" FontSize="12.5" FontWeight="Medium"
+                            <TextBlock x:Name="ValAboutControl" Grid.Column="1" Text="—" VerticalAlignment="Center"
+                                       HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                       FontSize="12.5" FontWeight="Medium"
                                        Foreground="{DynamicResource AccentBrush}" />
                         </Grid>
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,4,0,8" />
@@ -425,29 +1128,96 @@
                                 Content="Показать приветствие"
                                 FontSize="12.5"
                                 Padding="12,8"
-                                Margin="0,0,0,4"
+                                Margin="0,0,0,6"
                                 Click="OnReplayWelcomeClick" />
+
+                        <!-- Multi-Pair Controls & Collapsible Pairing Guide (W01 / W02) -->
+                        <StackPanel x:Name="PairManagementPanel" Margin="0,2,0,2">
+                            <Grid x:Name="RowPairSelect" Height="40" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblPairSelect" Grid.Column="0" Text="Активная пара"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox x:Name="ComboActivePair" Grid.Column="1" Width="172" Height="29"
+                                          VerticalAlignment="Center" SelectionChanged="OnActivePairChanged" />
+                            </Grid>
+                            <Grid Margin="0,2,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnPairDisconnect" Grid.Column="0"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Отключить" FontSize="11.5" Padding="6,6.5"
+                                        Click="OnPairDisconnectClick" />
+                                <Button x:Name="BtnPairReconnect" Grid.Column="2"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Переподключить" FontSize="11.5" Padding="6,6.5"
+                                        Click="OnPairReconnectClick" />
+                                <Button x:Name="BtnPairForget" Grid.Column="4"
+                                        Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Забыть" FontSize="11.5" Padding="6,6.5"
+                                        Click="OnPairForgetClick" />
+                            </Grid>
+
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,6,0,2" />
+
+                            <Grid Height="36" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnTogglePairingGuide">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblPairingGuideHeader" Grid.Column="0" Text="Как подключить новые AirPods"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center"
+                                           FontSize="12.5" FontWeight="Medium"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <Path Grid.Column="1" Data="{StaticResource IconChevronRight}"
+                                      Stroke="{DynamicResource TertiaryTextBrush}"
+                                      StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      Width="9.5" Height="9.5" Stretch="Uniform" VerticalAlignment="Center"
+                                      RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform>
+                                        <RotateTransform x:Name="PairingGuideChevronRotate" Angle="0" />
+                                    </Path.RenderTransform>
+                                </Path>
+                            </Grid>
+                            <StackPanel x:Name="PairingGuidePanel" Visibility="Collapsed" Margin="0,2,0,4">
+                                <TextBlock x:Name="TxtPairingGuideSteps" Text="" TextWrapping="Wrap"
+                                           FontSize="11.5" LineHeight="17"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,2,2" />
+                            </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- 6. DEVELOPER DIAGNOSTICS (clean iOS 26 accordion with status pills & spring chevron) -->
+                <!-- 8. DEVELOPER DIAGNOSTICS (clean iOS 26 accordion with status pills & spring chevron) -->
                 <TextBlock x:Name="HdrDeveloper" Text="ДЛЯ РАЗРАБОТЧИКОВ" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,6">
                     <StackPanel>
                         <Grid Height="42" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnToggleDevDiagnostics">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,10,0">
                                 <Ellipse x:Name="DevSummaryDot"
                                          Width="7" Height="7"
                                          Fill="{DynamicResource BatteryGreenBrush}"
                                          VerticalAlignment="Center"
                                          Margin="0,0,9,0" />
                                 <TextBlock x:Name="LblDevExpand" Text="Диагностика службы Bluetooth"
-                                           VerticalAlignment="Center" FontSize="13.5"
+                                           VerticalAlignment="Center" FontSize="13.5" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource PrimaryTextBrush}" />
                             </StackPanel>
 
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Border x:Name="DevSummaryPill"
                                         CornerRadius="9"
                                         Background="{DynamicResource SurfaceMutedBrush}"
@@ -481,40 +1251,60 @@
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" Margin="0,0,0,6" />
 
                             <Grid MinHeight="34">
-                                <TextBlock x:Name="LblDevService" Text="Служба AerisService" VerticalAlignment="Center"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblDevService" Grid.Column="0" Text="Служба AerisService"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Ellipse x:Name="DotDevService" Width="6" Height="6" Fill="{DynamicResource BatteryGreenBrush}"
                                              VerticalAlignment="Center" Margin="0,0,6,0" />
                                     <TextBlock x:Name="ValDevService" Text="—" VerticalAlignment="Center"
-                                               FontSize="12.5" FontWeight="Medium"
+                                               TextTrimming="CharacterEllipsis" FontSize="12.5" FontWeight="Medium"
                                                Foreground="{DynamicResource PrimaryTextBrush}" />
                                 </StackPanel>
                             </Grid>
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                             <Grid MinHeight="34">
-                                <TextBlock x:Name="LblDevAdapter" Text="Адаптер Bluetooth" VerticalAlignment="Center"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblDevAdapter" Grid.Column="0" Text="Адаптер Bluetooth"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <TextBlock x:Name="ValDevAdapter" Text="—" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right" MaxWidth="205" TextTrimming="CharacterEllipsis"
+                                <TextBlock x:Name="ValDevAdapter" Grid.Column="1" Text="—" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
                                            FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" />
                             </Grid>
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                             <Grid MinHeight="34">
-                                <TextBlock x:Name="LblDevOrigDriver" Text="Исходный драйвер" VerticalAlignment="Center"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblDevOrigDriver" Grid.Column="0" Text="Исходный драйвер"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <TextBlock x:Name="ValDevOrigDriver" Text="—" VerticalAlignment="Center"
-                                           HorizontalAlignment="Right" FontSize="12"
-                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="ValDevOrigDriver" Grid.Column="1" Text="—" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}" />
                             </Grid>
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                             <Grid MinHeight="34">
-                                <TextBlock x:Name="LblDevUsbIp" Text="Компонент usbip-win2" VerticalAlignment="Center"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblDevUsbIp" Grid.Column="0" Text="Компонент usbip-win2"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Ellipse x:Name="DotDevUsbIp" Width="6" Height="6" Fill="{DynamicResource BatteryGreenBrush}"
                                              VerticalAlignment="Center" Margin="0,0,6,0" />
                                     <TextBlock x:Name="ValDevUsbIp" Text="—" VerticalAlignment="Center"
@@ -524,15 +1314,34 @@
                             <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                             <Grid MinHeight="34">
-                                <TextBlock x:Name="LblDevAap" Text="Канал AAP (PSM 0x1001)" VerticalAlignment="Center"
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblDevAap" Grid.Column="0" Text="Канал AAP (PSM 0x1001)"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
                                            FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Ellipse x:Name="DotDevAap" Width="6" Height="6" Fill="{DynamicResource AccentBrush}"
                                              VerticalAlignment="Center" Margin="0,0,6,0" />
                                     <TextBlock x:Name="ValDevAap" Text="—" VerticalAlignment="Center"
-                                               FontSize="12" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" FontSize="12" FontWeight="SemiBold"
                                                Foreground="{DynamicResource AccentBrush}" />
                                 </StackPanel>
+                            </Grid>
+                            <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
+
+                            <Grid MinHeight="34">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblDevConvDiag" Grid.Column="0" Text="Разговор (0x28 / 0x4B)"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                           FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock x:Name="ValDevConvDiag" Grid.Column="1" Text="—" VerticalAlignment="Center"
+                                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"
+                                           FontSize="11.5" Foreground="{DynamicResource PrimaryTextBrush}" />
                             </Grid>
 
                             <!-- Clean 3-action utility bar -->
@@ -565,6 +1374,19 @@
                                         FontSize="11.5"
                                         Padding="8,7"
                                         Click="OnDevCopyClick" />
+                            </Grid>
+
+                            <!-- A25 Self-Diagnostics & Interactive 0x4B Voice Test -->
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="BtnDevSelfDiag" Grid.Column="0" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Проверить связь" FontSize="11.5" Padding="8,6.5" Click="OnDevSelfDiagClick" />
+                                <Button x:Name="BtnDevConvVoiceTest" Grid.Column="2" Style="{StaticResource AppleSecondaryButtonStyle}"
+                                        Content="Тест голоса 0x4B" FontSize="11.5" Padding="8,6.5" Click="OnDevConvVoiceTestClick" />
                             </Grid>
 
                             <!-- Refined crimson recovery action pill -->
@@ -611,7 +1433,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- 7. ABOUT AERIS (Developer, GitHub, Live Update Checker) -->
+                <!-- 9. ABOUT AERIS (Developer, GitHub, Live Update Checker) -->
                 <TextBlock x:Name="HdrAboutApp" Text="О ПРИЛОЖЕНИИ" FontSize="11.5" FontWeight="SemiBold"
                            Foreground="{DynamicResource SecondaryTextBrush}" Margin="12,18,0,6" />
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,12,14,10">
@@ -637,7 +1459,7 @@
                                            FontSize="15.5" FontWeight="SemiBold"
                                            Foreground="{DynamicResource PrimaryTextBrush}" />
                                 <TextBlock x:Name="TxtAboutAppVersion"
-                                           Text="v2.3.0 • Windows 11"
+                                           Text="v3.0.0 • Windows 11"
                                            FontFamily="{DynamicResource AerisTextFont}"
                                            FontSize="12"
                                            Foreground="{DynamicResource SecondaryTextBrush}"
@@ -646,7 +1468,7 @@
                             <Button x:Name="BtnCheckUpdates"
                                     Grid.Column="3"
                                     Style="{StaticResource AppleSecondaryButtonStyle}"
-                                    Content="Проверить обновления"
+                                    Content="Обновления"
                                     FontSize="11.5"
                                     Padding="10,6"
                                     VerticalAlignment="Center"
@@ -656,19 +1478,40 @@
                         <TextBlock x:Name="TxtUpdateStatus"
                                    Text=""
                                    FontSize="11.5"
+                                   TextWrapping="Wrap"
                                    Foreground="{DynamicResource AccentBrush}"
                                    Margin="2,0,2,8"
                                    Cursor="Hand"
                                    Visibility="Collapsed"
                                    MouseLeftButtonUp="OnUpdateStatusClick" />
 
+                        <Grid Height="40">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblUpdateChannel" Grid.Column="0" Text="Канал обновлений"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,12,0"
+                                       TextTrimming="CharacterEllipsis" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <ComboBox x:Name="ComboUpdateChannel" Grid.Column="1" Width="136" Height="28"
+                                      VerticalAlignment="Center" SelectionChanged="OnUpdateChannelChanged">
+                                <ComboBoxItem Tag="Stable" Content="Стабильный" />
+                                <ComboBoxItem Tag="Beta" Content="Бета / тест" />
+                            </ComboBox>
+                        </Grid>
+
                         <Border Height="0.8" Background="{DynamicResource DividerBrush}" />
 
                         <!-- Developer row -->
                         <Grid Height="38" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnOpenDeveloperClick">
-                            <TextBlock x:Name="LblAboutAppDev" Text="Разработчик" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAboutAppDev" Grid.Column="0" Text="Разработчик"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="Fuilex" VerticalAlignment="Center"
                                            FontSize="13" FontWeight="SemiBold"
                                            Foreground="{DynamicResource PrimaryTextBrush}"
@@ -683,9 +1526,14 @@
 
                         <!-- GitHub repository row -->
                         <Grid Height="38" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnOpenGitHubClick">
-                            <TextBlock Text="GitHub" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="GitHub"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="github.com/Fuilex/Aeris" VerticalAlignment="Center"
                                            FontSize="12.5" FontWeight="Medium"
                                            Foreground="{DynamicResource AccentBrush}"
@@ -700,11 +1548,15 @@
 
                         <!-- License row -->
                         <Grid Height="36">
-                            <TextBlock x:Name="LblAboutAppLicense" Text="Лицензия" VerticalAlignment="Center"
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="LblAboutAppLicense" Grid.Column="0" Text="Лицензия"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center"
                                        FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <TextBlock Text="GPL-3.0 • Open Source" VerticalAlignment="Center"
-                                       HorizontalAlignment="Right" FontSize="12.5"
-                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                            <TextBlock Grid.Column="1" Text="GPL-3.0 • Open Source" VerticalAlignment="Center"
+                                       FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}" />
                         </Grid>
                     </StackPanel>
                 </Border>

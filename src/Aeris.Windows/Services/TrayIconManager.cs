@@ -12,7 +12,9 @@ public sealed record TrayMenuModel(
     IReadOnlyList<ListeningMode> AvailableModes,
     ListeningMode? ActiveMode,
     bool CanControlModes,
-    string Language);
+    string Language,
+    IReadOnlyList<KnownPairSummary>? KnownPairs = null,
+    string? ActivePairAddress = null);
 
 /// <summary>
 /// Native Win32 Shell_NotifyIconW system tray icon with zero WinForms/third-party dependency.

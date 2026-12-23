@@ -186,12 +186,16 @@ public partial class MainWindow : Window
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
         SmoothSpringScrollBehavior.GlobalEnabled = _manager.Settings.SmoothScrolling;
 
+        string accentHex = _manager.Settings.FollowWindowsAccent
+            ? (SystemAppearanceReader.GetWindowsAccentColorHex() ?? _manager.Settings.AccentColorHex)
+            : _manager.Settings.AccentColorHex;
+
         ThemeService.Apply(
             _manager.Settings.Theme,
             _manager.Settings.EnableTransparency,
             _manager.Settings.GlassOpacity,
             _manager.Settings.BackgroundTintHex,
-            _manager.Settings.AccentColorHex,
+            accentHex,
             _manager.Settings.BackgroundStyle,
             _manager.Settings.GlassLook);
         WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity, forceReapply: forceBackdropReapply);
@@ -522,7 +526,8 @@ public partial class MainWindow : Window
                 UpdateBatteryRings(state, caps, loc);
 
                 // Listening modes (hidden entirely on non-ANC models like AirPods 1/2/3/4 standard!)
-                var modes = caps.GetAvailableModes(_manager.Settings.AllowOffModeInBar && state.AllowOffListeningMode);
+                bool allowOff = _manager.Settings.AllowOffModeInBar && (state.EffectiveAllowOff ?? true);
+                var modes = caps.GetAvailableModes(allowOff);
                 if (modes.Count > 0)
                 {
                     ModeBar.Visibility = Visibility.Visible;
@@ -548,14 +553,14 @@ public partial class MainWindow : Window
 
                 RowConversation.Visibility = hasConv ? Visibility.Visible : Visibility.Collapsed;
                 DivConversation.Visibility = hasConv ? Visibility.Visible : Visibility.Collapsed;
-                ToggleConversation.IsChecked = state.ConversationAwarenessEnabled == true;
+                ToggleConversation.IsChecked = state.EffectiveConversationAwareness == true;
                 ToggleConversation.IsEnabled = state.IsAdvancedControlAvailable;
                 LblConversation.Text = loc.ConversationAwareness;
                 LblConversation.Opacity = state.IsAdvancedControlAvailable ? 1.0 : 0.55;
 
                 RowPersonalizedVol.Visibility = hasPers ? Visibility.Visible : Visibility.Collapsed;
                 DivPersonalizedVol.Visibility = hasPers ? Visibility.Visible : Visibility.Collapsed;
-                TogglePersonalizedVol.IsChecked = state.PersonalizedVolumeEnabled == true;
+                TogglePersonalizedVol.IsChecked = state.EffectivePersonalizedVolume == true;
                 TogglePersonalizedVol.IsEnabled = state.IsAdvancedControlAvailable;
                 LblPersonalizedVol.Text = loc.PersonalizedVolume;
                 LblPersonalizedVol.Opacity = state.IsAdvancedControlAvailable ? 1.0 : 0.55;
@@ -1087,7 +1092,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RenderGpuGlassFrame(double dt)
+    private void RenderGpuGlassFrame(double dt, bool offscreenForDocs = false)
     {
         double wDip = WindowRootGrid.ActualWidth;
         double hDip = WindowRootGrid.ActualHeight;
@@ -1387,7 +1392,10 @@ public partial class MainWindow : Window
             }
         }
 
-        GlassViewport.RenderFrame(in scene, _gpuElements.AsSpan(0, count));
+        if (offscreenForDocs)
+            GlassViewport.RenderOffscreenForDocs(in scene, _gpuElements.AsSpan(0, count));
+        else
+            GlassViewport.RenderFrame(in scene, _gpuElements.AsSpan(0, count));
     }
 
     private bool TryGetElementRect(FrameworkElement element, float slideOffsetX, out Rect rect)
@@ -1569,7 +1577,7 @@ public partial class MainWindow : Window
         SpringScheduler.StepManualForDocs(dt * 0.5);
         SpringScheduler.StepManualForDocs(dt * 0.5);
         UpdateLayout();
-        RenderGpuGlassFrame(dt);
+        RenderGpuGlassFrame(dt, offscreenForDocs: true);
     }
 
     internal BitmapSource CaptureCompositeWindowForDocs(bool stepGpu = true)
@@ -1578,7 +1586,7 @@ public partial class MainWindow : Window
         UpdateHardwareGlassBindings();
         UpdateLayout();
         if (stepGpu)
-            RenderGpuGlassFrame(0.016);
+            RenderGpuGlassFrame(0.016, offscreenForDocs: true);
 
         var dpi = VisualTreeHelper.GetDpi(WindowSurface);
         double wDip = WindowSurface.ActualWidth > 10 ? WindowSurface.ActualWidth : Width;

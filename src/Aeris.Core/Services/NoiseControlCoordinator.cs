@@ -9,15 +9,18 @@ public interface IListeningModeTransport
 }
 
 /// <summary>
-/// Manages optimistic listening mode transitions, confirmation timeouts, rollbacks,
-/// and rapid-click cancellation without corrupting confirmed hardware state.
+/// Manages optimistic listening mode transitions, ordered rapid-switch confirmation queues
+/// (aligned with WPods DeviceState.PushListeningMode / ReportListeningMode), physical stem
+/// synchronization, previous-mode memory for repeat-hotkey toggling, and timeout rollback.
 /// </summary>
 public sealed class NoiseControlCoordinator
 {
     private readonly object _gate = new();
     private readonly TimeSpan _confirmTimeout;
+    private readonly List<(long Id, ListeningMode Mode)> _sentModes = [];
     private IListeningModeTransport? _transport;
     private ListeningMode? _confirmedMode;
+    private ListeningMode? _previousConfirmedMode;
     private ListeningMode? _pendingMode;
     private long _activeRequestId;
     private CancellationTokenSource? _timeoutCts;
@@ -30,6 +33,7 @@ public sealed class NoiseControlCoordinator
     }
 
     public ListeningMode? ConfirmedMode { get { lock (_gate) return _confirmedMode; } }
+    public ListeningMode? PreviousConfirmedMode { get { lock (_gate) return _previousConfirmedMode; } }
     public ListeningMode? PendingMode { get { lock (_gate) return _pendingMode; } }
     public ListeningMode? EffectiveMode { get { lock (_gate) return _pendingMode ?? _confirmedMode; } }
 
@@ -41,21 +45,63 @@ public sealed class NoiseControlCoordinator
             if (transport is null)
             {
                 CancelPendingLocked();
+                _sentModes.Clear();
+                _pendingMode = null;
             }
         }
     }
 
+    /// <summary>
+    /// Applies a hardware report (0x09 0x0D). Clears matching and older in-flight sent modes so
+    /// intermediate echoes during rapid switching do not cause flicker, while honoring physical
+    /// stem changes cleanly once all pending requests settle or match.
+    /// </summary>
     public void ApplyDeviceConfirmation(ListeningMode mode)
     {
         ListeningMode? confirmed;
+        ListeningMode? pending;
+        bool shouldEmit = true;
+
         lock (_gate)
         {
-            CancelPendingLocked();
+            if (_confirmedMode.HasValue && _confirmedMode.Value != mode)
+                _previousConfirmedMode = _confirmedMode;
             _confirmedMode = mode;
-            _pendingMode = null;
+
+            if (_sentModes.Count > 0)
+            {
+                int idx = _sentModes.FindIndex(e => e.Mode == mode);
+                if (idx >= 0)
+                {
+                    _sentModes.RemoveRange(0, idx + 1);
+                }
+
+                if (_sentModes.Count > 0)
+                {
+                    // Newer user request(s) still awaiting echo; keep newest pending visible without flicker!
+                    _pendingMode = _sentModes[^1].Mode;
+                    shouldEmit = false;
+                }
+                else
+                {
+                    CancelPendingLocked();
+                    _pendingMode = null;
+                }
+            }
+            else
+            {
+                CancelPendingLocked();
+                _pendingMode = null;
+            }
+
             confirmed = _confirmedMode;
+            pending = _pendingMode;
         }
-        RaiseStateChanged(confirmed, null, NoiseControlTransitionResult.Confirmed);
+
+        if (shouldEmit)
+        {
+            RaiseStateChanged(confirmed, pending, NoiseControlTransitionResult.Confirmed);
+        }
     }
 
     public void ResetState()
@@ -63,7 +109,9 @@ public sealed class NoiseControlCoordinator
         lock (_gate)
         {
             CancelPendingLocked();
+            _sentModes.Clear();
             _confirmedMode = null;
+            _previousConfirmedMode = null;
             _pendingMode = null;
         }
         RaiseStateChanged(null, null, NoiseControlTransitionResult.Idle);
@@ -87,13 +135,15 @@ public sealed class NoiseControlCoordinator
             CancelPendingLocked();
             _activeRequestId++;
             requestId = _activeRequestId;
+            _sentModes.Add((requestId, requestedMode));
+            if (_sentModes.Count > 32)
+                _sentModes.RemoveAt(0);
             _pendingMode = requestedMode;
             _timeoutCts = new CancellationTokenSource();
             token = _timeoutCts.Token;
             confirmedSnapshot = _confirmedMode;
         }
 
-        // Immediate optimistic UI notification
         RaiseStateChanged(confirmedSnapshot, requestedMode, NoiseControlTransitionResult.Pending);
 
         bool sent;
@@ -115,7 +165,6 @@ public sealed class NoiseControlCoordinator
             return RollbackIfCurrent(requestId, NoiseControlTransitionResult.Failed);
         }
 
-        // Wait for device echo (ApplyDeviceConfirmation cancels token) or timeout rollback
         try
         {
             await Task.Delay(_confirmTimeout, token).ConfigureAwait(false);
@@ -137,9 +186,14 @@ public sealed class NoiseControlCoordinator
         ListeningMode? confirmed;
         lock (_gate)
         {
+            int idx = _sentModes.FindIndex(e => e.Id == requestId);
+            if (idx >= 0)
+                _sentModes.RemoveAt(idx);
+
             if (_activeRequestId != requestId)
                 return NoiseControlTransitionResult.Superseded;
 
+            _sentModes.Clear();
             _pendingMode = null;
             _timeoutCts?.Dispose();
             _timeoutCts = null;

@@ -48,13 +48,15 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Hero AirPods thumbnail -->
-                <Image x:Name="HeroImage"
-                       Grid.Column="0"
-                       Stretch="Uniform"
-                       RenderOptions.BitmapScalingMode="HighQuality"
-                       VerticalAlignment="Center"
-                       HorizontalAlignment="Center" />
+                <!-- Hero AirPods thumbnail (clipped container allows 539x582 sequence transparent margins to extend cleanly) -->
+                <Grid Grid.Column="0" Width="102" Height="116" ClipToBounds="True"
+                      HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Image x:Name="HeroImage"
+                           Stretch="Uniform"
+                           RenderOptions.BitmapScalingMode="Linear"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center" />
+                </Grid>
 
                 <!-- Right content column -->
                 <StackPanel x:Name="InfoPanel"

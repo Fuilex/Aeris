@@ -100,6 +100,29 @@ public sealed class LiquidGlassViewport : Image, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Renders directly into the D3D11 offscreen OutputRT for headless/offscreen docs capture,
+    /// bypassing the D3D9Ex front-buffer check that returns false when a window is offscreen.
+    /// </summary>
+    internal bool RenderOffscreenForDocs(in SceneRenderParameters scene, ReadOnlySpan<GlassElementDescriptor> elements)
+    {
+        if (_disposed) return false;
+        if (!EnsureInitialized()) return false;
+
+        double widthDip = ActualWidth > 4 ? ActualWidth : scene.WidthDip;
+        double heightDip = ActualHeight > 4 ? ActualHeight : scene.HeightDip;
+        if (widthDip < 4 || heightDip < 4) return false;
+
+        var dpi = VisualTreeHelper.GetDpi(this);
+        int pxW = Math.Clamp((int)Math.Round(widthDip * dpi.DpiScaleX), 16, 4096);
+        int pxH = Math.Clamp((int)Math.Round(heightDip * dpi.DpiScaleY), 16, 4096);
+
+        if (!_renderer.EnsureTargets(pxW, pxH))
+            return false;
+
+        return _renderer.RenderFrame(in scene, elements, Lighting, presentImmediately: true);
+    }
+
     private void OnFrontBufferAvailableChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (!_d3dImage.IsFrontBufferAvailable)

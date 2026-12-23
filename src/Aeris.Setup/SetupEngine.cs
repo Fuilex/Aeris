@@ -19,7 +19,7 @@ public sealed record InstallResult(bool Success, bool RestartRequired, string? E
 
 public static class SetupEngine
 {
-    public const string AppVersion = "2.3.0";
+    public const string AppVersion = "3.0.0";
     public const string UsbIpInstallerName = "USBip-0.9.8.1-x64.exe";
     public const string UsbIpExpectedSha256 = "38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a";
     private const string PayloadResourceName = "Aeris.Setup.payload.zip";
@@ -413,30 +413,41 @@ public static class SetupEngine
         }
     }
 
-    public static void LaunchAerisDeElevated(string installDir)
+    public static void LaunchAerisDeElevated(string installDir, string arguments = "")
     {
         string exe = Path.Combine(installDir, "Aeris.exe");
         if (!File.Exists(exe)) return;
 
         // 1. Official Windows de-elevation: invoke ShellExecute inside the user's non-elevated desktop explorer.exe
         //    so Aeris starts with the exact standard-user token, environment, and working directory as a desktop click.
-        if (TryLaunchViaDesktopShell(exe, installDir))
+        if (TryLaunchViaDesktopShell(exe, installDir, arguments))
             return;
 
-        // 2. Fallback: delegate through explorer.exe
+        // 2. Fallback: delegate through explorer.exe / direct start
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{exe}\"")
+            if (string.IsNullOrWhiteSpace(arguments))
             {
-                UseShellExecute = true,
-                WorkingDirectory = installDir
-            });
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{exe}\"")
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = installDir
+                });
+            }
+            else
+            {
+                Process.Start(new ProcessStartInfo(exe, arguments)
+                {
+                    UseShellExecute = true,
+                    WorkingDirectory = installDir
+                });
+            }
         }
         catch
         {
             try
             {
-                Process.Start(new ProcessStartInfo(exe)
+                Process.Start(new ProcessStartInfo(exe, arguments)
                 {
                     UseShellExecute = true,
                     WorkingDirectory = installDir
@@ -446,7 +457,7 @@ public static class SetupEngine
         }
     }
 
-    private static bool TryLaunchViaDesktopShell(string exePath, string workingDir)
+    private static bool TryLaunchViaDesktopShell(string exePath, string workingDir, string arguments)
     {
         try
         {
@@ -484,7 +495,7 @@ public static class SetupEngine
 
                 dynamic folderView = folderViewObj;
                 dynamic shellApp = folderView.Application;
-                shellApp.ShellExecute(exePath, string.Empty, workingDir, "open", 1);
+                shellApp.ShellExecute(exePath, arguments ?? string.Empty, workingDir, "open", 1);
                 return true;
             }
             finally

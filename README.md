@@ -6,7 +6,8 @@
 
 <p align="center">
   AirPods manager for Windows 11 with hardware noise control, custom EQ,<br/>
-  and 1% battery readings. Works with UEFI Secure Boot enabled.
+  Conversation Awareness ducking, multi-device switching, and 1% battery readings.<br/>
+  Works with UEFI Secure Boot enabled.
 </p>
 
 <p align="center">
@@ -40,9 +41,9 @@
 ## Demo
 
 <p align="center">
-  <img src="docs/images/aeris-showcase.webp" width="460" alt="Aeris animated showcase: listening modes, GPU waves, spring volume slider, hardware EQ, and themes" />
+  <img src="docs/images/aeris-showcase.webp" width="460" alt="Aeris 3.0 animated showcase: studio installer, welcome tour, listening modes, GPU waves, spring volume slider, hardware EQ, themes, tray menu, and connection popups" />
   <br />
-  <sub>Live capture of listening mode GPU animations, spring volume control, hardware iOS 27 equalizer with Liquid Glass handles, and theme switching.</sub>
+  <sub>Live capture of Aeris 3.0: studio installer, AirPods Pro case open/reveal welcome tour, listening mode GPU animations, smooth spring volume control, hardware iOS 27 equalizer with Liquid Glass handles, theme switching, system tray menu, and connection popups.</sub>
 </p>
 
 ## Screenshots
@@ -50,7 +51,7 @@
 <p align="center">
   <img src="docs/images/equalizer-showcase.png" width="100%" alt="Hardware 3-band equalizer" />
   <br />
-  <sub>Hardware 3-band equalizer (AACP 0x63) with live WASAPI spectrum analyzer, Liquid Glass grab handles, and media controls. Settings are stored directly on the AirPods.</sub>
+  <sub>Hardware 3-band equalizer (AACP 0x63) with live WASAPI spectrum analyzer, presets, Liquid Glass grab handles, and media controls. Settings are stored directly on the AirPods.</sub>
 </p>
 
 <table>
@@ -58,25 +59,29 @@
     <td width="50%" align="center">
       <img src="docs/images/welcome-showcase.png" width="100%" alt="Welcome screen" />
       <br />
-      <sub>Redesigned first-run setup with live theme/style gallery, Clear/Tinted Liquid Glass toggle, and interactive listening mode preview.</sub>
+      <sub>Redesigned first-run setup with AirPods Pro case open/reveal animation, interactive listening mode preview, and live theme/style gallery.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/images/settings-popup.png" width="100%" alt="Settings and connection popup" />
       <br />
-      <sub>Style gallery (Obsidian default + Liquid Glass Clear/Tinted + 4 aura themes) and unified Liquid Glass connection popups.</sub>
+      <sub>Style gallery (Obsidian default, Liquid Glass Clear/Tinted, and 4 aura themes) alongside unified Liquid Glass connection and device-switch popups.</sub>
     </td>
   </tr>
 </table>
 
 ## Features
 
-- **Hardware listening modes**: switch between Off, Transparency, Adaptive Audio, and Active Noise Cancellation over Apple's Accessory Protocol (`PSM 0x1001`). Changes made on the stem sync back to the app, paired with mode-specific GPU animations.
-- **Hardware custom equalizer**: iOS 27 3-band EQ (`0x63`, Low/Mid/High 0-100, Recommended or Custom) written directly to AirPods memory with a live WASAPI spectrum analyzer and spring-animated Liquid Glass grab handles. No Equalizer APO or software DSP required, and settings carry over to iPhone/iPad/Mac.
-- **1% battery levels & iOS 26 rings**: per-earbud and case battery rings with a 12-o'clock charging bolt cutout, true 1% AACP persistence (never overwritten by coarse BLE/HFP steps), plus a single ring for AirPods Max.
-- **iPhone AirPods controls**: Conversation Awareness, Personalized Volume, Noise Cancellation with One AirPod (`0x1B`), Adaptive Audio noise level (`0x2E`), Microphone routing (`0x01`), System Tone Volume (`0x1F`), hardware device renaming (`0x1A`), Automatic Ear Detection (auto-pause/auto-resume), and Find My Play Sound (Left, Right, or Both earbuds via WASAPI).
-- **Liquid Glass & themes**: Direct3D 11 + HLSL SM5.0 Liquid Glass surfaces, dedicated Style gallery with Light/Dark/System themes, Obsidian default, Liquid Glass (`Clear` and `Tinted` modes with adjustable transparency), 4 animated aura styles (Sapphire, Ocean, Midnight, Rose), and accent colors.
-- **Tray and notifications**: unified Liquid Glass tray menu, bottom-right connection popup with live battery updates, and a one-click prompt to pull AirPods from a nearby iPhone/iPad back to your PC.
-- **System integration**: spring-animated Core Audio volume slider, 60–240 Hz smooth scrolling (toggleable in Settings), Russian and English UI, customizable global listening-mode shortcut, built-in GitHub update check, and a single-file installer (`Aeris-Setup.exe`).
+- **Hardware listening modes**: switch between Off (`0x34`), Transparency, Adaptive Audio, and Active Noise Cancellation over Apple's Accessory Protocol (`PSM 0x1001`). Stem presses sync back to the UI with mode-specific GPU acoustic animations.
+- **Hardware custom equalizer & presets**: iOS 27 3-band EQ (`0x63`, Low/Mid/High 0–100, Recommended or Custom) written directly to AirPods memory with built-in and custom presets, stereo L/R balance, a live WASAPI spectrum analyzer, and spring-animated Liquid Glass grab handles. No Equalizer APO or software DSP required, and settings carry over to iPhone/iPad/Mac.
+- **Conversation Awareness & ear detection**: live Conversation Awareness (`0x4B`) with configurable Windows media actions (duck all media to a custom level, pause, or mute), plus Automatic Ear Detection with selectable auto-pause trigger (`Both Buds Out` or `Any Bud Out`) and auto-resume on insert.
+- **Daily scenarios, profiles & automation**:
+  - **Hold-to-Talk Quick Transparency** global hotkey to momentarily drop into Transparency while holding a key.
+  - **Per-app audio sessions & automatic rules**: bind listening modes or profiles to running applications and fullscreen state.
+  - **Multi-device pair switching**: switch between paired AirPods sets directly from the app or tray menu, and pull AirPods from a nearby iPhone/iPad back to Windows with one click.
+- **Full iPhone AirPods controls**: Personalized Volume, Noise Cancellation with One AirPod (`0x1B`), Adaptive Audio noise level (`0x2E`), Microphone routing (`0x01`), System Tone Volume (`0x1F`), Press Speed (`0x17`), Press & Hold Duration (`0x18`), Press & Hold cycle customization (`0x1A`), hardware device renaming (`0x1A`), Hearing Assistance controls, AirPods Pro 3 heart-rate telemetry, and Find My Play Sound (Left, Right, or Both earbuds via WASAPI).
+- **1% battery readings & battery intelligence**: per-earbud and case iOS 26 battery rings with a 12-o'clock charging bolt cutout, true 1% AACP persistence (never overwritten by coarse BLE/HFP steps), case lid status, battery session history, and a single ring for AirPods Max.
+- **Liquid Glass, themes & 60–240 Hz motion**: Direct3D 11 + HLSL SM5.0 Liquid Glass surfaces, Obsidian default, Liquid Glass (`Clear` and `Tinted` modes with adjustable transparency), 4 animated aura styles (Sapphire, Ocean, Midnight, Rose), Light/Dark/System themes, accent colors, native `DwmFlush()` VSync case animations, and toggleable 60–240 Hz smooth scrolling.
+- **Tray menu, popups & CLI**: unified Liquid Glass tray menu with an embedded media mini-player, bottom-right connection and device-switch popups, standalone `Aeris.Cli` (`aeris-cli`) for scripting over local named pipes, built-in GitHub update check, Russian and English UI, and a unified single-file Studio installer (`Aeris-Setup.exe`).
 
 ## Supported Models
 
@@ -124,12 +129,14 @@ Aeris uses the service architecture from [WPods v0.4.5](https://github.com/FPNDe
 
 ## Project Layout
 
-- `src/Aeris.App`: WPF desktop UI, themes, tray menu, popups, and onboarding window.
-- `src/Aeris.Setup`: single-file WPF installer and uninstaller with embedded payload and rollback.
+- `src/Aeris.App`: WPF desktop UI, D3D11 Liquid Glass renderer, themes, tray menu with mini-player, popups, and onboarding window.
+- `src/Aeris.Setup`: single-file WPF Studio installer and uninstaller with embedded payload and rollback.
 - `src/Aeris.Service`: `AerisService` (`LocalSystem`) handling `WinUSB`, `usbip-win2 0.9.8.1`, HCI/L2CAP `PSM 0x1001`, power events, and the safety guard.
 - `src/Aeris.Recovery`: standalone recovery executable to stop the service and restore the original Bluetooth driver.
-- `src/Aeris.Windows`: named-pipe IPC (`\\.\pipe\Aeris.Service`, `\\.\pipe\Aeris.Aap`), Core Audio volume control, BLE Continuity scanning, and ear-detection media control.
-- `src/Aeris.Core`: AACP/AAP packet builder and parser (`0x04`, `0x06`, `0x08`, `0x09`, `0x0F`, `0x1A`, `0x1D`, `0x29`, `0x4D`, `0x63`) and model capability definitions.
+- `src/Aeris.Audio`: WASAPI spectrum analyzer, per-app media ducking/session control, stereo balance, and Find My tone playback.
+- `src/Aeris.Windows`: named-pipe IPC (`\\.\pipe\Aeris.Service`, `\\.\pipe\Aeris.Aap`), Core Audio volume control, BLE Continuity scanning, rules/profiles, and ear-detection media control.
+- `src/Aeris.Core`: AACP/AAP packet builder and parser (`0x04`, `0x06`, `0x08`, `0x09`, `0x0F`, `0x17`, `0x18`, `0x1A`, `0x1D`, `0x1F`, `0x29`, `0x34`, `0x4B`, `0x4D`, `0x63`) and model capability definitions.
+- `src/Aeris.Cli`: command-line client (`aeris-cli`) for scripting listening modes, battery status, and EQ presets over local IPC.
 
 ## Building
 

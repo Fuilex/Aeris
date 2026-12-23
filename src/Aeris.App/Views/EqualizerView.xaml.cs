@@ -255,6 +255,14 @@ public partial class EqualizerView : UserControl
             string fwSuffix = !string.IsNullOrWhiteSpace(state.FirmwareVersion) ? $" ({state.FirmwareVersion})" : string.Empty;
             TxtStatusNotice.Text = loc.EqualizerFirmwareHint + fwSuffix;
         }
+        else if (support == CustomEqSupportStatus.FirmwareHypothesis)
+        {
+            StatusNoticePill.Visibility = Visibility.Visible;
+            string fwSuffix = !string.IsNullOrWhiteSpace(state.FirmwareVersion) ? $" ({state.FirmwareVersion})" : string.Empty;
+            TxtStatusNotice.Text = loc.IsEn
+                ? $"Firmware {state.FirmwareVersion} may support Custom EQ; awaiting AirPods 0x63 confirmation.{fwSuffix}"
+                : $"Прошивка {state.FirmwareVersion} может поддерживать эквалайзер; ждём подтверждение 0x63 от AirPods.";
+        }
         else
         {
             StatusNoticePill.Visibility = Visibility.Collapsed;
@@ -273,6 +281,7 @@ public partial class EqualizerView : UserControl
 
         EqGraph.SetInteractive(canControl && isCustom);
         EqGraph.SetBands(eq.Low, eq.Mid, eq.High, animate: animate);
+        RefreshEqPresetsUi(canControl && isCustom, loc.IsEn);
 
         UpdateResetButtonState(eq.Low, eq.Mid, eq.High, canControl && isCustom);
         UpdateCustomSectionVisibility(isCustom, animate: animate);
@@ -414,9 +423,99 @@ public partial class EqualizerView : UserControl
     private async void OnResetClick(object sender, RoutedEventArgs e)
     {
         if (_manager is null) return;
+        _manager.EqLibrary.PushUndo(_manager.CurrentState.CustomEq);
         EqGraph.SetBands(CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, animate: true);
         UpdateResetButtonState(CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, CustomEqSettings.NeutralValue, true);
         await _manager.ResetCustomEqAsync();
+    }
+
+    // ─────────────────────────── A11/A12: EQ Presets & Hold-to-Compare A/B ───────────────────────────
+
+    private bool _eqPresetsLoading;
+
+    private void RefreshEqPresetsUi(bool enabled, bool isEn)
+    {
+        if (_manager is null) return;
+        _eqPresetsLoading = true;
+        try
+        {
+            BtnSaveEqPreset.Content = isEn ? "Save" : "Сохранить";
+            BtnUndoEq.Content = isEn ? "Undo" : "Отмена";
+            BtnUndoEq.IsEnabled = enabled && _manager.EqLibrary.CanUndo;
+            BtnSaveEqPreset.IsEnabled = enabled;
+            BtnHoldCompareEq.IsEnabled = enabled;
+            BtnHoldCompareEq.Content = isEn
+                ? "Hold to Compare A/B (Recommended)"
+                : "Удерживайте для сравнения A/B (Рекомендуемый)";
+
+            var hwModel = _manager.CurrentState.HardwareModel != AirPodsModel.Unknown
+                ? _manager.CurrentState.HardwareModel
+                : _manager.CurrentState.ResolvedModel;
+            var presets = _manager.EqLibrary.GetForModel(hwModel);
+            ComboEqPreset.Items.Clear();
+            foreach (var p in presets)
+            {
+                ComboEqPreset.Items.Add(new ComboBoxItem
+                {
+                    Tag = p.Id,
+                    Content = $"{(p.IsFavorite ? "★ " : "")}{p.Name} ({p.Low}/{p.Mid}/{p.High})"
+                });
+            }
+            ComboEqPreset.IsEnabled = enabled && ComboEqPreset.Items.Count > 0;
+        }
+        finally
+        {
+            _eqPresetsLoading = false;
+        }
+    }
+
+    private async void OnEqPresetSelected(object sender, SelectionChangedEventArgs e)
+    {
+        if (_eqPresetsLoading || _manager is null) return;
+        if (ComboEqPreset.SelectedItem is ComboBoxItem item && item.Tag is string id)
+        {
+            await _manager.ApplyEqPresetByNameAsync(id);
+        }
+    }
+
+    private void OnSaveEqPresetClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        var eq = _manager.CurrentState.CustomEq;
+        string name = $"Custom {eq.Low}/{eq.Mid}/{eq.High}";
+        _manager.SaveCurrentEqAsPreset(name);
+        RefreshEqPresetsUi(true, Loc.Current.IsEn);
+    }
+
+    private async void OnUndoEqClick(object sender, RoutedEventArgs e)
+    {
+        if (_manager is null) return;
+        await _manager.UndoLastEqChangeAsync();
+        RefreshEqPresetsUi(true, Loc.Current.IsEn);
+    }
+
+    private async void OnCompareHoldDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_manager is null) return;
+        var baseline = _manager.EqCompare.BeginHoldCompare(_manager.CurrentState.CustomEq, CustomEqSettings.Default);
+        if (baseline is not null)
+        {
+            BtnHoldCompareEq.CaptureMouse();
+            await _manager.SetCustomEqAsync(baseline);
+        }
+    }
+
+    private async void OnCompareHoldUp(object sender, MouseButtonEventArgs e) => await RestoreCompareIfHeldAsync();
+    private async void OnCompareMouseLeave(object sender, MouseEventArgs e) { if (e.LeftButton != MouseButtonState.Pressed) await RestoreCompareIfHeldAsync(); }
+    private async void OnCompareLostCapture(object sender, MouseEventArgs e) => await RestoreCompareIfHeldAsync();
+
+    private async Task RestoreCompareIfHeldAsync()
+    {
+        if (_manager is null || !_manager.EqCompare.IsComparing) return;
+        if (BtnHoldCompareEq.IsMouseCaptured) BtnHoldCompareEq.ReleaseMouseCapture();
+        var restore = _manager.EqCompare.EndHoldCompare();
+        if (restore is not null)
+            await _manager.SetCustomEqAsync(restore);
     }
 
     private async void OnPlayPauseClick(object sender, RoutedEventArgs e)

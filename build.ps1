@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds Aeris 2.2 (App + Service + Recovery + Tests + Liquid Glass WPF Setup)
+    Builds Aeris 3.0 (App + Audio + CLI + Service + Recovery + Tests + Liquid Glass WPF Setup)
     and outputs the unified single-file installer dist\Aeris-Setup.exe.
 .EXAMPLE
     .\build.ps1
@@ -8,7 +8,8 @@
 [CmdletBinding()]
 param(
     [switch]$SkipTests,
-    [switch]$SkipInstaller
+    [switch]$SkipInstaller,
+    [switch]$IncludePreviewFrames
 )
 
 $ErrorActionPreference = 'Stop'
@@ -70,16 +71,20 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
 }
 
-Write-Host '=== 3. Publishing Aeris.App, Aeris.Service, and Aeris.Recovery ===' -ForegroundColor Cyan
+Write-Host '=== 3. Publishing Aeris.App, Aeris.Cli, Aeris.Service, and Aeris.Recovery ===' -ForegroundColor Cyan
 $stageDir = Join-Path $root '.build\stage'
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $stageDir
 New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
 $appStage = Join-Path $stageDir 'app'
+$cliStage = Join-Path $stageDir 'cli'
 $svcStage = Join-Path $stageDir 'service'
 
 dotnet publish src\Aeris.App\Aeris.App.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en%3Bru -p:DebugType=None -p:DebugSymbols=false -o $appStage --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Failed to publish Aeris.App.' }
+
+dotnet publish src\Aeris.Cli\Aeris.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $cliStage --nologo
+if ($LASTEXITCODE -ne 0) { throw 'Failed to publish Aeris.Cli.' }
 
 dotnet publish src\Aeris.Service\Aeris.Service.csproj -c Release -r win-x64 --self-contained true -p:SatelliteResourceLanguages=en%3Bru -p:DebugType=None -p:DebugSymbols=false -o $svcStage --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Failed to publish Aeris.Service.' }
@@ -94,6 +99,29 @@ if (-not $SkipInstaller) {
     New-Item -ItemType Directory -Force -Path $payloadRoot | Out-Null
 
     Copy-Item -Recurse -Force (Join-Path $appStage '*') $payloadRoot
+    Copy-Item -Force (Join-Path $cliStage 'aeris-cli.exe') $payloadRoot
+
+    # Optional local preview case-animation frames (excluded from public builds unless -IncludePreviewFrames is specified)
+    $previewZip = Join-Path $stageDir 'case_open_preview.zip'
+    if ($IncludePreviewFrames) {
+        $localFramesSrc = Join-Path $root 'local-assets\CaseAnimation\Frames'
+        if (Test-Path (Join-Path $localFramesSrc 'Open\000.png')) {
+            $dstFrames = Join-Path $payloadRoot 'Assets\CaseAnimation\Frames'
+            New-Item -ItemType Directory -Force -Path $dstFrames | Out-Null
+            Copy-Item -Recurse -Force (Join-Path $localFramesSrc '*') $dstFrames
+            Write-Host "Included local preview case-animation frames into payload ($dstFrames)" -ForegroundColor Yellow
+
+            # Pack full Open/000..379 preview zip for Setup Step 0 (Store/Fast compression for instant 60fps streaming)
+            $shortStage = Join-Path $stageDir 'setup_open_short'
+            New-Item -ItemType Directory -Force -Path $shortStage | Out-Null
+            Copy-Item -Force (Join-Path $localFramesSrc 'Open\*.png') $shortStage
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            if (Test-Path $previewZip) { Remove-Item -Force $previewZip }
+            [System.IO.Compression.ZipFile]::CreateFromDirectory($shortStage, $previewZip, [System.IO.Compression.CompressionLevel]::NoCompression, $false)
+        } else {
+            Write-Host "Warning: -IncludePreviewFrames set, but $localFramesSrc\Open\000.png was not found." -ForegroundColor Yellow
+        }
+    }
     $payloadSvc = Join-Path $payloadRoot 'service'
     New-Item -ItemType Directory -Force -Path $payloadSvc | Out-Null
     Copy-Item -Recurse -Force (Join-Path $svcStage '*') $payloadSvc
@@ -116,7 +144,8 @@ if (-not $SkipInstaller) {
 
     Write-Host '=== 5. Building Liquid Glass single-file dist\Aeris-Setup.exe ===' -ForegroundColor Cyan
     $setupOut = Join-Path $stageDir 'setup_out'
-    dotnet publish src\Aeris.Setup\Aeris.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $setupOut --nologo
+    $includeAnimProp = if ($IncludePreviewFrames) { 'true' } else { 'false' }
+    dotnet publish src\Aeris.Setup\Aeris.Setup.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:IncludeLocalCaseAnimation=$includeAnimProp -p:DebugType=None -p:DebugSymbols=false -o $setupOut --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Failed to build Aeris.Setup.' }
 
     $distDir = Join-Path $root 'dist'
@@ -125,5 +154,7 @@ if (-not $SkipInstaller) {
     Copy-Item -Force (Join-Path $setupOut 'Aeris-Setup.exe') $setupExe
 
     $sizeMb = [Math]::Round((Get-Item $setupExe).Length / 1MB, 1)
+    $setupHash = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash.ToUpperInvariant()
     Write-Host "Built Liquid Glass installer: $setupExe ($sizeMb MB)" -ForegroundColor Green
+    Write-Host "SHA-256 (Aeris-Setup.exe): $setupHash" -ForegroundColor Cyan
 }

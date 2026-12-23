@@ -109,6 +109,25 @@ public static class SystemAppearanceReader
         catch { }
         return true;
     }
+
+    /// <summary>Reads the Windows accent color from DWM registry as #RRGGBB (W10).</summary>
+    public static string? GetWindowsAccentColorHex()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\DWM", writable: false);
+            if (key?.GetValue("AccentColor") is int abgr)
+            {
+                uint u = unchecked((uint)abgr);
+                byte r = (byte)(u & 0xFF);
+                byte g = (byte)((u >> 8) & 0xFF);
+                byte b = (byte)((u >> 16) & 0xFF);
+                return $"#{r:X2}{g:X2}{b:X2}";
+            }
+        }
+        catch { }
+        return null;
+    }
 }
 
 public sealed class GlobalHotkeyService : IDisposable
@@ -126,9 +145,21 @@ public sealed class GlobalHotkeyService : IDisposable
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
+    [DllImport("user32.dll")]
+    private static extern bool MessageBeep(uint uType);
+
     private IntPtr _hwnd;
     private readonly Dictionary<int, Action> _handlers = new();
+    private readonly Dictionary<int, Aeris.Core.Models.HotkeyActionKind> _idToAction = new();
+    private readonly Dictionary<Aeris.Core.Models.HotkeyActionKind, string> _registeredGestures = new();
     private int _nextId = 9000;
+
+    public IReadOnlyDictionary<Aeris.Core.Models.HotkeyActionKind, string> RegisteredGestures => _registeredGestures;
+
+    public static void PlayConfirmationSound()
+    {
+        try { MessageBeep(0x00000040 /* MB_ICONASTERISK */); } catch { }
+    }
 
     public void AttachWindow(IntPtr hwnd) => _hwnd = hwnd;
 
@@ -152,6 +183,42 @@ public sealed class GlobalHotkeyService : IDisposable
         return false;
     }
 
+    public bool TryRegisterAction(
+        Aeris.Core.Models.HotkeyActionKind action,
+        string gesture,
+        Action callback,
+        out Aeris.Core.Services.HotkeyConflictKind conflict)
+    {
+        conflict = Aeris.Core.Services.HotkeyConflictKind.None;
+        if (string.IsNullOrWhiteSpace(gesture))
+            return true;
+
+        var check = Aeris.Core.Services.HotkeyRegistryPlanner.ValidateAssignment(action, gesture, _registeredGestures);
+        if (check.Conflict != Aeris.Core.Services.HotkeyConflictKind.None)
+        {
+            conflict = check.Conflict;
+            return false;
+        }
+
+        if (_hwnd == IntPtr.Zero || !ParseGesture(check.NormalizedGesture, out uint mods, out uint vk))
+        {
+            conflict = Aeris.Core.Services.HotkeyConflictKind.InvalidGesture;
+            return false;
+        }
+
+        int id = _nextId++;
+        if (RegisterHotKey(_hwnd, id, mods | MOD_NOREPEAT, vk))
+        {
+            _handlers[id] = callback;
+            _idToAction[id] = action;
+            _registeredGestures[action] = check.NormalizedGesture;
+            return true;
+        }
+
+        conflict = Aeris.Core.Services.HotkeyConflictKind.InUseByAnotherApp;
+        return false;
+    }
+
     public void UnregisterAll()
     {
         if (_hwnd == IntPtr.Zero) return;
@@ -160,6 +227,8 @@ public sealed class GlobalHotkeyService : IDisposable
             UnregisterHotKey(_hwnd, id);
         }
         _handlers.Clear();
+        _idToAction.Clear();
+        _registeredGestures.Clear();
     }
 
     public bool HandleWindowMessage(int msg, IntPtr wParam)

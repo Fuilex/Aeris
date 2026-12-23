@@ -58,9 +58,8 @@ public static class SetupBackdropAndTheme
         if (isDark)
         {
             // Pure Apple Obsidian dark aesthetic matching Aeris default theme (zero muddy blue wash, zero top white glare)
-            SetBrush(res, "AccentBrush", Color.FromRgb(0x0A, 0x84, 0xFF));
-            SetBrush(res, "AccentSoftBrush", Color.FromArgb(0x22, 0x0A, 0x84, 0xFF));
-            SetBrush(res, "ActivePillBrush", Color.FromRgb(0x0A, 0x84, 0xFF));
+            SetBrush(res, "AccentBrush", Color.FromRgb(0xF5, 0xF5, 0xF7));
+            SetBrush(res, "AccentSoftBrush", Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x30, 0xD1, 0x58));
             SetBrush(res, "SuccessBrush", Color.FromRgb(0x30, 0xD1, 0x58));
             SetBrush(res, "SuccessSoftBrush", Color.FromArgb(0x20, 0x30, 0xD1, 0x58));
@@ -69,31 +68,35 @@ public static class SetupBackdropAndTheme
             var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromRgb(0x0B, 0x0C, 0x10), 0.0),
-                    new(Color.FromRgb(0x08, 0x09, 0x0D), 0.55),
-                    new(Color.FromRgb(0x06, 0x07, 0x0A), 1.0)
+                    new(Color.FromRgb(0x24, 0x26, 0x2B), 0.0),
+                    new(Color.FromRgb(0x18, 0x1A, 0x1E), 0.55),
+                    new(Color.FromRgb(0x11, 0x12, 0x15), 1.0)
                 },
-                new Point(0, 0), new Point(0, 1));
+                new Point(0.5, 0), new Point(0.5, 1));
             tint.Freeze();
             res["WindowTintBrush"] = tint;
 
-            SetBrush(res, "SurfaceBrush", Color.FromArgb(0x0E, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "SurfaceElevatedBrush", Color.FromArgb(0x16, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x11, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "SurfaceBrush", Color.FromArgb(0xD8, 0x1B, 0x1D, 0x23));
+            SetBrush(res, "SurfaceElevatedBrush", Color.FromRgb(0x23, 0x25, 0x2B));
+            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0xF5, 0xF5, 0xF7));
-            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x9A, 0x9A, 0xA4));
-            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x68, 0x68, 0x72));
+            SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0xF7, 0xFA, 0xFF));
+            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x9E, 0xA3, 0xAE));
+            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x6E, 0x72, 0x7D));
             SetBrush(res, "DividerBrush", Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
-            SetBrush(res, "TrackBrush", Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF));
-            res["GlassRimBrush"] = MakeDiagonalRim(0x3C, 0x0D, 0x26, Colors.White);
+            SetBrush(res, "TrackBrush", Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "StudioCardRimBrush", Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "IconTileBgBrush", Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "IconTileRimBrush", Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "HeroCtaBgBrush", Color.FromRgb(0xF5, 0xF5, 0xF7));
+            SetBrush(res, "HeroCtaFgBrush", Color.FromRgb(0x11, 0x12, 0x15));
+            res["GlassRimBrush"] = MakeDiagonalRim(0x28, 0x0D, 0x1C, Colors.White);
         }
         else
         {
-            SetBrush(res, "AccentBrush", Color.FromRgb(0x00, 0x7A, 0xFF));
-            SetBrush(res, "AccentSoftBrush", Color.FromArgb(0x1A, 0x00, 0x7A, 0xFF));
-            SetBrush(res, "ActivePillBrush", Color.FromRgb(0x00, 0x7A, 0xFF));
+            SetBrush(res, "AccentBrush", Color.FromRgb(0x16, 0x17, 0x1C));
+            SetBrush(res, "AccentSoftBrush", Color.FromArgb(0x12, 0x00, 0x00, 0x00));
             SetBrush(res, "ToggleOnBrush", Color.FromRgb(0x34, 0xC7, 0x59));
             SetBrush(res, "SuccessBrush", Color.FromRgb(0x34, 0xC7, 0x59));
             SetBrush(res, "SuccessSoftBrush", Color.FromArgb(0x1C, 0x34, 0xC7, 0x59));
@@ -102,24 +105,29 @@ public static class SetupBackdropAndTheme
             var tint = new LinearGradientBrush(
                 new GradientStopCollection
                 {
-                    new(Color.FromRgb(0xF7, 0xF8, 0xFA), 0.0),
-                    new(Color.FromRgb(0xF0, 0xF2, 0xF6), 1.0)
+                    new(Color.FromRgb(0xEA, 0xED, 0xF2), 0.0),
+                    new(Color.FromRgb(0xDC, 0xE1, 0xE9), 1.0)
                 },
-                new Point(0, 0), new Point(0, 1));
+                new Point(0.5, 0), new Point(0.5, 1));
             tint.Freeze();
             res["WindowTintBrush"] = tint;
 
-            SetBrush(res, "SurfaceBrush", Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF));
+            SetBrush(res, "SurfaceBrush", Color.FromArgb(0xDF, 0xF5, 0xF7, 0xFA));
             SetBrush(res, "SurfaceElevatedBrush", Colors.White);
-            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x0D, 0x00, 0x00, 0x00));
+            SetBrush(res, "SurfaceMutedBrush", Color.FromArgb(0x0E, 0x00, 0x00, 0x00));
             SetBrush(res, "ControlHoverBrush", Color.FromArgb(0x16, 0x00, 0x00, 0x00));
             SetBrush(res, "ControlPressedBrush", Color.FromArgb(0x22, 0x00, 0x00, 0x00));
             SetBrush(res, "PrimaryTextBrush", Color.FromRgb(0x14, 0x15, 0x19));
-            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x63, 0x66, 0x72));
-            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x8C, 0x90, 0x9D));
+            SetBrush(res, "SecondaryTextBrush", Color.FromRgb(0x5B, 0x5F, 0x6B));
+            SetBrush(res, "TertiaryTextBrush", Color.FromRgb(0x88, 0x8D, 0x99));
             SetBrush(res, "DividerBrush", Color.FromArgb(0x12, 0x00, 0x00, 0x00));
-            SetBrush(res, "TrackBrush", Color.FromArgb(0x16, 0x00, 0x00, 0x00));
-            res["GlassRimBrush"] = MakeDiagonalRim(0x22, 0x0C, 0x1A, Colors.Black);
+            SetBrush(res, "TrackBrush", Color.FromArgb(0x1A, 0x00, 0x00, 0x00));
+            SetBrush(res, "StudioCardRimBrush", Color.FromArgb(0x18, 0x00, 0x00, 0x00));
+            SetBrush(res, "IconTileBgBrush", Color.FromArgb(0x0D, 0x00, 0x00, 0x00));
+            SetBrush(res, "IconTileRimBrush", Color.FromArgb(0x14, 0x00, 0x00, 0x00));
+            SetBrush(res, "HeroCtaBgBrush", Color.FromRgb(0x16, 0x17, 0x1C));
+            SetBrush(res, "HeroCtaFgBrush", Color.FromRgb(0xF7, 0xFA, 0xFF));
+            res["GlassRimBrush"] = MakeDiagonalRim(0x1E, 0x0B, 0x16, Colors.Black);
         }
 
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
@@ -260,7 +268,26 @@ public static class SpringTicker
     private static TimeSpan _lastRenderTime = TimeSpan.MinValue;
     private static long _lastTicks;
 
-    public static bool ReduceMotion => !SystemParameters.ClientAreaAnimation;
+    internal static bool ForceMotionForDocs { get; set; }
+    public static bool ReduceMotion => !ForceMotionForDocs && !SystemParameters.ClientAreaAnimation;
+
+    public static void StepManualForDocs(double dt)
+    {
+        List<SpringValue> snapshot;
+        lock (Gate)
+        {
+            if (Active.Count == 0) return;
+            snapshot = new List<SpringValue>(Active);
+        }
+        foreach (var s in snapshot)
+        {
+            bool alive = s.Step(dt);
+            if (!alive)
+            {
+                lock (Gate) Active.Remove(s);
+            }
+        }
+    }
 
     public static void Register(SpringValue spring)
     {

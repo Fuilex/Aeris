@@ -24,7 +24,9 @@ public enum CustomEqSupportStatus
     UnsupportedModel,
     AapChannelRequired,
     FirmwareUnconfirmed,
-    Supported
+    Supported,
+    /// <summary>Model supports Custom EQ and firmware major >= 8, but device has not yet echoed 0x63.</summary>
+    FirmwareHypothesis
 }
 
 /// <summary>

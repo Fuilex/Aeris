@@ -206,7 +206,7 @@ public class AacpProtocolTests
             Aeris.Core.Services.DeviceCapabilitiesService.EvaluateCustomEqSupport(AirPodsModel.AirPodsPro2UsbC, "7B21", hasReceivedHardwareEq: true, isAapConnected: true));
 
         Assert.Equal(
-            CustomEqSupportStatus.Supported,
+            CustomEqSupportStatus.FirmwareHypothesis,
             Aeris.Core.Services.DeviceCapabilitiesService.EvaluateCustomEqSupport(AirPodsModel.AirPodsPro3, "8A14", hasReceivedHardwareEq: false, isAapConnected: true));
 
         Assert.Equal(

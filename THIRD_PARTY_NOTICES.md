@@ -1,14 +1,14 @@
 # Third-Party Notices
 
-Aeris 2.0 is licensed under the GNU General Public License, version 3 (see `LICENSE` in the repository root).
+Aeris 3.0 is licensed under the GNU General Public License, version 3 (see `LICENSE` in the repository root).
 Aeris is an independent third-party Windows utility and is not affiliated with or endorsed by Apple Inc.
 
 ## Integrated & Bundled Open-Source Components
 
-1. **WPods (v0.4.5)**
+1. **WPods (v0.4.5, commit `30dc36db1c45aa4dbdfea1dbe67354eba6bac6ef`)**
    - Repository: https://github.com/FPNDev/wpods
    - License: GNU General Public License v3.0 (`LICENSE`)
-   - Usage: `Aeris.Service` (WinUSB binding, USB/IP host server, HCI/L2CAP multiplexer, Bluetooth adapter recovery & guard logic) and `AerisServicePipes` client IPC are derived from and adapted from WPods v0.4.5.
+   - Usage: `Aeris.Service` (WinUSB binding, USB/IP host server, HCI/L2CAP multiplexer, Bluetooth adapter recovery & guard logic, virtual UAC1 `MicDevice` framing), `AerisServicePipes` client IPC, Conversation Awareness `0x004B` ducking state machine, Ear Detection pause rules, Hearing Aid/Media Assist (`0x2C`/`0x33`/`0x53`), Heart Rate (`0x17`/`0x30`) protobuf layout, and AAP `0x58` stereo mic framing are derived from or aligned with WPods v0.4.5 under GPL-3.0.
 
 2. **usbip-win2 (v0.9.8.1)**
    - Author: Vadym Hrynchyshyn

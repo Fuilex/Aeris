@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Aeris.Core\Aeris.Core.csproj" />
+    <ProjectReference Include="..\Aeris.Audio\Aeris.Audio.csproj" />
   </ItemGroup>
 </Project>

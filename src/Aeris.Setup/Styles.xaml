@@ -3,126 +3,87 @@
     <FontFamily x:Key="AerisDisplayFont">SF Pro Display, Inter, Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="AerisTextFont">SF Pro Text, Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
 
-    <SolidColorBrush x:Key="AccentBrush" Color="#0A84FF" />
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#1F0A84FF" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#F5F5F7" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#16FFFFFF" />
     <SolidColorBrush x:Key="ToggleOnBrush" Color="#30D158" />
     <SolidColorBrush x:Key="SuccessBrush" Color="#30D158" />
     <SolidColorBrush x:Key="SuccessSoftBrush" Color="#1E30D158" />
     <SolidColorBrush x:Key="DangerBrush" Color="#FF453A" />
     <SolidColorBrush x:Key="AmberBrush" Color="#FF9F0A" />
 
-    <!-- Pure OLED Obsidian base (updated dynamically by SetupBackdropAndTheme) -->
-    <SolidColorBrush x:Key="WindowTintBrush" Color="#090A0D" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#0DFFFFFF" />
-    <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#14FFFFFF" />
-    <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#0FFFFFFF" />
+    <!-- Calm Apple studio palette (updated dynamically by SetupBackdropAndTheme) -->
+    <SolidColorBrush x:Key="WindowTintBrush" Color="#181A1E" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#1A1C21" />
+    <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#22242A" />
+    <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#14FFFFFF" />
     <SolidColorBrush x:Key="ControlHoverBrush" Color="#1CFFFFFF" />
     <SolidColorBrush x:Key="ControlPressedBrush" Color="#28FFFFFF" />
-    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F5F5F7" />
-    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9898A2" />
-    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#686872" />
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F7FAFF" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#9EA3AE" />
+    <SolidColorBrush x:Key="TertiaryTextBrush" Color="#6C707B" />
     <SolidColorBrush x:Key="DividerBrush" Color="#14FFFFFF" />
-    <SolidColorBrush x:Key="TrackBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#1EFFFFFF" />
+    <SolidColorBrush x:Key="StudioCardRimBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="IconTileBgBrush" Color="#12FFFFFF" />
+    <SolidColorBrush x:Key="IconTileRimBrush" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="HeroCtaBgBrush" Color="#F5F5F7" />
+    <SolidColorBrush x:Key="HeroCtaFgBrush" Color="#111215" />
 
-    <!-- Signature iOS 26/27 razor-thin dual-diagonal specular rim (flat sheet, zero 3D bulge) -->
     <LinearGradientBrush x:Key="GlassRimBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#42FFFFFF" Offset="0.0" />
+        <GradientStop Color="#2CFFFFFF" Offset="0.0" />
         <GradientStop Color="#0DFFFFFF" Offset="0.48" />
-        <GradientStop Color="#2CFFFFFF" Offset="1.0" />
-    </LinearGradientBrush>
-
-    <!-- Flat vivid iOS 26 primary button fill + pastel diagonal edge catchlight -->
-    <SolidColorBrush x:Key="ActivePillBrush" Color="#0A84FF" />
-    <LinearGradientBrush x:Key="ActivePillRimBrush" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#92B8E6FF" Offset="0.0" />
-        <GradientStop Color="#16FFFFFF" Offset="0.48" />
-        <GradientStop Color="#66B8E6FF" Offset="1.0" />
+        <GradientStop Color="#1EFFFFFF" Offset="1.0" />
     </LinearGradientBrush>
 
     <!-- Crisp SF-style vector iconography -->
     <Geometry x:Key="IconClose">M6.4,6.4 L17.6,17.6 M17.6,6.4 L6.4,17.6</Geometry>
+    <Geometry x:Key="IconBack">M15,5 L8,12 L15,19</Geometry>
     <Geometry x:Key="IconCheck">M5.2,12.4 L9.8,17 L18.8,7.4</Geometry>
     <Geometry x:Key="IconSun">M12,7.5 A4.5,4.5 0 1,1 11.99,7.5 Z M12,2.4 V4.4 M12,19.6 V21.6 M2.4,12 H4.4 M19.6,12 H21.6 M5.2,5.2 L6.6,6.6 M17.4,17.4 L18.8,18.8 M18.8,5.2 L17.4,6.6 M6.6,17.4 L5.2,18.8</Geometry>
     <Geometry x:Key="IconMoon">M19.8,14.6 A7.5,7.5 0 0,1 9.4,4.2 A7.8,7.8 0 1,0 19.8,14.6 Z</Geometry>
-    <Geometry x:Key="IconGlobe">M12,2.5 A9.5,9.5 0 1,1 11.99,2.5 Z M2.8,12 H21.2 M12,2.5 C14.8,5.2 16,8.4 16,12 C16,15.6 14.8,18.8 12,21.5 C9.2,18.8 8,15.6 8,12 C8,8.4 9.2,5.2 12,2.5 Z</Geometry>
     <Geometry x:Key="IconShield">M12,3 L5,6 V11.5 C5,16.1 8.0,20.2 12,21.5 C16.0,20.2 19,16.1 19,11.5 V6 Z</Geometry>
     <Geometry x:Key="IconFolder">M3,6.5 C3,5.4 3.9,4.5 5,4.5 H9.6 L11.6,6.8 H19 C20.1,6.8 21,7.7 21,8.8 V17.5 C21,18.6 20.1,19.5 19,19.5 H5 C3.9,19.5 3,18.6 3,17.5 Z</Geometry>
-    <Geometry x:Key="IconWaves">M4,12 H7 L9.5,6.5 L12.5,17.5 L15,9.5 L17,12 H20</Geometry>
-    <Geometry x:Key="IconSliders">M4,7 H20 M4,17 H20 M9,5 V9 M15,15 V19</Geometry>
     <Geometry x:Key="IconBluetooth">M7,7 L17,17 L12,21 V3 L17,7 L7,17</Geometry>
     <Geometry x:Key="IconUndo">M9,7 L4,12 L9,17 M4,12 H15 C18.3,12 20,14 20,16.5 C20,18.4 18.8,19.5 17,19.5</Geometry>
-    <Geometry x:Key="IconArrowRight">M5,12 H19 M13.5,6.5 L19,12 L13.5,17.5</Geometry>
 
-    <Style x:Key="GlassCardStyle" TargetType="Border">
+    <!-- Calm Apple studio matte card -->
+    <Style x:Key="StudioCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}" />
-        <Setter Property="BorderThickness" Value="0.9" />
-        <Setter Property="CornerRadius" Value="18" />
-    </Style>
-
-    <!-- Flat iOS 26 circular glass icon button -->
-    <Style x:Key="HeaderIconButtonStyle" TargetType="Button">
-        <Setter Property="Width" Value="30" />
-        <Setter Property="Height" Value="30" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource StudioCardRimBrush}" />
         <Setter Property="BorderThickness" Value="0.85" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Pill" CornerRadius="15"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlPressedBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Pill" Property="Opacity" Value="0.35" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="CornerRadius" Value="22" />
     </Style>
 
-    <Style x:Key="HeaderPillButtonStyle" TargetType="Button">
+    <!-- Quiet transparent header / back button (exact match to WelcomeWindow) -->
+    <Style x:Key="QuietHeaderButtonStyle" TargetType="Button">
         <Setter Property="Height" Value="30" />
         <Setter Property="Padding" Value="10,0" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
-        <Setter Property="FontSize" Value="11.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassRimBrush}" />
-        <Setter Property="BorderThickness" Value="0.85" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Pill" CornerRadius="15"
+                    <Border x:Name="Bd"
+                            CornerRadius="15"
                             Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlHoverBrush}" />
                             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource ControlPressedBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlPressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.35" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -130,35 +91,34 @@
         </Setter>
     </Style>
 
-    <!-- Flat vivid iOS 26 primary capsule button -->
-    <Style x:Key="ApplePrimaryButtonStyle" TargetType="Button">
+    <!-- Reference pure-contrast centered Apple pill CTA (white in Dark, ink-black in Light) -->
+    <Style x:Key="ReferenceHeroPillButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="228" />
+        <Setter Property="Height" Value="46" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
-        <Setter Property="FontSize" Value="13.5" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="FontFamily" Value="{DynamicResource AerisDisplayFont}" />
+        <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="22,10.5" />
-        <Setter Property="Foreground" Value="#FFFFFF" />
-        <Setter Property="Background" Value="{DynamicResource ActivePillBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HeroCtaBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource HeroCtaFgBrush}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Root"
-                            CornerRadius="20"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{DynamicResource ActivePillRimBrush}"
-                            BorderThickness="1.0"
-                            Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Pill"
+                            CornerRadius="23"
+                            Background="{TemplateBinding Background}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Root" Property="Opacity" Value="0.92" />
+                            <Setter TargetName="Pill" Property="Opacity" Value="0.90" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="Root" Property="Opacity" Value="0.82" />
+                            <Setter TargetName="Pill" Property="Opacity" Value="0.78" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="Root" Property="Opacity" Value="0.34" />
+                            <Setter TargetName="Pill" Property="Opacity" Value="0.30" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -166,27 +126,30 @@
         </Setter>
     </Style>
 
-    <Style x:Key="AppleDangerButtonStyle" TargetType="Button" BasedOn="{StaticResource ApplePrimaryButtonStyle}">
+    <Style x:Key="AppleDangerButtonStyle" TargetType="Button" BasedOn="{StaticResource ReferenceHeroPillButtonStyle}">
+        <Setter Property="Width" Value="188" />
         <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
     </Style>
 
-    <!-- Flat minimalist iOS 26 secondary glass pill button -->
+    <!-- Subtle secondary studio pill button -->
     <Style x:Key="AppleSecondaryButtonStyle" TargetType="Button">
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="FontFamily" Value="{DynamicResource AerisTextFont}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="Padding" Value="18,10" />
+        <Setter Property="Padding" Value="16,9" />
         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
         <Setter Property="Background" Value="{DynamicResource SurfaceMutedBrush}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Root"
-                            CornerRadius="20"
+                            CornerRadius="18"
                             Background="{TemplateBinding Background}"
-                            BorderBrush="{DynamicResource GlassRimBrush}"
-                            BorderThickness="0.9"
+                            BorderBrush="{DynamicResource StudioCardRimBrush}"
+                            BorderThickness="0.85"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
@@ -211,13 +174,14 @@
         <Setter Property="Width" Value="44" />
         <Setter Property="Height" Value="26" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Track"
                             CornerRadius="13"
                             Background="{DynamicResource TrackBrush}"
-                            BorderBrush="{DynamicResource GlassRimBrush}"
+                            BorderBrush="{DynamicResource StudioCardRimBrush}"
                             BorderThickness="0.7">
                         <Border x:Name="Thumb"
                                 Width="20" Height="20"

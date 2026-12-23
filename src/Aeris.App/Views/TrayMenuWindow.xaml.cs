@@ -16,6 +16,7 @@ public partial class TrayMenuWindow : Window
 {
     public event EventHandler? OpenMainRequested;
     public event EventHandler<ListeningMode>? ModeSelected;
+    public event EventHandler<string>? PairSelected;
     public event EventHandler? ConnectToggleRequested;
     public event EventHandler? StyleRequested;
     public event EventHandler? SettingsRequested;
@@ -51,6 +52,21 @@ public partial class TrayMenuWindow : Window
         LblSettings.Text = en ? "Settings…" : "Настройки…";
         LblQuit.Text = en ? "Quit Aeris" : "Выйти";
 
+        PairsList.Children.Clear();
+        if (model.KnownPairs is { Count: > 1 })
+        {
+            TxtPairsHeader.Text = en ? "DEVICES" : "УСТРОЙСТВА";
+            PairsSection.Visibility = Visibility.Visible;
+            foreach (var pair in model.KnownPairs)
+            {
+                PairsList.Children.Add(BuildPairItem(pair));
+            }
+        }
+        else
+        {
+            PairsSection.Visibility = Visibility.Collapsed;
+        }
+
         ModesList.Children.Clear();
         if (model.IsConnected && model.AvailableModes.Count > 0)
         {
@@ -78,6 +94,8 @@ public partial class TrayMenuWindow : Window
         WindowBackdropHelper.PositionMenuAtCursor(this, 10);
         if (!wasVisible)
             Show();
+
+        _ = RefreshMiniPlayerAsync();
 
         // Re-clamp once ActualHeight is finalized after SizeToContent pass
         UpdateLayout();
@@ -154,6 +172,60 @@ public partial class TrayMenuWindow : Window
         return btn;
     }
 
+    private Button BuildPairItem(KnownPairSummary pair)
+    {
+        var grid = new Grid();
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        left.Children.Add(new Ellipse
+        {
+            Width = 6,
+            Height = 6,
+            Fill = (Brush)Application.Current.Resources[pair.IsConnected ? "BatteryGreenBrush" : "TertiaryTextBrush"],
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        left.Children.Add(new TextBlock
+        {
+            Text = pair.DisplayName,
+            FontWeight = pair.IsSelected ? FontWeights.SemiBold : FontWeights.Normal,
+            Foreground = (Brush)Application.Current.Resources["PrimaryTextBrush"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = 158,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        grid.Children.Add(left);
+
+        if (pair.IsSelected)
+        {
+            grid.Children.Add(new Path
+            {
+                Data = Geometry.Parse("M 2,6.5 L 5.2,9.8 L 11.5,3"),
+                Stroke = (Brush)Application.Current.Resources["AccentBrush"],
+                StrokeThickness = 1.9,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Width = 11,
+                Height = 11,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+        }
+
+        var btn = new Button
+        {
+            Style = (Style)Resources["TrayMenuItemButtonStyle"],
+            Content = grid
+        };
+        btn.Click += (_, _) =>
+        {
+            Hide();
+            PairSelected?.Invoke(this, pair.BluetoothAddress);
+        };
+        return btn;
+    }
+
     private void OnMenuDeactivated(object? sender, EventArgs e)
     {
         if (IsVisible)
@@ -197,5 +269,46 @@ public partial class TrayMenuWindow : Window
     {
         Hide();
         ExitRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async Task RefreshMiniPlayerAsync()
+    {
+        try
+        {
+            var info = await NowPlayingMediaService.GetCurrentAsync();
+            Dispatcher.Invoke(() =>
+            {
+                if (!info.HasActiveSession)
+                {
+                    MiniPlayerSection.Visibility = Visibility.Collapsed;
+                    return;
+                }
+                TxtMiniTrack.Text = info.Title;
+                TxtMiniArtist.Text = info.Artist;
+                MiniPlayPauseIcon.Data = (Geometry)Application.Current.Resources[info.IsPlaying ? "IconPause" : "IconPlay"];
+                BtnMiniPrev.IsEnabled = info.CanPrevious;
+                BtnMiniNext.IsEnabled = info.CanNext;
+                MiniPlayerSection.Visibility = Visibility.Visible;
+            });
+        }
+        catch { }
+    }
+
+    private async void OnMiniPrevClick(object sender, RoutedEventArgs e)
+    {
+        await NowPlayingMediaService.PreviousTrackAsync();
+        await RefreshMiniPlayerAsync();
+    }
+
+    private async void OnMiniPlayPauseClick(object sender, RoutedEventArgs e)
+    {
+        await NowPlayingMediaService.TogglePlayPauseAsync();
+        await RefreshMiniPlayerAsync();
+    }
+
+    private async void OnMiniNextClick(object sender, RoutedEventArgs e)
+    {
+        await NowPlayingMediaService.NextTrackAsync();
+        await RefreshMiniPlayerAsync();
     }
 }

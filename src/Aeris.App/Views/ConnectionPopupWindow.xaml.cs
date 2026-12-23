@@ -19,12 +19,15 @@ public partial class ConnectionPopupWindow : Window
 {
     private readonly DispatcherTimer _dismissTimer;
     private readonly SpringValue _slideXSpring;
+    private readonly CaseFrameSequencePlayer _casePlayer = new();
 
     private bool _isOtherDeviceMode;
     private bool _isConnectingToPc;
     private bool _isDismissing;
     private int _targetY;
     private int _offscreenX;
+
+    public string? ExplicitFramesDir { get; set; }
 
     public event EventHandler? OpenMainRequested;
     public event EventHandler? ConnectToPcRequested;
@@ -50,6 +53,7 @@ public partial class ConnectionPopupWindow : Window
                 if (_isDismissing)
                 {
                     _isDismissing = false;
+                    _casePlayer.Stop();
                     Hide();
                 }
             }
@@ -62,7 +66,11 @@ public partial class ConnectionPopupWindow : Window
             Dismiss();
         };
 
-        Closed += (_, _) => WindowBackdropHelper.ClearBackdropCache(this);
+        Closed += (_, _) =>
+        {
+            _casePlayer.Dispose();
+            WindowBackdropHelper.ClearBackdropCache(this);
+        };
     }
 
     public void ShowForDevice(
@@ -80,7 +88,7 @@ public partial class ConnectionPopupWindow : Window
         _isConnectingToPc = false;
         _isDismissing = false;
         _dismissTimer.Stop();
-        _dismissTimer.Interval = TimeSpan.FromSeconds(5.2);
+        _dismissTimer.Interval = TimeSpan.FromSeconds(7.0);
 
         Width = 396;
         Height = 152;
@@ -93,7 +101,45 @@ public partial class ConnectionPopupWindow : Window
         BatteryPills.Visibility = Visibility.Visible;
         OtherDevicePanel.Visibility = Visibility.Collapsed;
 
-        LoadHeroImage(state, assets);
+        LoadHeroOrOpenAnimation(state, assets, animateOpen: true);
+        BuildBatteryPills(state);
+        PresentSlideIn(theme, enableTransparency, glassLook, glassOpacity);
+
+        _dismissTimer.Start();
+    }
+
+    public void ShowCaseOpened(
+        AirPodsDeviceState state,
+        DeviceAssetManager assets,
+        AppThemePreference theme,
+        bool enableTransparency,
+        double glassOpacity,
+        string? glassLook = null,
+        int durationSeconds = 12)
+    {
+        if (FullscreenDndDetector.ShouldSuppressPopup())
+            return;
+
+        _isOtherDeviceMode = false;
+        _isConnectingToPc = false;
+        _isDismissing = false;
+        _dismissTimer.Stop();
+        _dismissTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(durationSeconds, 3, 20));
+
+        Width = 396;
+        Height = 152;
+        CardRoot.Cursor = Cursors.Hand;
+
+        DeviceNameText.Text = state.FriendlyName;
+        StatusText.Text = state.IsCaseLidStateInferred
+            ? $"{Loc.Current.CaseOpenedStatus} (BLE)"
+            : Loc.Current.CaseOpenedStatus;
+        StatusDot.Fill = (Brush)Application.Current.Resources["AccentBrush"];
+
+        BatteryPills.Visibility = Visibility.Visible;
+        OtherDevicePanel.Visibility = Visibility.Collapsed;
+
+        LoadHeroOrOpenAnimation(state, assets, animateOpen: true);
         BuildBatteryPills(state);
         PresentSlideIn(theme, enableTransparency, glassLook, glassOpacity);
 
@@ -143,7 +189,7 @@ public partial class ConnectionPopupWindow : Window
         BatteryPills.Visibility = Visibility.Collapsed;
         OtherDevicePanel.Visibility = Visibility.Visible;
 
-        LoadHeroImage(state, assets);
+        LoadHeroOrOpenAnimation(state, assets, animateOpen: false);
         PresentSlideIn(theme, enableTransparency, glassLook, glassOpacity);
 
         _dismissTimer.Start();
@@ -168,10 +214,12 @@ public partial class ConnectionPopupWindow : Window
         if (SpringScheduler.ShouldReduceMotion)
         {
             _isDismissing = false;
+            _casePlayer.Stop();
             Hide();
             return;
         }
 
+        _casePlayer.Stop();
         _isDismissing = true;
         _slideXSpring.Configure(0.98, 0.22);
         _slideXSpring.SetTarget(_offscreenX);
@@ -222,6 +270,53 @@ public partial class ConnectionPopupWindow : Window
                 _slideXSpring.SetTarget(targetX);
             }
         }
+    }
+
+    internal void ShowDocsOpenFrame(string openDirectory, int frameIndex)
+    {
+        _casePlayer.Stop();
+        HeroImage.Width = 166;
+        HeroImage.Height = 179;
+        HeroImage.Margin = new Thickness(-32, -31, -32, -32);
+        _casePlayer.ShowStaticFrame(HeroImage, openDirectory, frameIndex);
+    }
+
+    private void LoadHeroOrOpenAnimation(AirPodsDeviceState state, DeviceAssetManager assets, bool animateOpen)
+    {
+        _casePlayer.Stop();
+
+        if (animateOpen)
+        {
+            bool isKnown = state.IsPaired || state.IsConnected || state.ResolvedModel != AirPodsModel.Unknown;
+            var roots = CaseAnimationResolver.BuildDefaultSearchRoots(explicitFramesDir: ExplicitFramesDir);
+            var seq = CaseAnimationResolver.TryResolve(state.ResolvedModel, state.DetectedColor, isKnown, roots, requireReveal: false);
+
+            if (seq is not null)
+            {
+                HeroImage.Width = 166;
+                HeroImage.Height = 179;
+                HeroImage.Margin = new Thickness(-32, -31, -32, -32);
+
+                int openStaticFrame = Math.Min(CaseAnimationResolver.DefaultOpenStaticFrame, seq.OpenFrameCount - 1);
+                int openLastFrame = seq.OpenFrameCount - 1;
+                if (SpringScheduler.ShouldReduceMotion)
+                {
+                    if (_casePlayer.ShowStaticFrame(HeroImage, seq.OpenDirectory, openStaticFrame))
+                        return;
+                }
+                else
+                {
+                    // Play full locked 60 fps Open/000..379 (6.33s open + 360 rotation) for all AirPods Pro generations
+                    if (_casePlayer.Play(HeroImage, seq.OpenDirectory, 0, openLastFrame, fps: 60.0, showFirstFrameImmediately: true))
+                        return;
+                }
+            }
+        }
+
+        HeroImage.ClearValue(WidthProperty);
+        HeroImage.ClearValue(HeightProperty);
+        HeroImage.Margin = new Thickness(0);
+        LoadHeroImage(state, assets);
     }
 
     private void LoadHeroImage(AirPodsDeviceState state, DeviceAssetManager assets)

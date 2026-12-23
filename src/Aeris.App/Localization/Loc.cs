@@ -1,34 +1,53 @@
 using System.ComponentModel;
+using System.IO;
 using Aeris.Core.Models;
+using Aeris.Core.Services;
 
 namespace Aeris.App.Localization;
 
 /// <summary>
-/// Live Russian (default) / English localization provider.
-/// Switching Language updates every bound string immediately without restart.
+/// Live Russian (default) / English / external JSON localization provider (W10 / W22).
+/// Loads optional external language packs from locales/*.json without code changes.
 /// </summary>
 public sealed class Loc : INotifyPropertyChanged
 {
     public static Loc Current { get; } = new();
 
+    private readonly LocalizationCatalog _catalog = new();
     private string _language = "ru";
+
+    public LocalizationCatalog Catalog => _catalog;
+
+    public Loc()
+    {
+        try
+        {
+            string localesDir = Path.Combine(AppContext.BaseDirectory, "locales");
+            _catalog.LoadFromDirectory(localesDir);
+        }
+        catch { }
+    }
+
     public string Language
     {
         get => _language;
         set
         {
-            string normalized = value == "en" ? "en" : "ru";
+            string normalized = string.IsNullOrWhiteSpace(value) ? "ru" : value.Trim().ToLowerInvariant();
             if (_language == normalized) return;
             _language = normalized;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
         }
     }
 
-    public bool IsEn => _language == "en";
+    public bool IsEn => !string.Equals(_language, "ru", StringComparison.OrdinalIgnoreCase);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private string T(string ru, string en) => IsEn ? en : ru;
+
+    public string Get(string key, string ruFallback, string enFallback) =>
+        _catalog.TryGetString(_language, key, out var value) ? value : T(ruFallback, enFallback);
 
     // Status
     public string StatusConnected => T("Подключено", "Connected");
@@ -134,7 +153,12 @@ public sealed class Loc : INotifyPropertyChanged
 
     // Headphones Settings
     public string AutoPauseLabel => T("Автопауза при снятии", "Auto-Pause on Remove");
+    public string AutoPauseModeLabel => T("Режим автопаузы", "Auto-Pause Trigger");
+    public string AutoPauseBothBuds => T("При снятии обоих", "Both buds out");
+    public string AutoPauseOneBud => T("При снятии одного", "One bud out");
     public string AutoResumeLabel => T("Автовоспроизведение", "Auto-Resume on Insert");
+    public string ConvWindowsDuckLabel => T("Приглушать медиа Windows", "Duck Windows Media");
+    public string ConvDuckLevelLabel => T("Уровень при разговоре", "Lower Media To");
     public string OneBudAncLabel => T("Шумоподавление в одном наушнике", "Noise Cancellation with One AirPod");
     public string MicrophoneLabel => T("Микрофон", "Microphone");
     public string MicAutomatic => T("Автоматически", "Automatic");
@@ -144,11 +168,63 @@ public sealed class Loc : INotifyPropertyChanged
     public string AdaptiveLessNoise => T("Тише", "Less");
     public string AdaptiveMoreNoise => T("Громче", "More");
     public string ToneVolumeLabel => T("Громкость системных звуков", "Tone Volume");
+    public string DevConversationDiagLabel => T("Разговор (0x28 / 0x4B)", "Conversation (0x28 / 0x4B)");
     public string HotkeysLabel => T("Горячая клавиша режима", "Mode Cycle Hotkey");
     public string HotkeyPressKeys => T("Нажмите клавиши…", "Press shortcut…");
     public string HotkeyDisabled => T("Откл.", "Off");
     public string HotkeyHint => T("Esc — отмена • Backspace — отключить", "Esc to cancel • Backspace to clear");
     public string HotkeyConflictHint => T("Комбинация занята другой программой", "Shortcut is already in use by another app");
+    public string HotkeyReservedHint => Get("HotkeyReservedConflict", "Комбинация зарезервирована Windows", "Shortcut is reserved by Windows");
+    public string HotkeyDuplicateHint(string actionName) => string.Format(Get("HotkeyDuplicateConflict", "Комбинация уже назначена на: {0}", "Shortcut is already bound to: {0}"), actionName);
+
+    public string PressSpeedLabel => Get("PressSpeedLabel", "Скорость нажатий", "Press Speed");
+    public string PressSpeedMaxLabel => Get("PressSpeedMaxLabel", "Скорость кнопки Max", "Max Button Speed");
+    public string PressSpeedDefault => Get("PressSpeedDefault", "По умолчанию", "Default");
+    public string PressSpeedSlower => Get("PressSpeedSlower", "Медленнее", "Slower");
+    public string PressSpeedSlowest => Get("PressSpeedSlowest", "Самая медленная", "Slowest");
+
+    public string HoldDurationLabel => Get("HoldDurationLabel", "Длительность удержания", "Press & Hold Duration");
+    public string HoldDurationDefault => Get("HoldDurationDefault", "По умолчанию", "Default");
+    public string HoldDurationShorter => Get("HoldDurationShorter", "Короче", "Shorter");
+    public string HoldDurationShortest => Get("HoldDurationShortest", "Самая короткая", "Shortest");
+
+    public string StemModesLabel => Get("StemModesLabel", "Переключение удержанием", "Press & Hold Cycles Through");
+    public string StemModesHint => Get("StemModesHint", "Выберите минимум 2 доступных режима", "Select at least 2 supported modes");
+    public string CasePopupLabel => Get("CasePopupLabel", "Окно при открытии кейса", "Case Open Pop-up");
+    public string CaseOpenedStatus => Get("CaseOpenedStatus", "Кейс открыт", "Case Opened");
+    public string HotkeySoundLabel => Get("HotkeySoundLabel", "Звук подтверждения клавиш", "Hotkey Feedback Sound");
+    public string FollowWindowsAccentLabel => Get("FollowWindowsAccentLabel", "Акцентный цвет Windows", "Follow Windows Accent");
+    public string PairSwitcherLabel => Get("PairSwitcherLabel", "Активная пара", "Active Pair");
+    public string PairDisconnect => Get("PairDisconnect", "Отключить", "Disconnect");
+    public string PairReconnect => Get("PairReconnect", "Переподключить", "Reconnect");
+    public string PairForgetLocal => Get("PairForgetLocal", "Забыть профиль", "Forget Profile");
+    public string PairingGuideTitle => Get("PairingGuideTitle", "Как подключить новые AirPods", "Pair New AirPods");
+
+    public string FormatHotkeyAction(HotkeyActionKind action) => action switch
+    {
+        HotkeyActionKind.CycleListeningMode => T("Следующий режим прослушивания", "Next Listening Mode"),
+        HotkeyActionKind.PreviousListeningMode => T("Предыдущий режим прослушивания", "Previous Listening Mode"),
+        HotkeyActionKind.ModeOff => T("Режим: Выкл.", "Mode: Off"),
+        HotkeyActionKind.ModeTransparency => T("Режим: Прозрачность", "Mode: Transparency"),
+        HotkeyActionKind.ModeAdaptive => T("Режим: Адаптивный", "Mode: Adaptive"),
+        HotkeyActionKind.ModeNoiseCancellation => T("Режим: Шумоподавление", "Mode: Noise Cancellation"),
+        HotkeyActionKind.HoldTransparency => T("Удержание: Прозрачность", "Hold: Transparency"),
+        HotkeyActionKind.ToggleConversationAwareness => T("Распознавание разговора", "Conversation Awareness"),
+        HotkeyActionKind.ToggleMute => T("Выкл./вкл. звук AirPods", "Toggle Audio Mute"),
+        HotkeyActionKind.ToggleMicMute => T("Выкл./вкл. микрофон", "Toggle Mic Mute"),
+        HotkeyActionKind.ToggleConnect => T("Подключить / настройки", "Connect / Settings"),
+        HotkeyActionKind.ConnectLast => T("Подключить последнюю пару", "Connect Last Pair"),
+        HotkeyActionKind.DisconnectActive => T("Отключить активную пару", "Disconnect Active Pair"),
+        HotkeyActionKind.ToggleWindow => T("Показать / скрыть окно", "Show / Hide Window"),
+        HotkeyActionKind.CycleMicMode => T("Следующий режим микрофона", "Cycle Mic Mode"),
+        HotkeyActionKind.ToggleMixer => T("Микшер устройств", "Toggle Mixer"),
+        HotkeyActionKind.ToggleLowAudioLatency => T("Быстрый старт вывода", "Low Audio Latency"),
+        HotkeyActionKind.ToggleLowMicLatency => T("Быстрый старт микрофона", "Low Mic Latency"),
+        HotkeyActionKind.ToggleHandsFree => T("Режим Hands-Free", "Hands-Free Mode"),
+        HotkeyActionKind.ToggleHearingAid => T("Слуховой аппарат", "Hearing Aid"),
+        HotkeyActionKind.ToggleMediaAssist => T("Media Assist", "Media Assist"),
+        _ => action.ToString()
+    };
 
     // Find My (real iPhone AirPods locator)
     public string SectionAudioFindMy => T("ПОИСК AIRPODS", "FIND MY AIRPODS");
@@ -254,14 +330,34 @@ public sealed class Loc : INotifyPropertyChanged
     // Onboarding / Welcome Experience
     public string WelcomeSkip => T("Пропустить", "Skip");
     public string WelcomeNext => T("Далее", "Continue");
+    public string WelcomeBegin => T("Начать", "Get Started");
     public string WelcomeStart => T("Начать работу", "Get Started");
     public string WelcomeReplayButton => T("Показать приветствие", "Replay Welcome Tour");
 
     public string WelcomeStep1Badge => T("НОВОЕ ПОКОЛЕНИЕ ДЛЯ WINDOWS 11", "DESIGNED FOR WINDOWS 11");
     public string WelcomeStep1Title => T("Добро пожаловать в Aeris", "Welcome to Aeris");
     public string WelcomeStep1Body => T(
-        "Нативное управление AirPods на Windows 11. Выберите тему и стиль интерфейса — всё можно изменить позже.",
-        "Native AirPods control for Windows 11. Choose your look and background style — you can adjust anytime.");
+        "Управляйте AirPods прямо из Windows.",
+        "Control your AirPods right from Windows.");
+    public string WelcomeListeningModesTitle => T("Режимы прослушивания", "Listening Modes");
+    public string WelcomeContinue => T("Продолжить", "Continue");
+    public string WelcomeAppearanceTitle => T("Внешний вид", "Appearance");
+    public string WelcomeAppearanceBody => T(
+        "Выберите тему и стиль фона. Все настройки можно изменить позже.",
+        "Choose your theme and background style. You can change this anytime.");
+    public string WelcomeModeShortOff => T("Шумоподавление и прозрачность выключены.", "Noise cancellation and transparency are off.");
+    public string WelcomeModeShortTransparency => T("Слышно, что происходит вокруг.", "Hear what's happening around you.");
+    public string WelcomeModeShortAdaptive => T("Динамически подстраивается под окружение.", "Dynamically adapts to your surroundings.");
+    public string WelcomeModeShortAnc => T("Меньше фонового шума.", "Less background noise.");
+    public string WelcomeModePreviewBadge => T(
+        "Предпросмотр • Наушники не подключены",
+        "Preview • No AirPods connected");
+    public string WelcomeModeLiveBadge(string deviceName) => T(
+        $"Реальное управление • {deviceName}",
+        $"Live control • {deviceName}");
+    public string WelcomeNoModesNotice(string modelName) => T(
+        $"{modelName}: режимы шумоподавления не поддерживаются этой моделью",
+        $"{modelName}: noise control modes are not supported on this model");
 
     public string WelcomeStep2Title => T("Управление звуком", "Sound Control");
     public string WelcomeStep2Body => T(

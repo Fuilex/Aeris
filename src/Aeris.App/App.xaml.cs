@@ -14,6 +14,7 @@ namespace Aeris.App;
 public partial class App : Application
 {
     private const int WM_POWERBROADCAST = 0x0218;
+    private const int PBT_APMSUSPEND = 0x0004;
     private const int PBT_APMRESUMEAUTOMATIC = 0x0012;
     private static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
 
@@ -34,6 +35,8 @@ public partial class App : Application
     private WelcomeWindow? _welcomeWindow;
     private HwndSource? _hwndSource;
     private Mutex? _singleInstanceMutex;
+    private string? _explicitFramesDir;
+    private bool _launchedFromSetup;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -82,6 +85,10 @@ public partial class App : Application
         bool forceWelcomeArg = e.Args.Any(a =>
             string.Equals(a, "--welcome", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(a, "--onboarding", StringComparison.OrdinalIgnoreCase));
+        _launchedFromSetup = e.Args.Any(a => string.Equals(a, "--from-setup", StringComparison.OrdinalIgnoreCase));
+        int framesIdx = Array.FindIndex(e.Args, a => string.Equals(a, "--frames-dir", StringComparison.OrdinalIgnoreCase));
+        if (framesIdx >= 0 && framesIdx + 1 < e.Args.Length)
+            _explicitFramesDir = e.Args[framesIdx + 1];
 
         _showInstanceMessage = RegisterWindowMessageW(isDemo ? "Aeris.ShowExistingDemo" : "Aeris.ShowExistingInstance");
 
@@ -121,7 +128,10 @@ public partial class App : Application
         _tray = new TrayIconManager();
         _hotkeys = new GlobalHotkeyService();
 
-        _popupWindow = new ConnectionPopupWindow();
+        _popupWindow = new ConnectionPopupWindow
+        {
+            ExplicitFramesDir = _explicitFramesDir
+        };
         _popupWindow.OpenMainRequested += (_, _) => _mainWindow?.ShowFromTrayAnimated();
         _popupWindow.ConnectToPcRequested += async (_, _) => await HandleConnectFromOtherDeviceToastAsync();
         _popupWindow.OtherDeviceDismissed += (_, _) => _manager?.SnoozeOtherDeviceNotification(TimeSpan.FromMinutes(10));
@@ -129,6 +139,7 @@ public partial class App : Application
         _trayMenuWindow = new TrayMenuWindow();
         _trayMenuWindow.OpenMainRequested += (_, _) => _mainWindow?.ShowFromTrayAnimated();
         _trayMenuWindow.ModeSelected += async (_, mode) => await _manager.SetListeningModeAsync(mode);
+        _trayMenuWindow.PairSelected += async (_, addr) => await _manager.SelectPairAsync(addr);
         _trayMenuWindow.ConnectToggleRequested += async (_, _) => await _manager.ConnectOrOpenSettingsAsync();
         _trayMenuWindow.StyleRequested += (_, _) => _mainWindow?.OpenStyleDirectly();
         _trayMenuWindow.SettingsRequested += (_, _) => _mainWindow?.OpenSettingsDirectly();
@@ -190,6 +201,11 @@ public partial class App : Application
             if (_manager.Settings.NotifyOnOtherDevice)
                 ShowOtherDevicePopup(state);
         });
+        _manager.CaseOpenedDetected += (_, state) => Dispatcher.BeginInvoke(() =>
+        {
+            if (_manager.Settings.ShowCaseOpenPopup)
+                ShowCaseOpenPopup(state);
+        });
         _manager.LowBatteryAlert += (_, args) => Dispatcher.BeginInvoke(() =>
         {
             if (_manager.Settings.NotifyOnLowBattery)
@@ -197,6 +213,7 @@ public partial class App : Application
         });
 
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
 
         await _manager.StartAsync();
 
@@ -204,7 +221,8 @@ public partial class App : Application
         bool shouldShowWelcome = forceWelcomeArg || (!isDemo && !startMinimizedArg && !_manager.Settings.HasCompletedOnboarding);
         if (shouldShowWelcome)
         {
-            ShowWelcomeWindow();
+            ShowWelcomeWindow(startFromOpenCase: _launchedFromSetup);
+            _launchedFromSetup = false;
             return;
         }
 
@@ -217,7 +235,9 @@ public partial class App : Application
         }
     }
 
-    private void ShowWelcomeWindow()
+    private void ShowWelcomeWindow() => ShowWelcomeWindow(startFromOpenCase: false);
+
+    private void ShowWelcomeWindow(bool startFromOpenCase)
     {
         if (_manager is null || _mainWindow is null) return;
         if (_welcomeWindow is { IsVisible: true })
@@ -226,13 +246,17 @@ public partial class App : Application
             return;
         }
 
-        _welcomeWindow = new WelcomeWindow(_manager, async () =>
-        {
-            _welcomeWindow = null;
-            await _manager.RefreshRealDevicesAsync();
-            _mainWindow.ApplyCurrentThemeAndBackdrop();
-            _mainWindow.ShowFromTrayAnimated();
-        });
+        _welcomeWindow = new WelcomeWindow(
+            _manager,
+            async () =>
+            {
+                _welcomeWindow = null;
+                await _manager.RefreshRealDevicesAsync();
+                _mainWindow.ApplyCurrentThemeAndBackdrop();
+                _mainWindow.ShowFromTrayAnimated();
+            },
+            startFromOpenCase: startFromOpenCase,
+            explicitFramesDir: _explicitFramesDir);
         _welcomeWindow.Show();
         _welcomeWindow.Activate();
     }
@@ -241,12 +265,55 @@ public partial class App : Application
     {
         if (_hotkeys is null || _manager is null) return false;
         _hotkeys.UnregisterAll();
-        string cycle = _manager.Settings.Hotkeys.CycleListeningMode;
-        bool cycleOk = string.IsNullOrWhiteSpace(cycle) ||
-            _hotkeys.TryRegister(cycle, () => _ = _manager.CycleListeningModeAsync());
-        _hotkeys.TryRegister(_manager.Settings.Hotkeys.ToggleMute, () => _manager.ToggleMute());
-        _hotkeys.TryRegister(_manager.Settings.Hotkeys.ToggleConnect, () => _ = _manager.ConnectOrOpenSettingsAsync());
-        return cycleOk;
+
+        void Feedback()
+        {
+            if (_manager.Settings.Hotkeys.PlayConfirmationSound)
+                GlobalHotkeyService.PlayConfirmationSound();
+        }
+
+        bool allOk = true;
+        var activeGestures = _manager.Settings.Hotkeys.GetAllActiveGestures();
+        foreach (var (action, gesture) in activeGestures)
+        {
+            if (string.IsNullOrWhiteSpace(gesture)) continue;
+            Action? handler = action switch
+            {
+                HotkeyActionKind.CycleListeningMode => () => { Feedback(); _ = _manager.CycleListeningModeAsync(); },
+                HotkeyActionKind.PreviousListeningMode => () => { Feedback(); _ = _manager.PreviousListeningModeAsync(); },
+                HotkeyActionKind.ModeOff => () => { Feedback(); _ = _manager.ToggleOrSetListeningModeAsync(ListeningMode.Off); },
+                HotkeyActionKind.ModeTransparency => () => { Feedback(); _ = _manager.ToggleOrSetListeningModeAsync(ListeningMode.Transparency); },
+                HotkeyActionKind.ModeAdaptive => () => { Feedback(); _ = _manager.ToggleOrSetListeningModeAsync(ListeningMode.Adaptive); },
+                HotkeyActionKind.ModeNoiseCancellation => () => { Feedback(); _ = _manager.ToggleOrSetListeningModeAsync(ListeningMode.NoiseCancellation); },
+                HotkeyActionKind.HoldTransparency => () =>
+                {
+                    Feedback();
+                    if (_manager.HoldTransparency.IsActive)
+                        _ = _manager.ReleaseHoldTransparencyAsync("hotkey-toggle");
+                    else
+                        _ = _manager.TriggerTimedTransparencyAsync(_manager.Settings.HoldTransparencyQuickSeconds);
+                },
+                HotkeyActionKind.ToggleConversationAwareness => () => { Feedback(); _ = _manager.ToggleConversationAwarenessAsync(); },
+                HotkeyActionKind.ToggleMute => () => { Feedback(); _manager.ToggleMute(); },
+                HotkeyActionKind.ToggleConnect => () => { Feedback(); _ = _manager.ConnectOrOpenSettingsAsync(); },
+                HotkeyActionKind.ConnectLast => () => { Feedback(); _ = _manager.ConnectOrOpenSettingsAsync(); },
+                HotkeyActionKind.DisconnectActive => () =>
+                {
+                    Feedback();
+                    if (!string.IsNullOrWhiteSpace(_manager.CurrentState.BluetoothAddress))
+                        _ = _manager.DisconnectPairAsync(_manager.CurrentState.BluetoothAddress);
+                },
+                HotkeyActionKind.ToggleWindow => () => Dispatcher.BeginInvoke(() => _mainWindow?.ToggleFromTray()),
+                _ => null
+            };
+
+            if (handler is not null)
+            {
+                bool ok = _hotkeys.TryRegisterAction(action, gesture, handler, out _);
+                if (!ok) allOk = false;
+            }
+        }
+        return allOk;
     }
 
     private void ShowConnectionPopupNow() => ShowConnectionPopup(_manager!.CurrentState);
@@ -261,6 +328,19 @@ public partial class App : Application
             _manager.Settings.EnableTransparency,
             _manager.Settings.GlassOpacity,
             _manager.Settings.GlassLook);
+    }
+
+    private void ShowCaseOpenPopup(AirPodsDeviceState state)
+    {
+        if (_popupWindow is null || _manager is null) return;
+        _popupWindow.ShowCaseOpened(
+            state,
+            _manager.AssetManager,
+            _manager.Settings.Theme,
+            _manager.Settings.EnableTransparency,
+            _manager.Settings.GlassOpacity,
+            _manager.Settings.GlassLook,
+            _manager.Settings.CaseOpenPopupSeconds);
     }
 
     private void ShowOtherDevicePopup(AirPodsDeviceState state)
@@ -340,7 +420,8 @@ public partial class App : Application
     {
         var state = _manager!.CurrentState;
         var caps = DeviceCapabilitiesService.GetCapabilities(state.ResolvedModel);
-        var modes = caps.GetAvailableModes(_manager.Settings.AllowOffModeInBar && state.AllowOffListeningMode);
+        bool allowOff = _manager.Settings.AllowOffModeInBar && (state.EffectiveAllowOff ?? true);
+        var modes = caps.GetAvailableModes(allowOff);
 
         return new TrayMenuModel(
             state.FriendlyName,
@@ -349,7 +430,9 @@ public partial class App : Application
             modes,
             state.EffectiveListeningMode,
             state.IsAdvancedControlAvailable,
-            _manager.Settings.Language);
+            _manager.Settings.Language,
+            state.KnownPairs,
+            state.BluetoothAddress);
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -370,9 +453,17 @@ public partial class App : Application
             handled = true;
             return IntPtr.Zero;
         }
-        if (msg == WM_POWERBROADCAST && wParam.ToInt32() == PBT_APMRESUMEAUTOMATIC)
+        if (msg == WM_POWERBROADCAST)
         {
-            _ = _manager?.RefreshRealDevicesAsync();
+            int pbt = wParam.ToInt32();
+            if (pbt == PBT_APMSUSPEND)
+            {
+                _manager?.OnSystemSuspend();
+            }
+            else if (pbt == PBT_APMRESUMEAUTOMATIC)
+            {
+                _manager?.OnSystemResume();
+            }
         }
         return IntPtr.Zero;
     }
@@ -385,9 +476,18 @@ public partial class App : Application
         }
     }
 
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect)
+        {
+            _manager?.OnWorkstationLocked();
+        }
+    }
+
     private void ExitCleanly()
     {
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         _hwndSource?.RemoveHook(WndProc);
         _hotkeys?.Dispose();
         _tray?.Dispose();

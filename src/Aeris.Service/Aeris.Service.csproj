@@ -12,7 +12,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Aeris.Service</AssemblyName>
     <RootNamespace>Aeris.Service</RootNamespace>
-    <Version>2.0.0</Version>
+    <Version>3.0.0</Version>
     <Product>Aeris</Product>
     <Description>Aeris Bluetooth Service (WinUSB + usbip-win2 HCI/L2CAP Proxy)</Description>
     <PublishReadyToRun>true</PublishReadyToRun>
@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+    <ProjectReference Include="..\Aeris.Audio\Aeris.Audio.csproj" />
   </ItemGroup>
 
 </Project>
