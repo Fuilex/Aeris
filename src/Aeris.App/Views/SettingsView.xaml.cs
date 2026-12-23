@@ -18,7 +18,7 @@ namespace Aeris.App.Views;
 
 public partial class SettingsView : UserControl
 {
-    private const string CurrentAppVersion = "3.0.0";
+    private const string CurrentAppVersion = "3.0.1";
     private const string GitHubRepoUrl = "https://github.com/Fuilex/Aeris";
     private const string GitHubDevUrl = "https://github.com/Fuilex";
     private const string GitHubReleasesApi = "https://api.github.com/repos/Fuilex/Aeris/releases?per_page=10";
