@@ -25,20 +25,25 @@ public partial class StyleView : UserControl
         (ThemeService.StyleEmber, l => l.StyleEmber)
     ];
 
-    private static readonly (string Hex, string TooltipRu, string TooltipEn)[] AccentPresets =
+    private static readonly (string Hex, string TooltipRu, string TooltipEn)[] ExtraAccentPresets =
     [
-        ("#0A84FF", "Синий", "Blue"),
         ("#5E5CE6", "Индиго", "Indigo"),
         ("#BF5AF2", "Фиолетовый", "Purple"),
         ("#FF375F", "Розовый", "Pink"),
+        ("#FF6B6B", "Коралловый", "Coral"),
         ("#FF9F0A", "Оранжевый", "Orange"),
+        ("#FFD60A", "Золотой", "Gold"),
         ("#30D158", "Зелёный", "Green"),
-        ("#38BDF8", "Небесный", "Sky")
+        ("#00C7BE", "Мятный", "Mint"),
+        ("#38BDF8", "Небесный", "Sky"),
+        ("#8E8E93", "Графит", "Graphite")
     ];
 
     private readonly DispatcherTimer _blurSaveDebounce;
     private AirPodsManager? _manager;
     private bool _isLoading;
+    private bool _isMoreColorsOpen;
+    private bool _isUpdatingPalette;
 
     public event EventHandler? BackRequested;
     public event EventHandler? AppearanceChanged;
@@ -76,6 +81,12 @@ public partial class StyleView : UserControl
             TitleLabel.Text = loc.StyleTitle;
             LblBgStyle.Text = loc.BackgroundStyleLabel.ToUpperInvariant();
             LblAccentColor.Text = loc.AccentColorLabel.ToUpperInvariant();
+            LblAccentBlue.Text = loc.IsEn ? "Blue" : "Синий";
+            LblAccentWhite.Text = loc.IsEn ? "White" : "Белый";
+            LblMoreColors.Text = loc.IsEn ? "More Colors & Palette" : "Доп. цвета и палитра";
+            LblPaletteTitle.Text = loc.IsEn ? "Custom Palette" : "Своя палитра";
+            LblPaletteSat.Text = loc.IsEn ? "Saturation" : "Насыщенность";
+            LblPaletteVal.Text = loc.IsEn ? "Brightness" : "Яркость";
             HdrStyleGlass.Text = loc.SectionStyleGlass;
             HdrStyleAssets.Text = loc.SectionStyleAssets;
 
@@ -117,12 +128,13 @@ public partial class StyleView : UserControl
     private void UpdateThemeButtons(AppThemePreference active)
     {
         var accent = (Brush)Application.Current.Resources["AccentBrush"];
+        var onAccent = (Brush)Application.Current.Resources["ButtonPrimaryTextBrush"];
         var secondary = (Brush)Application.Current.Resources["SecondaryTextBrush"];
 
         void StyleBtn(Button b, bool isActive)
         {
             b.Background = isActive ? accent : Brushes.Transparent;
-            b.Foreground = isActive ? Brushes.White : secondary;
+            b.Foreground = isActive ? onAccent : secondary;
             b.FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium;
         }
 
@@ -205,23 +217,165 @@ public partial class StyleView : UserControl
             BgStyleGrid.Children.Add(tile);
         }
 
-        // 2. Evenly spaced vibrant Apple Accent Color Orbs
+        // 2. Primary Blue & Adaptive White accent cards + Extra Swatches & Palette
+        UpdatePrimaryAccentButtons(s);
+        SyncPaletteControlsFromHex(curAccent, isDark);
+
         AccentSwatchesPanel.Children.Clear();
-        foreach (var p in AccentPresets)
+        foreach (var p in ExtraAccentPresets)
         {
             bool selected = string.Equals(curAccent, p.Hex, StringComparison.OrdinalIgnoreCase);
             var color = (Color)ColorConverter.ConvertFromString(p.Hex);
-            var dot = CreateAccentDot(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, () =>
-            {
-                if (_manager is null) return;
-                _manager.Settings.AccentColorHex = p.Hex;
-                _manager.SaveSettings();
-                AppearanceChanged?.Invoke(this, EventArgs.Empty);
-                BuildAppearanceSelectors(_manager.Settings, Loc.Current);
-                UpdateThemeButtons(_manager.Settings.Theme);
-            });
+            var dot = CreateAccentDot(color, selected, loc.IsEn ? p.TooltipEn : p.TooltipRu, () => ApplyAccentHex(p.Hex));
+            dot.Margin = new Thickness(0, 4, 0, 4);
             AccentSwatchesPanel.Children.Add(dot);
         }
+    }
+
+    private void UpdatePrimaryAccentButtons(AppSettings s)
+    {
+        bool isDark = ThemeService.ResolveIsDark(s.Theme);
+        string cur = s.AccentColorHex ?? ThemeService.AccentBlueHex;
+        bool isBlue = string.Equals(cur, ThemeService.AccentBlueHex, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(cur, "#007AFF", StringComparison.OrdinalIgnoreCase);
+        bool isWhite = ThemeService.IsWhiteAccent(cur);
+
+        var surfaceMuted = (Brush)Application.Current.Resources["SurfaceMutedBrush"];
+        var primaryText = (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        var rim = (Brush)Application.Current.Resources["GlassRimBrush"];
+        var accentBrush = (Brush)Application.Current.Resources["AccentBrush"];
+        var onAccent = (Brush)Application.Current.Resources["ButtonPrimaryTextBrush"];
+
+        // Adaptive dot for White accent (light white on Dark, graphite on Light)
+        DotAccentWhite.Fill = new SolidColorBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E));
+
+        void StylePrimary(Button btn, TextBlock lbl, bool active)
+        {
+            btn.Background = active ? accentBrush : surfaceMuted;
+            btn.BorderBrush = active ? accentBrush : rim;
+            btn.BorderThickness = new Thickness(active ? 1.2 : 0.8);
+            lbl.Foreground = active ? onAccent : primaryText;
+        }
+
+        StylePrimary(BtnAccentPrimaryBlue, LblAccentBlue, isBlue);
+        StylePrimary(BtnAccentPrimaryWhite, LblAccentWhite, isWhite);
+
+        Color effColor = ThemeService.ResolveEffectiveAccentColor(cur, isDark);
+        CustomAccentBadgeDot.Fill = new SolidColorBrush(effColor);
+    }
+
+    private void ApplyAccentHex(string hex, bool saveImmediately = true)
+    {
+        if (_manager is null) return;
+        _manager.Settings.AccentColorHex = hex.ToUpperInvariant();
+        if (saveImmediately)
+            _manager.SaveSettings();
+        else
+        {
+            _blurSaveDebounce.Stop();
+            _blurSaveDebounce.Start();
+        }
+        AppearanceChanged?.Invoke(this, EventArgs.Empty);
+        BuildAppearanceSelectors(_manager.Settings, Loc.Current);
+        UpdateThemeButtons(_manager.Settings.Theme);
+    }
+
+    private void OnPrimaryAccentBlueClick(object sender, RoutedEventArgs e) => ApplyAccentHex(ThemeService.AccentBlueHex);
+    private void OnPrimaryAccentWhiteClick(object sender, RoutedEventArgs e) => ApplyAccentHex(ThemeService.AccentWhiteHex);
+
+    private void OnMoreColorsToggleClick(object sender, MouseButtonEventArgs e)
+    {
+        _isMoreColorsOpen = !_isMoreColorsOpen;
+        MoreColorsPanel.Visibility = _isMoreColorsOpen ? Visibility.Visible : Visibility.Collapsed;
+        MoreColorsChevronRotate.Angle = _isMoreColorsOpen ? 180.0 : 0.0;
+    }
+
+    private void SyncPaletteControlsFromHex(string hex, bool isDark)
+    {
+        _isUpdatingPalette = true;
+        try
+        {
+            Color c = ThemeService.ResolveEffectiveAccentColor(hex, isDark);
+            RgbToHsv(c, out double h, out double s, out double v);
+            SliderPaletteHue.Value = h;
+            SliderPaletteSat.Value = s * 100.0;
+            SliderPaletteVal.Value = Math.Clamp(v * 100.0, 35.0, 100.0);
+            PalettePreviewSwatch.Background = new SolidColorBrush(c);
+            if (!TxtAccentHex.IsKeyboardFocusWithin)
+                TxtAccentHex.Text = hex.ToUpperInvariant();
+        }
+        finally
+        {
+            _isUpdatingPalette = false;
+        }
+    }
+
+    private void OnPaletteSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isLoading || _isUpdatingPalette || _manager is null) return;
+        Color c = HsvToRgb(SliderPaletteHue.Value, SliderPaletteSat.Value / 100.0, SliderPaletteVal.Value / 100.0);
+        string hex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+        PalettePreviewSwatch.Background = new SolidColorBrush(c);
+        TxtAccentHex.Text = hex;
+        ApplyAccentHex(hex, saveImmediately: false);
+    }
+
+    private void OnHexAccentKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            CommitTypedHex();
+            Keyboard.ClearFocus();
+        }
+    }
+
+    private void OnHexAccentLostFocus(object sender, RoutedEventArgs e) => CommitTypedHex();
+
+    private void CommitTypedHex()
+    {
+        if (_manager is null) return;
+        if (ThemeService.TryParseHexColor(TxtAccentHex.Text, out Color c))
+            ApplyAccentHex($"#{c.R:X2}{c.G:X2}{c.B:X2}");
+        else
+            TxtAccentHex.Text = (_manager.Settings.AccentColorHex ?? ThemeService.AccentBlueHex).ToUpperInvariant();
+    }
+
+    private static void RgbToHsv(Color c, out double h, out double s, out double v)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b));
+        double min = Math.Min(r, Math.Min(g, b));
+        double delta = max - min;
+        v = max;
+        s = max <= 1e-6 ? 0.0 : delta / max;
+        if (delta <= 1e-6) { h = 0.0; return; }
+        if (max == r) h = 60.0 * (((g - b) / delta) % 6.0);
+        else if (max == g) h = 60.0 * (((b - r) / delta) + 2.0);
+        else h = 60.0 * (((r - g) / delta) + 4.0);
+        if (h < 0) h += 360.0;
+    }
+
+    private static Color HsvToRgb(double h, double s, double v)
+    {
+        h = ((h % 360.0) + 360.0) % 360.0;
+        s = Math.Clamp(s, 0.0, 1.0);
+        v = Math.Clamp(v, 0.0, 1.0);
+        double c = v * s;
+        double x = c * (1.0 - Math.Abs((h / 60.0) % 2.0 - 1.0));
+        double m = v - c;
+        (double r, double g, double b) = h switch
+        {
+            < 60 => (c, x, 0.0),
+            < 120 => (x, c, 0.0),
+            < 180 => (0.0, c, x),
+            < 240 => (0.0, x, c),
+            < 300 => (x, 0.0, c),
+            _ => (c, 0.0, x)
+        };
+        return Color.FromRgb(
+            (byte)Math.Clamp(Math.Round((r + m) * 255.0), 0, 255),
+            (byte)Math.Clamp(Math.Round((g + m) * 255.0), 0, 255),
+            (byte)Math.Clamp(Math.Round((b + m) * 255.0), 0, 255));
     }
 
     public static StackPanel CreateGalleryCard(

@@ -286,7 +286,7 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentBrush}" />
-                            <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter Property="Foreground" Value="{DynamicResource ButtonPrimaryTextBrush}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -394,7 +394,8 @@
                             <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}" />
                             <Setter TargetName="Pill" Property="BorderBrush" Value="#38FFFFFF" />
                             <Setter TargetName="CheckMark" Property="Visibility" Value="Visible" />
-                            <Setter Property="Foreground" Value="#FFFFFF" />
+                            <Setter TargetName="CheckMark" Property="Stroke" Value="{DynamicResource ButtonPrimaryTextBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource ButtonPrimaryTextBrush}" />
                             <Setter Property="FontWeight" Value="SemiBold" />
                         </Trigger>
                         <MultiTrigger>

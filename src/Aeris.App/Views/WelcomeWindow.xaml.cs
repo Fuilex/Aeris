@@ -1363,6 +1363,10 @@ public partial class WelcomeWindow : Window
         LblQuickAutoStart.Text = loc.LaunchWithWindows;
         LblQuickStartMin.Text = loc.StartMinimized;
         LblQuickPopup.Text = loc.ConnectionPopupLabel;
+        LblQuickAccent.Text = loc.AccentColorLabel;
+        LblWelcomeAccentBlue.Text = loc.IsEn ? "Blue" : "Синий";
+        LblWelcomeAccentWhite.Text = loc.IsEn ? "White" : "Белый";
+        UpdateWelcomeAccentButtons();
 
         ConfigureSlide1ModesForCurrentDevice(snapPill: true);
         RefreshNavControls();
@@ -1483,6 +1487,44 @@ public partial class WelcomeWindow : Window
         _manager.Settings.ShowConnectionPopup = ToggleQuickPopup.IsChecked == true;
         AutoStartService.SetEnabled(_manager.Settings.AutoStart, _manager.Settings.StartMinimized);
         _manager.SaveSettings();
+    }
+
+    private void OnWelcomeAccentBlueClick(object sender, RoutedEventArgs e) => ApplyWelcomeAccent(ThemeService.AccentBlueHex);
+    private void OnWelcomeAccentWhiteClick(object sender, RoutedEventArgs e) => ApplyWelcomeAccent(ThemeService.AccentWhiteHex);
+
+    private void ApplyWelcomeAccent(string hex)
+    {
+        _manager.Settings.AccentColorHex = hex;
+        _manager.SaveSettings();
+        ApplyThemeAndBackdrop();
+        UpdateWelcomeAccentButtons();
+    }
+
+    private void UpdateWelcomeAccentButtons()
+    {
+        bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        string cur = _manager.Settings.AccentColorHex ?? ThemeService.AccentBlueHex;
+        bool isWhite = ThemeService.IsWhiteAccent(cur);
+        bool isBlue = !isWhite;
+
+        var surfaceMuted = (Brush)Application.Current.Resources["SurfaceMutedBrush"];
+        var primaryText = (Brush)Application.Current.Resources["PrimaryTextBrush"];
+        var rim = (Brush)Application.Current.Resources["GlassRimBrush"];
+        var accentBrush = (Brush)Application.Current.Resources["AccentBrush"];
+        var onAccent = (Brush)Application.Current.Resources["ButtonPrimaryTextBrush"];
+
+        DotWelcomeAccentWhite.Fill = FreezeBrush(isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E));
+
+        void StylePill(Button btn, TextBlock lbl, bool active)
+        {
+            btn.Background = active ? accentBrush : surfaceMuted;
+            btn.BorderBrush = active ? accentBrush : rim;
+            btn.BorderThickness = new Thickness(active ? 1.1 : 0.8);
+            lbl.Foreground = active ? onAccent : primaryText;
+        }
+
+        StylePill(BtnWelcomeAccentBlue, LblWelcomeAccentBlue, isBlue);
+        StylePill(BtnWelcomeAccentWhite, LblWelcomeAccentWhite, isWhite);
     }
 
     private void OnNextClick(object sender, RoutedEventArgs e)

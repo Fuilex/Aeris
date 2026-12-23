@@ -22,6 +22,34 @@ public static class ThemeService
     public const string StyleEmber = "ember";
     public const string StyleObsidian = "obsidian";
 
+    public const string AccentBlueHex = "#0A84FF";
+    public const string AccentWhiteHex = "#FFFFFF";
+
+    public static bool IsWhiteAccent(string? hex)
+    {
+        if (!TryParseHexColor(hex, out Color c)) return false;
+        int max = Math.Max(c.R, Math.Max(c.G, c.B));
+        int min = Math.Min(c.R, Math.Min(c.G, c.B));
+        return max >= 232 && (max - min) <= 18;
+    }
+
+    public static Color ResolveEffectiveAccentColor(string? accentColorHex, bool isDark)
+    {
+        if (IsWhiteAccent(accentColorHex))
+            return isDark ? Color.FromRgb(0xF5, 0xF5, 0xF7) : Color.FromRgb(0x1C, 0x1C, 0x1E);
+
+        if (TryParseHexColor(accentColorHex, out Color parsed))
+            return parsed;
+
+        return isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF);
+    }
+
+    public static Color GetContrastingOnAccentColor(Color accent)
+    {
+        double lum = (0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B) / 255.0;
+        return lum > 0.58 ? Color.FromRgb(0x11, 0x12, 0x16) : Colors.White;
+    }
+
     public static bool ResolveIsDark(AppThemePreference preference) => preference switch
     {
         AppThemePreference.Light => false,
@@ -180,12 +208,18 @@ public static class ThemeService
         bool hasCustomBg = !hasExplicitStyle && TryParseHexColor(backgroundTintHex, out Color customBg);
         if (!hasCustomBg) customBg = palette.BaseMid;
 
-        Color accent = TryParseHexColor(accentColorHex, out Color parsedAccent)
-            ? parsedAccent
-            : (isDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
-        Color accentLight = ShiftBrightness(accent, +0.22);
-        Color accentHover = ShiftBrightness(accent, +0.14);
-        Color accentDark = ShiftBrightness(accent, -0.18);
+        Color accent = ResolveEffectiveAccentColor(accentColorHex, isDark);
+        Color onAccent = GetContrastingOnAccentColor(accent);
+        bool isMonochromeWhite = IsWhiteAccent(accentColorHex);
+        Color accentLight = isMonochromeWhite
+            ? (isDark ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0x2E, 0x2E, 0x32))
+            : ShiftBrightness(accent, +0.22);
+        Color accentHover = isMonochromeWhite
+            ? (isDark ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0x2C, 0x2C, 0x2E))
+            : ShiftBrightness(accent, +0.14);
+        Color accentDark = isMonochromeWhite
+            ? (isDark ? Color.FromRgb(0xE2, 0xE3, 0xE8) : Color.FromRgb(0x14, 0x14, 0x16))
+            : ShiftBrightness(accent, -0.18);
 
         double density = 1.0 - Math.Clamp(glassTransparency, 0.0, 1.0);
         byte darkTop = useAcrylic ? (byte)(isClear ? Math.Clamp(6 + density * 48, 6, 62) : Math.Clamp(70 + density * 145, 70, 220)) : (byte)255;
@@ -256,10 +290,10 @@ public static class ThemeService
             SetBrush(res, "VolumeIconEmptyBrush", Color.FromArgb(0xE2, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ModeTrackBrush", useAcrylic ? Color.FromArgb(0x46, 0x08, 0x09, 0x0D) : Color.FromRgb(0x2A, 0x2A, 0x2F));
             SetBrush(res, "ModeInactiveIconBrush", Color.FromArgb(0xEE, 0xF5, 0xF5, 0xF7));
-            SetBrush(res, "ModeActiveIconBrush", Colors.White);
+            SetBrush(res, "ModeActiveIconBrush", onAccent);
             SetBrush(res, "HeroGlowBrush", Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ButtonPrimaryBrush", accent);
-            SetBrush(res, "ButtonPrimaryTextBrush", Colors.White);
+            SetBrush(res, "ButtonPrimaryTextBrush", onAccent);
 
             res["WindowRimBrush"] = MakeVerticalRim(0x48, 0x14, 0x0C, 0x22, Colors.White);
             res["GlassRimBrush"] = MakeVerticalRim(0x40, 0x12, 0x10, 0x20, Colors.White);
@@ -324,10 +358,10 @@ public static class ThemeService
             SetBrush(res, "VolumeIconEmptyBrush", Color.FromRgb(0x6E, 0x6E, 0x73));
             SetBrush(res, "ModeTrackBrush", useAcrylic ? Color.FromArgb(0x88, 0xE4, 0xE6, 0xEE) : Color.FromRgb(0xE8, 0xE8, 0xEE));
             SetBrush(res, "ModeInactiveIconBrush", Color.FromRgb(0x1D, 0x1D, 0x1F));
-            SetBrush(res, "ModeActiveIconBrush", Colors.White);
+            SetBrush(res, "ModeActiveIconBrush", onAccent);
             SetBrush(res, "HeroGlowBrush", Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF));
             SetBrush(res, "ButtonPrimaryBrush", accent);
-            SetBrush(res, "ButtonPrimaryTextBrush", Colors.White);
+            SetBrush(res, "ButtonPrimaryTextBrush", onAccent);
 
             res["WindowRimBrush"] = MakeVerticalRim(0xCC, 0x55, 0x33, 0x55, Colors.White);
             res["GlassRimBrush"] = MakeVerticalRim(0xCC, 0x42, 0x24, 0x48, Colors.White);

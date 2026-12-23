@@ -1106,9 +1106,7 @@ public partial class MainWindow : Window
         double density = 1.0 - glassTransparency;
 
         var palette = ThemeService.GetAuraPalette(_manager.Settings.BackgroundStyle, _manager.Settings.AccentColorHex, effectiveDark);
-        Color accent = ThemeService.TryParseHexColor(_manager.Settings.AccentColorHex, out Color parsedAccent)
-            ? parsedAccent
-            : (effectiveDark ? Color.FromRgb(0x0A, 0x84, 0xFF) : Color.FromRgb(0x00, 0x7A, 0xFF));
+        Color accent = ThemeService.ResolveEffectiveAccentColor(_manager.Settings.AccentColorHex, effectiveDark);
 
         GlassViewport.Lighting.Step(dt);
         _modeVisualizer.Step(dt);

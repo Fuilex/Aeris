@@ -69,7 +69,7 @@
 
                 <UniformGrid x:Name="BgStyleGrid" Columns="3" Margin="-5,0,-5,18" />
 
-                <!-- 3. ACCENT COLOR PILL BAR -->
+                <!-- 3. PRIMARY ACCENT COLORS (BLUE & ADAPTIVE WHITE) + EXPANDABLE PALETTE -->
                 <TextBlock x:Name="LblAccentColor"
                            Text="АКЦЕНТНЫЙ ЦВЕТ"
                            FontFamily="{DynamicResource AerisDisplayFont}"
@@ -79,7 +79,157 @@
                            Margin="6,0,0,8" />
 
                 <Border Style="{StaticResource GlassCardStyle}" Padding="14,12" Margin="0,0,0,18">
-                    <UniformGrid x:Name="AccentSwatchesPanel" Columns="7" HorizontalAlignment="Stretch" />
+                    <StackPanel>
+                        <!-- Primary Blue & Adaptive White accent cards -->
+                        <UniformGrid Columns="2">
+                            <Button x:Name="BtnAccentPrimaryBlue"
+                                    Margin="0,0,5,0" Height="42" Cursor="Hand"
+                                    BorderThickness="0" Background="Transparent"
+                                    FocusVisualStyle="{x:Null}"
+                                    Click="OnPrimaryAccentBlueClick">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" CornerRadius="12"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                Padding="12,0">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="16" Height="16" Fill="#0A84FF" Stroke="#38FFFFFF" StrokeThickness="0.8" Margin="0,0,8,0" />
+                                    <TextBlock x:Name="LblAccentBlue" Text="Синий" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnAccentPrimaryWhite"
+                                    Margin="5,0,0,0" Height="42" Cursor="Hand"
+                                    BorderThickness="0" Background="Transparent"
+                                    FocusVisualStyle="{x:Null}"
+                                    Click="OnPrimaryAccentWhiteClick">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" CornerRadius="12"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                Padding="12,0">
+                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="DotAccentWhite" Width="16" Height="16" Fill="#F5F5F7" Stroke="#44808080" StrokeThickness="1.0" Margin="0,0,8,0" />
+                                    <TextBlock x:Name="LblAccentWhite" Text="Белый" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+
+                        <!-- Collapsible tab: More Colors & Custom Palette -->
+                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" Margin="0,12,0,0" />
+                        <Grid x:Name="RowMoreColorsToggle" Height="40" Background="Transparent" Cursor="Hand"
+                              MouseLeftButtonUp="OnMoreColorsToggleClick">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="CustomAccentBadgeDot" Width="12" Height="12" Fill="{DynamicResource AccentBrush}"
+                                         Stroke="#38FFFFFF" StrokeThickness="0.7" Margin="2,0,8,0" />
+                                <TextBlock x:Name="LblMoreColors" Text="Доп. цвета и палитра"
+                                           FontSize="13" FontWeight="Medium"
+                                           Foreground="{DynamicResource PrimaryTextBrush}"
+                                           VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Path x:Name="MoreColorsChevron" Grid.Column="1"
+                                  Data="M 0,0 L 4.5,4.5 L 9,0"
+                                  Stroke="{DynamicResource SecondaryTextBrush}"
+                                  StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  Width="10" Height="6" Stretch="Uniform"
+                                  VerticalAlignment="Center" Margin="8,0,4,0"
+                                  RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <RotateTransform x:Name="MoreColorsChevronRotate" Angle="0" />
+                                </Path.RenderTransform>
+                            </Path>
+                        </Grid>
+
+                        <StackPanel x:Name="MoreColorsPanel" Visibility="Collapsed" Margin="0,6,0,2">
+                            <UniformGrid x:Name="AccentSwatchesPanel" Columns="5" HorizontalAlignment="Stretch" Margin="0,0,0,12" />
+
+                            <Border Height="0.7" Background="{DynamicResource DividerBrush}" Margin="0,0,0,10" />
+
+                            <!-- Interactive Hue / Saturation / Brightness Palette + HEX input -->
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border x:Name="PalettePreviewSwatch" Grid.Column="0"
+                                        Width="28" Height="28" CornerRadius="14"
+                                        BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1"
+                                        VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock x:Name="LblPaletteTitle" Grid.Column="1" Text="Палитра"
+                                           FontSize="12.5" FontWeight="Medium"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           VerticalAlignment="Center" />
+                                <TextBox x:Name="TxtAccentHex" Grid.Column="2"
+                                         Width="88" Height="28"
+                                         Text="#0A84FF"
+                                         FontFamily="Consolas, Segoe UI" FontSize="12"
+                                         VerticalContentAlignment="Center" HorizontalContentAlignment="Center"
+                                         Padding="6,0"
+                                         KeyDown="OnHexAccentKeyDown"
+                                         LostFocus="OnHexAccentLostFocus" />
+                            </Grid>
+
+                            <!-- Hue Spectrum Bar -->
+                            <Grid Height="26" Margin="0,2,0,4">
+                                <Border Height="8" CornerRadius="4" VerticalAlignment="Center" Margin="4,0">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                            <GradientStop Color="#FF3B30" Offset="0.00" />
+                                            <GradientStop Color="#FF9500" Offset="0.16" />
+                                            <GradientStop Color="#FFCC00" Offset="0.30" />
+                                            <GradientStop Color="#34C759" Offset="0.46" />
+                                            <GradientStop Color="#00C7BE" Offset="0.60" />
+                                            <GradientStop Color="#0A84FF" Offset="0.72" />
+                                            <GradientStop Color="#5E5CE6" Offset="0.82" />
+                                            <GradientStop Color="#BF5AF2" Offset="0.92" />
+                                            <GradientStop Color="#FF2D55" Offset="1.00" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <Slider x:Name="SliderPaletteHue" Minimum="0" Maximum="360" Value="210"
+                                        VerticalAlignment="Center" ValueChanged="OnPaletteSliderChanged" />
+                            </Grid>
+
+                            <Grid Height="28">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblPaletteSat" Grid.Column="0" Text="Насыщенность"
+                                           FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                <Slider x:Name="SliderPaletteSat" Grid.Column="1" Minimum="0" Maximum="100" Value="96"
+                                        VerticalAlignment="Center" ValueChanged="OnPaletteSliderChanged" />
+                            </Grid>
+
+                            <Grid Height="28">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblPaletteVal" Grid.Column="0" Text="Яркость"
+                                           FontSize="11.5" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                                <Slider x:Name="SliderPaletteVal" Grid.Column="1" Minimum="35" Maximum="100" Value="100"
+                                        VerticalAlignment="Center" ValueChanged="OnPaletteSliderChanged" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
 
                 <!-- 4. EFFECTS & MOTION -->
