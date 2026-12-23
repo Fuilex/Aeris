@@ -3,53 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:motion="clr-namespace:Aeris.App.Motion">
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!-- Clean iOS Settings header bar -->
-        <Grid Grid.Row="0" Margin="18,12,18,10">
-            <Button x:Name="BackButton"
-                    Style="{StaticResource AppleSecondaryButtonStyle}"
-                    HorizontalAlignment="Left"
-                    Padding="10,6"
-                    Click="OnBackClick">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Path Data="{StaticResource IconBack}"
-                          Stroke="{DynamicResource AccentBrush}"
-                          StrokeThickness="2.2"
-                          StrokeStartLineCap="Round"
-                          StrokeEndLineCap="Round"
-                          StrokeLineJoin="Round"
-                          Width="12" Height="12"
-                          Stretch="Uniform"
-                          Margin="0,0,5,0" />
-                    <TextBlock x:Name="BackLabel"
-                               Text="Назад"
-                               Foreground="{DynamicResource AccentBrush}"
-                               FontFamily="{DynamicResource AerisTextFont}"
-                               FontSize="13.5"
-                               FontWeight="Medium" />
-                </StackPanel>
-            </Button>
-
-            <TextBlock x:Name="TitleLabel"
-                       Text="Настройки"
-                       FontFamily="{DynamicResource AerisDisplayFont}"
-                       FontSize="16"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource PrimaryTextBrush}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
-        </Grid>
-
-        <!-- Scrollable grouped Apple Settings sections -->
-        <ScrollViewer Grid.Row="1"
+        <!-- Full-bleed scrollable Apple Settings passing smoothly under the floating header with iOS 26 progressive edge fade -->
+        <ScrollViewer x:Name="SettingsScrollViewer"
                       motion:SmoothSpringScrollBehavior.IsEnabled="True"
+                      motion:ScrollEdgeFadeBehavior.IsEnabled="True"
+                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="74"
+                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="46"
+                      motion:ScrollEdgeFadeBehavior.TopScrim="{Binding ElementName=TopEdgeScrim}"
+                      motion:ScrollEdgeFadeBehavior.BottomScrim="{Binding ElementName=BottomEdgeScrim}"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="20,4,20,26">
+                      Padding="20,58,20,34">
             <StackPanel>
 
                 <!-- 1. GENERAL -->
@@ -1562,5 +1526,55 @@
                 </Border>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- Adaptive iOS 26 progressive top & bottom scroll-edge scrims (theme & transparency aware) -->
+        <Rectangle x:Name="TopEdgeScrim"
+                   Height="78"
+                   VerticalAlignment="Top"
+                   IsHitTestVisible="False"
+                   Opacity="0"
+                   Fill="{DynamicResource ScrollEdgeTopBrush}" />
+        <Rectangle x:Name="BottomEdgeScrim"
+                   Height="48"
+                   VerticalAlignment="Bottom"
+                   IsHitTestVisible="False"
+                   Opacity="0"
+                   Fill="{DynamicResource ScrollEdgeBottomBrush}" />
+
+        <!-- Floating iOS Settings header bar above the progressive fade -->
+        <Grid VerticalAlignment="Top" Margin="18,12,18,10">
+            <Button x:Name="BackButton"
+                    Style="{StaticResource AppleSecondaryButtonStyle}"
+                    HorizontalAlignment="Left"
+                    Padding="10,6"
+                    Click="OnBackClick">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Data="{StaticResource IconBack}"
+                          Stroke="{DynamicResource AccentBrush}"
+                          StrokeThickness="2.2"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          StrokeLineJoin="Round"
+                          Width="12" Height="12"
+                          Stretch="Uniform"
+                          Margin="0,0,5,0" />
+                    <TextBlock x:Name="BackLabel"
+                               Text="Назад"
+                               Foreground="{DynamicResource AccentBrush}"
+                               FontFamily="{DynamicResource AerisTextFont}"
+                               FontSize="13.5"
+                               FontWeight="Medium" />
+                </StackPanel>
+            </Button>
+
+            <TextBlock x:Name="TitleLabel"
+                       Text="Настройки"
+                       FontFamily="{DynamicResource AerisDisplayFont}"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Grid>
     </Grid>
 </UserControl>

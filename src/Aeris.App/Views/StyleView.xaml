@@ -3,45 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:motion="clr-namespace:Aeris.App.Motion">
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <!-- Clean iOS 27 Header: Circular Liquid Glass Back Button + Centered Title -->
-        <Grid Grid.Row="0" Height="52" Margin="18,8,18,4">
-            <Button x:Name="BackButton"
-                    Style="{StaticResource HeaderIconButtonStyle}"
-                    Width="36" Height="36"
-                    HorizontalAlignment="Left"
-                    VerticalAlignment="Center"
-                    Click="OnBackClick">
-                <Path Data="{StaticResource IconBack}"
-                      Stroke="{DynamicResource PrimaryTextBrush}"
-                      StrokeThickness="2.2"
-                      StrokeStartLineCap="Round"
-                      StrokeEndLineCap="Round"
-                      StrokeLineJoin="Round"
-                      Width="13" Height="13"
-                      Stretch="Uniform"
-                      Margin="0,0,1.5,0" />
-            </Button>
-
-            <TextBlock x:Name="TitleLabel"
-                       Text="Стиль"
-                       FontFamily="{DynamicResource AerisDisplayFont}"
-                       FontSize="17"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource PrimaryTextBrush}"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
-        </Grid>
-
-        <ScrollViewer Grid.Row="1"
+        <ScrollViewer x:Name="StyleScrollViewer"
                       motion:SmoothSpringScrollBehavior.IsEnabled="True"
+                      motion:ScrollEdgeFadeBehavior.IsEnabled="True"
+                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="74"
+                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="46"
+                      motion:ScrollEdgeFadeBehavior.TopScrim="{Binding ElementName=TopEdgeScrim}"
+                      motion:ScrollEdgeFadeBehavior.BottomScrim="{Binding ElementName=BottomEdgeScrim}"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="20,4,20,24">
+                      Padding="20,62,20,34">
             <StackPanel>
 
                 <!-- 1. FULL-WIDTH APPLE APPEARANCE SEGMENTED PILL -->
@@ -307,5 +278,48 @@
                 </Border>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- Adaptive iOS 26 progressive top & bottom scroll-edge scrims -->
+        <Rectangle x:Name="TopEdgeScrim"
+                   Height="78"
+                   VerticalAlignment="Top"
+                   IsHitTestVisible="False"
+                   Opacity="0"
+                   Fill="{DynamicResource ScrollEdgeTopBrush}" />
+        <Rectangle x:Name="BottomEdgeScrim"
+                   Height="48"
+                   VerticalAlignment="Bottom"
+                   IsHitTestVisible="False"
+                   Opacity="0"
+                   Fill="{DynamicResource ScrollEdgeBottomBrush}" />
+
+        <!-- Floating iOS 27 Header: Circular Liquid Glass Back Button + Centered Title -->
+        <Grid VerticalAlignment="Top" Height="52" Margin="18,8,18,4">
+            <Button x:Name="BackButton"
+                    Style="{StaticResource HeaderIconButtonStyle}"
+                    Width="36" Height="36"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Click="OnBackClick">
+                <Path Data="{StaticResource IconBack}"
+                      Stroke="{DynamicResource PrimaryTextBrush}"
+                      StrokeThickness="2.2"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"
+                      StrokeLineJoin="Round"
+                      Width="13" Height="13"
+                      Stretch="Uniform"
+                      Margin="0,0,1.5,0" />
+            </Button>
+
+            <TextBlock x:Name="TitleLabel"
+                       Text="Стиль"
+                       FontFamily="{DynamicResource AerisDisplayFont}"
+                       FontSize="17"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource PrimaryTextBrush}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+        </Grid>
     </Grid>
 </UserControl>

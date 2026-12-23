@@ -155,6 +155,8 @@ public static class ThemeService
             tint.Freeze();
             res["WindowTintBrush"] = tint;
         }
+
+        UpdateScrollEdgeBrushes(res, isDark, useAcrylic, isClear, palette, hasCustomBg, customBg);
     }
 
     public static void Apply(
@@ -344,6 +346,58 @@ public static class ThemeService
         res["ActivePillBrush"] = activePill;
 
         res["ActivePillRimBrush"] = MakeVerticalRim(0x9A, 0x2E, 0x22, 0x44, Colors.White);
+
+        UpdateScrollEdgeBrushes(res, isDark, useAcrylic, isClear, palette, hasCustomBg, customBg);
+    }
+
+    private static void UpdateScrollEdgeBrushes(
+        ResourceDictionary res,
+        bool isDark,
+        bool useAcrylic,
+        bool isClear,
+        AuraPalette palette,
+        bool hasCustomBg,
+        Color customBg)
+    {
+        Color topRgb = isDark
+            ? (hasCustomBg ? ShiftBrightness(customBg, -0.08) : palette.BaseTop)
+            : (palette.ShowOrbs ? BlendLightTint(palette.Orb1, 0.94) : Color.FromRgb(0xF6, 0xF7, 0xFA));
+        Color botRgb = isDark
+            ? (hasCustomBg ? ShiftBrightness(customBg, -0.10) : palette.BaseBot)
+            : (palette.ShowOrbs ? BlendLightTint(palette.Orb2, 0.92) : Color.FromRgb(0xEE, 0xF0, 0xF5));
+
+        // Attenuate scrims on transparent Liquid Glass & animated auras so OpacityMask does the work
+        // without creating opaque stripes; deepen on solid Obsidian/Light for rich iOS 26 edge depth.
+        double topScale = useAcrylic
+            ? (isClear ? 0.24 : 0.48)
+            : (palette.ShowOrbs ? 0.42 : 0.84);
+        double botScale = useAcrylic
+            ? (isClear ? 0.18 : 0.36)
+            : (palette.ShowOrbs ? 0.32 : 0.74);
+
+        var topBrush = new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new(Color.FromArgb((byte)Math.Round(255 * topScale), topRgb.R, topRgb.G, topRgb.B), 0.0),
+                new(Color.FromArgb((byte)Math.Round(255 * topScale * 0.72), topRgb.R, topRgb.G, topRgb.B), 0.46),
+                new(Color.FromArgb((byte)Math.Round(255 * topScale * 0.24), topRgb.R, topRgb.G, topRgb.B), 0.78),
+                new(Color.FromArgb(0, topRgb.R, topRgb.G, topRgb.B), 1.0)
+            },
+            new Point(0, 0), new Point(0, 1));
+        topBrush.Freeze();
+        res["ScrollEdgeTopBrush"] = topBrush;
+
+        var botBrush = new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new(Color.FromArgb(0, botRgb.R, botRgb.G, botRgb.B), 0.0),
+                new(Color.FromArgb((byte)Math.Round(255 * botScale * 0.28), botRgb.R, botRgb.G, botRgb.B), 0.32),
+                new(Color.FromArgb((byte)Math.Round(255 * botScale * 0.76), botRgb.R, botRgb.G, botRgb.B), 0.72),
+                new(Color.FromArgb((byte)Math.Round(255 * botScale), botRgb.R, botRgb.G, botRgb.B), 1.0)
+            },
+            new Point(0, 0), new Point(0, 1));
+        botBrush.Freeze();
+        res["ScrollEdgeBottomBrush"] = botBrush;
     }
 
     public static bool TryParseHexColor(string? hex, out Color color)
