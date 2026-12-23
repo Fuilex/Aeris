@@ -47,6 +47,20 @@ public static class ScrollEdgeFadeBehavior
             typeof(ScrollEdgeFadeBehavior),
             new PropertyMetadata(null));
 
+    public static readonly DependencyProperty TopBlurProperty =
+        DependencyProperty.RegisterAttached(
+            "TopBlur",
+            typeof(UIElement),
+            typeof(ScrollEdgeFadeBehavior),
+            new PropertyMetadata(null));
+
+    public static readonly DependencyProperty BottomBlurProperty =
+        DependencyProperty.RegisterAttached(
+            "BottomBlur",
+            typeof(UIElement),
+            typeof(ScrollEdgeFadeBehavior),
+            new PropertyMetadata(null));
+
     private static readonly DependencyProperty StateProperty =
         DependencyProperty.RegisterAttached(
             "State",
@@ -68,6 +82,12 @@ public static class ScrollEdgeFadeBehavior
 
     public static UIElement? GetBottomScrim(DependencyObject obj) => (UIElement?)obj.GetValue(BottomScrimProperty);
     public static void SetBottomScrim(DependencyObject obj, UIElement? value) => obj.SetValue(BottomScrimProperty, value);
+
+    public static UIElement? GetTopBlur(DependencyObject obj) => (UIElement?)obj.GetValue(TopBlurProperty);
+    public static void SetTopBlur(DependencyObject obj, UIElement? value) => obj.SetValue(TopBlurProperty, value);
+
+    public static UIElement? GetBottomBlur(DependencyObject obj) => (UIElement?)obj.GetValue(BottomBlurProperty);
+    public static void SetBottomBlur(DependencyObject obj, UIElement? value) => obj.SetValue(BottomBlurProperty, value);
 
     private static void OnIsEnabledChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -196,6 +216,12 @@ public static class ScrollEdgeFadeBehavior
 
             if (GetBottomScrim(_sv) is { } botScrim)
                 botScrim.Opacity = botT;
+
+            if (GetTopBlur(_sv) is { } topBlur)
+                topBlur.Opacity = topT * 0.92;
+
+            if (GetBottomBlur(_sv) is { } botBlur)
+                botBlur.Opacity = botT * 0.88;
         }
 
         private static double SmoothStep(double x) => x * x * (3.0 - 2.0 * x);

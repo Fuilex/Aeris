@@ -3,18 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:motion="clr-namespace:Aeris.App.Motion">
     <Grid>
-        <!-- Full-bleed scrollable Apple Settings passing smoothly under the floating header with iOS 26 progressive edge fade -->
+        <!-- Full-bleed scrollable Apple Settings: Padding MUST be 0 so ScrollContentPresenter never hard-clips! -->
         <ScrollViewer x:Name="SettingsScrollViewer"
                       motion:SmoothSpringScrollBehavior.IsEnabled="True"
                       motion:ScrollEdgeFadeBehavior.IsEnabled="True"
-                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="116"
-                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="86"
+                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="112"
+                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="84"
                       motion:ScrollEdgeFadeBehavior.TopScrim="{Binding ElementName=TopEdgeScrim}"
                       motion:ScrollEdgeFadeBehavior.BottomScrim="{Binding ElementName=BottomEdgeScrim}"
+                      motion:ScrollEdgeFadeBehavior.TopBlur="{Binding ElementName=TopEdgeBlur}"
+                      motion:ScrollEdgeFadeBehavior.BottomBlur="{Binding ElementName=BottomEdgeBlur}"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="20,62,20,46">
-            <StackPanel>
+                      Padding="0">
+            <StackPanel Margin="20,64,20,48">
 
                 <!-- 1. GENERAL -->
                 <TextBlock x:Name="HdrGeneral" Text="ОСНОВНЫЕ" FontSize="11.5" FontWeight="SemiBold"
@@ -1527,15 +1529,57 @@
             </StackPanel>
         </ScrollViewer>
 
+        <!-- iOS 26 progressive blur strips (blur actual scrolled content into any theme or Liquid Glass backdrop) -->
+        <Rectangle x:Name="TopEdgeBlur"
+                   Height="96"
+                   VerticalAlignment="Top"
+                   IsHitTestVisible="False"
+                   Opacity="0">
+            <Rectangle.Fill>
+                <VisualBrush Visual="{Binding ElementName=SettingsScrollViewer}" AlignmentY="Top" Stretch="None" />
+            </Rectangle.Fill>
+            <Rectangle.Effect>
+                <BlurEffect Radius="16" RenderingBias="Performance" />
+            </Rectangle.Effect>
+            <Rectangle.OpacityMask>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#44000000" Offset="0.0" />
+                    <GradientStop Color="#CC000000" Offset="0.48" />
+                    <GradientStop Color="#55000000" Offset="0.78" />
+                    <GradientStop Color="#00000000" Offset="1.0" />
+                </LinearGradientBrush>
+            </Rectangle.OpacityMask>
+        </Rectangle>
+        <Rectangle x:Name="BottomEdgeBlur"
+                   Height="74"
+                   VerticalAlignment="Bottom"
+                   IsHitTestVisible="False"
+                   Opacity="0">
+            <Rectangle.Fill>
+                <VisualBrush Visual="{Binding ElementName=SettingsScrollViewer}" AlignmentY="Bottom" Stretch="None" />
+            </Rectangle.Fill>
+            <Rectangle.Effect>
+                <BlurEffect Radius="16" RenderingBias="Performance" />
+            </Rectangle.Effect>
+            <Rectangle.OpacityMask>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#00000000" Offset="0.0" />
+                    <GradientStop Color="#55000000" Offset="0.28" />
+                    <GradientStop Color="#CC000000" Offset="0.65" />
+                    <GradientStop Color="#44000000" Offset="1.0" />
+                </LinearGradientBrush>
+            </Rectangle.OpacityMask>
+        </Rectangle>
+
         <!-- Adaptive iOS 26 progressive top & bottom scroll-edge scrims (theme & transparency aware) -->
         <Rectangle x:Name="TopEdgeScrim"
-                   Height="116"
+                   Height="112"
                    VerticalAlignment="Top"
                    IsHitTestVisible="False"
                    Opacity="0"
                    Fill="{DynamicResource ScrollEdgeTopBrush}" />
         <Rectangle x:Name="BottomEdgeScrim"
-                   Height="88"
+                   Height="84"
                    VerticalAlignment="Bottom"
                    IsHitTestVisible="False"
                    Opacity="0"

@@ -6,14 +6,16 @@
         <ScrollViewer x:Name="StyleScrollViewer"
                       motion:SmoothSpringScrollBehavior.IsEnabled="True"
                       motion:ScrollEdgeFadeBehavior.IsEnabled="True"
-                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="116"
-                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="86"
+                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="112"
+                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="84"
                       motion:ScrollEdgeFadeBehavior.TopScrim="{Binding ElementName=TopEdgeScrim}"
                       motion:ScrollEdgeFadeBehavior.BottomScrim="{Binding ElementName=BottomEdgeScrim}"
+                      motion:ScrollEdgeFadeBehavior.TopBlur="{Binding ElementName=TopEdgeBlur}"
+                      motion:ScrollEdgeFadeBehavior.BottomBlur="{Binding ElementName=BottomEdgeBlur}"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="20,64,20,46">
-            <StackPanel>
+                      Padding="0">
+            <StackPanel Margin="20,66,20,48">
 
                 <!-- 1. FULL-WIDTH APPLE APPEARANCE SEGMENTED PILL -->
                 <Border CornerRadius="14"
@@ -279,15 +281,57 @@
             </StackPanel>
         </ScrollViewer>
 
+        <!-- iOS 26 progressive blur strips -->
+        <Rectangle x:Name="TopEdgeBlur"
+                   Height="96"
+                   VerticalAlignment="Top"
+                   IsHitTestVisible="False"
+                   Opacity="0">
+            <Rectangle.Fill>
+                <VisualBrush Visual="{Binding ElementName=StyleScrollViewer}" AlignmentY="Top" Stretch="None" />
+            </Rectangle.Fill>
+            <Rectangle.Effect>
+                <BlurEffect Radius="16" RenderingBias="Performance" />
+            </Rectangle.Effect>
+            <Rectangle.OpacityMask>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#44000000" Offset="0.0" />
+                    <GradientStop Color="#CC000000" Offset="0.48" />
+                    <GradientStop Color="#55000000" Offset="0.78" />
+                    <GradientStop Color="#00000000" Offset="1.0" />
+                </LinearGradientBrush>
+            </Rectangle.OpacityMask>
+        </Rectangle>
+        <Rectangle x:Name="BottomEdgeBlur"
+                   Height="74"
+                   VerticalAlignment="Bottom"
+                   IsHitTestVisible="False"
+                   Opacity="0">
+            <Rectangle.Fill>
+                <VisualBrush Visual="{Binding ElementName=StyleScrollViewer}" AlignmentY="Bottom" Stretch="None" />
+            </Rectangle.Fill>
+            <Rectangle.Effect>
+                <BlurEffect Radius="16" RenderingBias="Performance" />
+            </Rectangle.Effect>
+            <Rectangle.OpacityMask>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#00000000" Offset="0.0" />
+                    <GradientStop Color="#55000000" Offset="0.28" />
+                    <GradientStop Color="#CC000000" Offset="0.65" />
+                    <GradientStop Color="#44000000" Offset="1.0" />
+                </LinearGradientBrush>
+            </Rectangle.OpacityMask>
+        </Rectangle>
+
         <!-- Adaptive iOS 26 progressive top & bottom scroll-edge scrims -->
         <Rectangle x:Name="TopEdgeScrim"
-                   Height="116"
+                   Height="112"
                    VerticalAlignment="Top"
                    IsHitTestVisible="False"
                    Opacity="0"
                    Fill="{DynamicResource ScrollEdgeTopBrush}" />
         <Rectangle x:Name="BottomEdgeScrim"
-                   Height="88"
+                   Height="84"
                    VerticalAlignment="Bottom"
                    IsHitTestVisible="False"
                    Opacity="0"
