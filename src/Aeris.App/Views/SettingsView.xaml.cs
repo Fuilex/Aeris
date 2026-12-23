@@ -18,7 +18,7 @@ namespace Aeris.App.Views;
 
 public partial class SettingsView : UserControl
 {
-    private const string CurrentAppVersion = "3.0.1";
+    private const string CurrentAppVersion = "3.0.2";
     private const string GitHubRepoUrl = "https://github.com/Fuilex/Aeris";
     private const string GitHubDevUrl = "https://github.com/Fuilex";
     private const string GitHubReleasesApi = "https://api.github.com/repos/Fuilex/Aeris/releases?per_page=10";
@@ -144,6 +144,25 @@ public partial class SettingsView : UserControl
             catch { }
         }
         RefreshUI();
+    }
+
+    internal void PrepareDocsView(bool expandScenarios, bool expandAudio, double scrollOffset)
+    {
+        _isScenariosOpen = expandScenarios;
+        ScenariosPanel.Visibility = expandScenarios ? Visibility.Visible : Visibility.Collapsed;
+        ScenariosPanel.Opacity = expandScenarios ? 1.0 : 0.0;
+        ScenariosPanelY.Y = 0.0;
+        ScenariosChevronRotate.Angle = expandScenarios ? 180.0 : 0.0;
+
+        _isAudioPipelineOpen = expandAudio;
+        AudioPipelinePanel.Visibility = expandAudio ? Visibility.Visible : Visibility.Collapsed;
+        AudioPipelinePanel.Opacity = expandAudio ? 1.0 : 0.0;
+        AudioPanelY.Y = 0.0;
+        AudioChevronRotate.Angle = expandAudio ? 180.0 : 0.0;
+
+        UpdateLayout();
+        SettingsScrollViewer.ScrollToVerticalOffset(scrollOffset);
+        UpdateLayout();
     }
 
     public void RefreshUI()

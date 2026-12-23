@@ -12,7 +12,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Aeris.Service</AssemblyName>
     <RootNamespace>Aeris.Service</RootNamespace>
-    <Version>3.0.1</Version>
+    <Version>3.0.2</Version>
     <Product>Aeris</Product>
     <Description>Aeris Bluetooth Service (WinUSB + usbip-win2 HCI/L2CAP Proxy)</Description>
     <PublishReadyToRun>true</PublishReadyToRun>

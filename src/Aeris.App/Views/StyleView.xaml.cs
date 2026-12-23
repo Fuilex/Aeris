@@ -70,6 +70,16 @@ public partial class StyleView : UserControl
         RefreshUI();
     }
 
+    internal void PrepareDocsPaletteOpen()
+    {
+        _isMoreColorsOpen = true;
+        MoreColorsPanel.Visibility = Visibility.Visible;
+        MoreColorsChevronRotate.Angle = 180.0;
+        UpdateLayout();
+        StyleScrollViewer.ScrollToVerticalOffset(195);
+        UpdateLayout();
+    }
+
     public void RefreshUI()
     {
         if (_manager is null) return;

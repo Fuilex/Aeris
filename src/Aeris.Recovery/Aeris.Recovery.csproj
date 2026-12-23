@@ -11,7 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Aeris.Recovery</AssemblyName>
     <RootNamespace>Aeris.Recovery</RootNamespace>
-    <Version>3.0.1</Version>
+    <Version>3.0.2</Version>
     <Product>Aeris Bluetooth Recovery</Product>
     <Description>Restores the native Windows Bluetooth adapter driver if Aeris Service encounters an error.</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>

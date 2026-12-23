@@ -22,6 +22,7 @@ public sealed class LiquidGlassViewport : Image, IDisposable
     public GlassRenderer Renderer => _renderer;
     public GlassLightingController Lighting { get; } = new();
     public bool IsHardwareActive => _renderer.IsInitialized && _renderer.Quality.ActiveQuality != GlassQualityLevel.Fallback;
+    public event EventHandler? FrontBufferRestored;
 
     public LiquidGlassViewport()
     {
@@ -128,6 +129,10 @@ public sealed class LiquidGlassViewport : Image, IDisposable
         if (!_d3dImage.IsFrontBufferAvailable)
         {
             DetachBackBuffer();
+        }
+        else
+        {
+            FrontBufferRestored?.Invoke(this, EventArgs.Empty);
         }
     }
 

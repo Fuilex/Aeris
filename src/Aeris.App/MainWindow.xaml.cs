@@ -952,6 +952,12 @@ public partial class MainWindow : Window
         ModeBar.VisualStateChanged += (_, _) => RequestGpuFrame();
         VolumeSlider.VisualStateChanged += (_, _) => RequestGpuFrame();
         _modeVisualizer.VisualStateChanged += (_, _) => RequestGpuFrame();
+        GlassViewport.FrontBufferRestored += (_, _) => RequestGpuFrame();
+        Activated += (_, _) => RequestGpuFrame();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) RequestGpuFrame();
+        };
         _toggleConvAdapter.VisualStateChanged += (_, _) => RequestGpuFrame();
         _togglePersAdapter.VisualStateChanged += (_, _) => RequestGpuFrame();
         _toggleEarAdapter.VisualStateChanged += (_, _) => RequestGpuFrame();
@@ -1065,13 +1071,14 @@ public partial class MainWindow : Window
         }
 
         _gpuFrameDirty = false;
-        RenderGpuGlassFrame(dt);
+        bool rendered = RenderGpuGlassFrame(dt);
 
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
         var palette = ThemeService.GetAuraPalette(_manager.Settings.BackgroundStyle, _manager.Settings.AccentColorHex, isDark);
         bool auraActive = palette.ShowOrbs && _manager.Settings.AnimatedBackground && !SpringScheduler.ShouldReduceMotion;
 
         bool keepRunning =
+            !rendered ||
             _gpuFrameDirty ||
             auraActive ||
             _modeVisualizer.IsAnimating ||
@@ -1092,11 +1099,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void RenderGpuGlassFrame(double dt, bool offscreenForDocs = false)
+    private bool RenderGpuGlassFrame(double dt, bool offscreenForDocs = false)
     {
         double wDip = WindowRootGrid.ActualWidth;
         double hDip = WindowRootGrid.ActualHeight;
-        if (wDip < 40 || hDip < 40) return;
+        if (wDip < 40 || hDip < 40) return false;
 
         bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
         bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
@@ -1396,9 +1403,9 @@ public partial class MainWindow : Window
         }
 
         if (offscreenForDocs)
-            GlassViewport.RenderOffscreenForDocs(in scene, _gpuElements.AsSpan(0, count));
+            return GlassViewport.RenderOffscreenForDocs(in scene, _gpuElements.AsSpan(0, count));
         else
-            GlassViewport.RenderFrame(in scene, _gpuElements.AsSpan(0, count));
+            return GlassViewport.RenderFrame(in scene, _gpuElements.AsSpan(0, count));
     }
 
     private bool TryGetElementRect(FrameworkElement element, float slideOffsetX, out Rect rect)

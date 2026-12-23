@@ -26,6 +26,7 @@ internal static class DocsShowcaseExporter
 
         ExportHeroShowcase(Path.Combine(outputDir, "hero-showcase.png"));
         ExportEqualizerShowcase(Path.Combine(outputDir, "equalizer-showcase.png"));
+        ExportSettingsV3Showcase(Path.Combine(outputDir, "settings-v3-showcase.png"));
         ExportWelcomeShowcase(Path.Combine(outputDir, "welcome-showcase.png"));
         ExportStyleAndPopupShowcase(Path.Combine(outputDir, "settings-popup.png"));
     }
@@ -510,6 +511,63 @@ internal static class DocsShowcaseExporter
         });
     }
 
+    private static void ExportSettingsV3Showcase(string outPath)
+    {
+        BitmapSource shotControls = CaptureSettingsViewShot(expandScenarios: false, expandAudio: false, scrollOffset: 340);
+        BitmapSource shotAudio = CaptureSettingsViewShot(expandScenarios: false, expandAudio: true, scrollOffset: 1080);
+        BitmapSource shotPalette = CaptureStyleViewShot(openPalette: true);
+
+        const int canvasW = 1600;
+        const int canvasH = 900;
+        const double cardW = 436.0;
+        const double cardH = 748.0;
+        const double gap = 46.0;
+        double totalW = cardW * 3 + gap * 2;
+        double startX = (canvasW - totalW) * 0.5;
+        double ySide = (canvasH - cardH) * 0.5 + 8;
+        double yCenter = (canvasH - cardH) * 0.5 - 10;
+
+        RenderStudioCanvas(canvasW, canvasH, outPath, dc =>
+        {
+            DrawFramedCard(dc, shotControls, new Rect(startX, ySide, cardW, cardH), 12);
+            DrawFramedCard(dc, shotPalette, new Rect(startX + (cardW + gap) * 2, ySide, cardW, cardH), 12);
+            DrawFramedCard(dc, shotAudio, new Rect(startX + cardW + gap, yCenter, cardW, cardH), 12, elevated: true);
+        });
+    }
+
+    private static BitmapSource CaptureSettingsViewShot(bool expandScenarios, bool expandAudio, double scrollOffset)
+    {
+        using var mgr = new AirPodsManager(isDemoMode: true);
+        mgr.Settings.Language = "en";
+        mgr.Settings.Theme = AppThemePreference.Dark;
+        mgr.Settings.BackgroundStyle = ThemeService.StyleObsidian;
+        mgr.Settings.EnableTransparency = false;
+        mgr.Settings.AccentColorHex = ThemeService.AccentBlueHex;
+        mgr.Settings.ReduceMotion = true;
+        Loc.Current.Language = "en";
+        mgr.SelectDemoPreset(0);
+
+        var win = new MainWindow(mgr, () => null, () => { })
+        {
+            ShowInTaskbar = false,
+            Left = -2400,
+            Top = 80
+        };
+        win.SetAllowRealClose();
+        win.HideDemoChromeForPreview();
+        win.Show();
+        FlushDispatcher();
+        win.ApplyCurrentThemeAndBackdrop();
+        win.SnapNavigationForDocs(showSettings: true, showStyle: false, showEqualizer: false);
+        FlushDispatcher();
+        win.SettingsPanel.PrepareDocsView(expandScenarios, expandAudio, scrollOffset);
+        FlushDispatcher();
+        BitmapSource shot = win.CaptureCompositeWindowForDocs();
+        win.Close();
+        FlushDispatcher();
+        return shot;
+    }
+
     private static void ExportWelcomeShowcase(string outPath)
     {
         BitmapSource step0 = CaptureWelcomeShot(step: 0);
@@ -630,14 +688,14 @@ internal static class DocsShowcaseExporter
         return shot;
     }
 
-    private static BitmapSource CaptureStyleViewShot()
+    private static BitmapSource CaptureStyleViewShot(bool openPalette = false)
     {
         using var mgr = new AirPodsManager(isDemoMode: true);
         mgr.Settings.Language = "en";
         mgr.Settings.Theme = AppThemePreference.Dark;
         mgr.Settings.BackgroundStyle = ThemeService.StyleObsidian;
         mgr.Settings.EnableTransparency = false;
-        mgr.Settings.AccentColorHex = "#0A84FF";
+        mgr.Settings.AccentColorHex = openPalette ? ThemeService.AccentWhiteHex : ThemeService.AccentBlueHex;
         mgr.Settings.ReduceMotion = true;
         Loc.Current.Language = "en";
         mgr.SelectDemoPreset(0);
@@ -655,6 +713,11 @@ internal static class DocsShowcaseExporter
         win.ApplyCurrentThemeAndBackdrop();
         win.SnapNavigationForDocs(showSettings: false, showStyle: true, showEqualizer: false);
         FlushDispatcher();
+        if (openPalette)
+        {
+            win.StylePanel.PrepareDocsPaletteOpen();
+            FlushDispatcher();
+        }
         BitmapSource shot = win.CaptureCompositeWindowForDocs();
         win.Close();
         FlushDispatcher();

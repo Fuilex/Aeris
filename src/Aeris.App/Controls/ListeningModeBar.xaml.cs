@@ -126,6 +126,10 @@ public partial class ListeningModeBar : UserControl
         if (!IsVisible || PillTrack.ActualWidth < 20 || TrackInner.ActualWidth < 20)
             return false;
 
+        // Self-heal if active mode is known but capsule was never positioned (e.g. rapid reconnect/layout race)
+        if (_activeMode.HasValue && _capsuleOpacity.Target < 0.5 && _segments.Count > 0)
+            PositionCapsuleForActive(animate: false);
+
         try
         {
             Point trackOrigin = PillTrack.TransformToAncestor(viewportRoot).Transform(new Point(0, 0));

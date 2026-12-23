@@ -17,7 +17,7 @@
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\Aeris.App\Assets\AppIcon\Aeris.ico</ApplicationIcon>
-    <Version>3.0.1</Version>
+    <Version>3.0.2</Version>
     <Company>Aeris</Company>
     <Product>Aeris Setup</Product>
     <Description>Aeris 3.0 Liquid Glass Installer for Windows 11</Description>
