@@ -7,13 +7,13 @@
         <ScrollViewer x:Name="SettingsScrollViewer"
                       motion:SmoothSpringScrollBehavior.IsEnabled="True"
                       motion:ScrollEdgeFadeBehavior.IsEnabled="True"
-                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="74"
-                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="46"
+                      motion:ScrollEdgeFadeBehavior.TopFadeHeight="116"
+                      motion:ScrollEdgeFadeBehavior.BottomFadeHeight="86"
                       motion:ScrollEdgeFadeBehavior.TopScrim="{Binding ElementName=TopEdgeScrim}"
                       motion:ScrollEdgeFadeBehavior.BottomScrim="{Binding ElementName=BottomEdgeScrim}"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="20,58,20,34">
+                      Padding="20,62,20,46">
             <StackPanel>
 
                 <!-- 1. GENERAL -->
@@ -1529,13 +1529,13 @@
 
         <!-- Adaptive iOS 26 progressive top & bottom scroll-edge scrims (theme & transparency aware) -->
         <Rectangle x:Name="TopEdgeScrim"
-                   Height="78"
+                   Height="116"
                    VerticalAlignment="Top"
                    IsHitTestVisible="False"
                    Opacity="0"
                    Fill="{DynamicResource ScrollEdgeTopBrush}" />
         <Rectangle x:Name="BottomEdgeScrim"
-                   Height="48"
+                   Height="88"
                    VerticalAlignment="Bottom"
                    IsHitTestVisible="False"
                    Opacity="0"

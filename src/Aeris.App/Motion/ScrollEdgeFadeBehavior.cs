@@ -156,7 +156,7 @@ public static class ScrollEdgeFadeBehavior
             double h = _sv.ActualHeight;
             if (h < 32.0) return;
 
-            double topFadePx = Math.Clamp(GetTopFadeHeight(_sv), 12.0, h * 0.25);
+            double topFadePx = Math.Clamp(GetTopFadeHeight(_sv), 12.0, h * 0.30);
             double botFadePx = Math.Clamp(GetBottomFadeHeight(_sv), 12.0, h * 0.25);
 
             double topFrac = topFadePx / h;
@@ -168,26 +168,27 @@ public static class ScrollEdgeFadeBehavior
                 ? SmoothStep(Math.Clamp(remaining / RampDistanceDip, 0.0, 1.0))
                 : 0.0;
 
-            // Cubic-eased progressive top dissolve: when scrolled, content vanishes smoothly under the header
+            // True iOS 26 progressive top dissolve:
+            // 0..44% (under the floating header) vanishes completely, then melts smoothly 44%..100% below the header
             _s0.Offset = 0.0;
-            _s1.Offset = topFrac * 0.42;
-            _s2.Offset = topFrac * 0.74;
+            _s1.Offset = topFrac * 0.44;
+            _s2.Offset = topFrac * 0.72;
             _s3.Offset = topFrac;
 
             _s0.Color = AlphaMask(1.0 - topT * 1.00);
-            _s1.Color = AlphaMask(1.0 - topT * 0.92);
-            _s2.Color = AlphaMask(1.0 - topT * 0.46);
+            _s1.Color = AlphaMask(1.0 - topT * 0.98);
+            _s2.Color = AlphaMask(1.0 - topT * 0.50);
             _s3.Color = Colors.Black;
 
-            // Cubic-eased progressive bottom dissolve
+            // True iOS 26 progressive bottom dissolve
             _s4.Offset = 1.0 - botFrac;
-            _s5.Offset = 1.0 - botFrac * 0.56;
-            _s6.Offset = 1.0 - botFrac * 0.22;
+            _s5.Offset = 1.0 - botFrac * 0.55;
+            _s6.Offset = 1.0 - botFrac * 0.18;
             _s7.Offset = 1.0;
 
             _s4.Color = Colors.Black;
-            _s5.Color = AlphaMask(1.0 - botT * 0.44);
-            _s6.Color = AlphaMask(1.0 - botT * 0.86);
+            _s5.Color = AlphaMask(1.0 - botT * 0.48);
+            _s6.Color = AlphaMask(1.0 - botT * 0.90);
             _s7.Color = AlphaMask(1.0 - botT * 1.00);
 
             if (GetTopScrim(_sv) is { } topScrim)

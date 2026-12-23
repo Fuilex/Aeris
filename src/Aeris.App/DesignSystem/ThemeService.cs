@@ -369,11 +369,11 @@ public static class ThemeService
         // Attenuate scrims on transparent Liquid Glass & animated auras so OpacityMask does the work
         // without creating opaque stripes; deepen on solid Obsidian/Light for rich iOS 26 edge depth.
         double topScale = useAcrylic
-            ? (isClear ? 0.24 : 0.48)
-            : (palette.ShowOrbs ? 0.42 : 0.84);
+            ? (isClear ? 0.36 : 0.62)
+            : (palette.ShowOrbs ? 0.56 : 0.94);
         double botScale = useAcrylic
-            ? (isClear ? 0.18 : 0.36)
-            : (palette.ShowOrbs ? 0.32 : 0.74);
+            ? (isClear ? 0.28 : 0.52)
+            : (palette.ShowOrbs ? 0.46 : 0.88);
 
         var topBrush = new LinearGradientBrush(
             new GradientStopCollection
