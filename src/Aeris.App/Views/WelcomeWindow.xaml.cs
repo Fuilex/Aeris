@@ -61,6 +61,7 @@ public partial class WelcomeWindow : Window
     private bool _isTransitioningToReveal;
     private bool _revealTitleShown;
     private bool _hasShownSlide0Intro;
+    private bool _hasAutoAdvancedToSlide1;
     private AirPodsModel _loadedVisualModel = AirPodsModel.Unknown;
     private AirPodsColor _loadedVisualColor = AirPodsColor.White;
 
@@ -165,6 +166,11 @@ public partial class WelcomeWindow : Window
                 onCompleted: () =>
                 {
                     _openCompletedAtFinalFrame = true;
+                    if (!_hasAutoAdvancedToSlide1 && _currentStep == 0 && !_isClosingAnimated && !_isTransitioningToReveal)
+                    {
+                        _hasAutoAdvancedToSlide1 = true;
+                        GoToStep(1);
+                    }
                 });
 
             if (started)
@@ -1071,6 +1077,7 @@ public partial class WelcomeWindow : Window
 
     private void TransitionSlide0ToSlide1()
     {
+        _hasAutoAdvancedToSlide1 = true;
         ConfigureSlide1ModesForCurrentDevice(snapPill: true);
 
         if (_sequenceSet is not { HasReveal: true } || SpringScheduler.ShouldReduceMotion)
