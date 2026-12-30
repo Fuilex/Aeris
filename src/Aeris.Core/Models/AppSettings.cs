@@ -148,6 +148,7 @@ public sealed class AppSettings
     public string AccentColorHex { get; set; } = "#0A84FF";
     public bool SmoothScrolling { get; set; } = true;
     public bool ReduceMotion { get; set; }
+    public bool MacOsWindowStyle { get; set; } = false;
     public bool ShowConnectionPopup { get; set; } = true;
     public bool ShowCaseOpenPopup { get; set; } = true;
     public int CaseOpenPopupSeconds { get; set; } = 12;

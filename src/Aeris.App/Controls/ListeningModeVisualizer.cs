@@ -50,7 +50,7 @@ public sealed class ListeningModeVisualizer
         {
             _hasObservedInitialState = true;
             _lastPendingMode = state.PendingListeningMode;
-            _sceneState.SyncInitialSettledState(state.ConfirmedListeningMode);
+            _sceneState.SyncInitialSettledState(state.EffectiveListeningMode);
             VisualStateChanged?.Invoke(this, EventArgs.Empty);
             return;
         }
@@ -71,6 +71,12 @@ public sealed class ListeningModeVisualizer
             _sceneState.OnHardwareModeConfirmed(state.ConfirmedListeningMode, reduceMotion);
             if (_sceneState.CurrentVisualMode != prevVisual || _sceneState.IsAnimating != wasAnim)
                 VisualStateChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else if (state.PendingListeningMode.HasValue && _sceneState.CurrentVisualMode == ListeningMode.Off)
+        {
+            // Keep background atmosphere responsive even if initial confirmed packet hasn't arrived yet
+            _sceneState.OnHardwareModeConfirmed(state.PendingListeningMode, reduceMotion);
+            VisualStateChanged?.Invoke(this, EventArgs.Empty);
         }
 
         _lastPendingMode = state.PendingListeningMode;

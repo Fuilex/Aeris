@@ -112,6 +112,8 @@ public partial class StyleView : UserControl
             LblGlassTinted.Text = loc.GlassLookTinted;
             TxtGlassLookHint.Text = loc.GlassLookDescription;
             LblBlur.Text = loc.BlurIntensityLabel;
+            LblMacOsStyle.Text = loc.IsEn ? "macOS Window Style" : "Стиль окна macOS";
+            SubMacOsStyle.Text = loc.IsEn ? "Liquid Glass rounded corners & traffic lights" : "Скругление Liquid Glass и кнопки светофора";
             LblReduceMotion.Text = loc.ReduceMotionLabel;
 
             LblModelOverride.Text = loc.ModelOverrideLabel;
@@ -124,6 +126,7 @@ public partial class StyleView : UserControl
             BlurRowWrap.Visibility = s.EnableTransparency ? Visibility.Visible : Visibility.Collapsed;
             SliderBlur.Value = Math.Clamp(s.GlassOpacity, 0.0, 1.0);
             ValGlassOpacity.Text = $"{(int)Math.Round(SliderBlur.Value * 100)}%";
+            ToggleMacOsStyle.IsChecked = s.MacOsWindowStyle;
             ToggleReduceMotion.IsChecked = s.ReduceMotion;
 
             UpdateThemeButtons(s.Theme);
@@ -773,6 +776,14 @@ public partial class StyleView : UserControl
         if (_isLoading || _manager is null) return;
         _manager.Settings.ReduceMotion = ToggleReduceMotion.IsChecked == true;
         SpringScheduler.ReduceMotionOverride = _manager.Settings.ReduceMotion;
+        _manager.SaveSettings();
+        AppearanceChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnMacOsStyleToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.MacOsWindowStyle = ToggleMacOsStyle.IsChecked == true;
         _manager.SaveSettings();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }

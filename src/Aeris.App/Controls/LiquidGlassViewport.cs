@@ -85,13 +85,21 @@ public sealed class LiquidGlassViewport : Image, IDisposable
         {
             // Atomically blit the finished offscreen frame into the shared D3D9Ex surface while D3DImage is locked
             _renderer.PresentToSharedOutput();
-            if (!_isAttached || _boundSurface9 != surf)
+            if (!_isAttached || _boundSurface9 != surf || _d3dImage.PixelWidth != pxW || _d3dImage.PixelHeight != pxH)
             {
                 _d3dImage.SetBackBuffer(D3DResourceType.IDirect3DSurface9, surf, enableSoftwareFallback: true);
                 _boundSurface9 = surf;
                 _isAttached = true;
             }
-            _d3dImage.AddDirtyRect(new Int32Rect(0, 0, _d3dImage.PixelWidth, _d3dImage.PixelHeight));
+            if (_d3dImage.PixelWidth > 0 && _d3dImage.PixelHeight > 0)
+            {
+                _d3dImage.AddDirtyRect(new Int32Rect(0, 0, _d3dImage.PixelWidth, _d3dImage.PixelHeight));
+            }
+            else
+            {
+                _isAttached = false;
+                return false;
+            }
         }
         finally
         {
@@ -99,6 +107,12 @@ public sealed class LiquidGlassViewport : Image, IDisposable
         }
 
         return true;
+    }
+
+    public void ForceRebindBackBuffer()
+    {
+        _isAttached = false;
+        _boundSurface9 = IntPtr.Zero;
     }
 
     /// <summary>
@@ -132,6 +146,7 @@ public sealed class LiquidGlassViewport : Image, IDisposable
         }
         else
         {
+            ForceRebindBackBuffer();
             FrontBufferRestored?.Invoke(this, EventArgs.Empty);
         }
     }

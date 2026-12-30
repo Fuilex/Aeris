@@ -66,6 +66,7 @@ public partial class SettingsView : UserControl
 
     public event EventHandler? BackRequested;
     public event EventHandler? LanguageChanged;
+    public event EventHandler? AppearanceChanged;
     public event EventHandler? StyleRequested;
     public event EventHandler? EqualizerRequested;
     public event EventHandler? ReplayWelcomeRequested;
@@ -333,6 +334,9 @@ public partial class SettingsView : UserControl
             ToggleStartMinimized.IsChecked = s.StartMinimized;
             ToggleSmoothScroll.IsChecked = s.SmoothScrolling;
             SmoothSpringScrollBehavior.GlobalEnabled = s.SmoothScrolling;
+            LblMacOsStyle.Text = loc.IsEn ? "macOS Window Style" : "Стиль окна macOS";
+            SubMacOsStyle.Text = loc.IsEn ? "Liquid Glass rounded corners & traffic lights" : "Скругление Liquid Glass и кнопки светофора";
+            ToggleMacOsStyle.IsChecked = s.MacOsWindowStyle;
             ToggleFollowAccent.IsChecked = s.FollowWindowsAccent;
             TogglePopup.IsChecked = s.ShowConnectionPopup;
             ToggleCasePopup.IsChecked = s.ShowCaseOpenPopup;
@@ -599,6 +603,14 @@ public partial class SettingsView : UserControl
         _manager.Settings.SmoothScrolling = enabled;
         SmoothSpringScrollBehavior.GlobalEnabled = enabled;
         _manager.SaveSettings();
+    }
+
+    private void OnMacOsStyleToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.MacOsWindowStyle = ToggleMacOsStyle.IsChecked == true;
+        _manager.SaveSettings();
+        AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnFollowAccentToggled(object sender, RoutedEventArgs e)

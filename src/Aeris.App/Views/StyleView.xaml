@@ -408,6 +408,19 @@
                         </StackPanel>
 
                         <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
+                        <Grid Height="48">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,58,0">
+                                <TextBlock x:Name="LblMacOsStyle" Text="Стиль окна macOS"
+                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <TextBlock x:Name="SubMacOsStyle" Text="Скругление Liquid Glass и кнопки светофора"
+                                           FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
+                            <ToggleButton x:Name="ToggleMacOsStyle" Style="{StaticResource AppleToggleSwitchStyle}"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Click="OnMacOsStyleToggled" />
+                        </Grid>
+
+                        <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
                         <Grid Height="46">
                             <TextBlock x:Name="LblReduceMotion" Text="Уменьшение движения" VerticalAlignment="Center"
                                        FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />

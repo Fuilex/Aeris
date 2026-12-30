@@ -15,8 +15,15 @@ public static class WindowBackdropHelper
     private const int DWMWA_CLOAK = 13;
 
     private const int DWMWCP_ROUND = 2;
+    private const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
     private const int DWMSBT_NONE = 1;
     private const int DWMSBT_TRANSIENTWINDOW = 3; // Desktop Acrylic (tinted)
+    private const int GWL_STYLE = -16;
+    private const int WS_CAPTION = 0x00C00000;
+    private const int WS_SYSMENU = 0x00080000;
+    private const int WS_MINIMIZEBOX = 0x00020000;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_FRAMECHANGED = 0x0020;
 
     private const int WCA_ACCENT_POLICY = 19;
     private const int ACCENT_DISABLED = 0;
@@ -104,12 +111,81 @@ public static class WindowBackdropHelper
     [DllImport("user32.dll")]
     private static extern bool PostMessageW(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRoundRectRgn(int nLeftRect, int nTopRect, int nRightRect, int nBottomRect, int nWidthEllipse, int nHeightEllipse);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowRgn(IntPtr hWnd, IntPtr hRgn, bool bRedraw);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
+
     private const uint WM_CLOSE = 0x0010;
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
 
-    private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic, bool IsClear, byte AccentAlpha)> BackdropCache = new();
+    private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic, bool IsClear, byte AccentAlpha, bool IsMacOs)> BackdropCache = new();
+
+    /// <summary>
+    /// Ensures the HWND has standard WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX flags while
+    /// WindowChrome keeps the client area 100% frameless, enabling native Windows 11 DWM
+    /// open, close, minimize, and restore animations.
+    /// </summary>
+    public static void EnableNativeWindowAnimations(Window window)
+    {
+        IntPtr hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        long style = GetWindowLongPtr64(hwnd, GWL_STYLE).ToInt64();
+        long desired = style | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+        if (desired != style)
+        {
+            SetWindowLongPtr64(hwnd, GWL_STYLE, new IntPtr(desired));
+            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+    }
+
+    /// <summary>
+    /// Applies a DPI-accurate macOS Tahoe super-rounded window clip region (22 DIP) when macOS mode is active,
+    /// or restores the native Windows 11 8px DWM frame when disabled.
+    /// </summary>
+    public static void ApplyMacOsCornerRegion(Window window, bool enableMacOs, double cornerRadiusDip = 22.0)
+    {
+        IntPtr hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        if (!enableMacOs)
+        {
+            SetWindowRgn(hwnd, IntPtr.Zero, true);
+            return;
+        }
+
+        double wDip = window.ActualWidth > 20 ? window.ActualWidth : window.Width;
+        double hDip = window.ActualHeight > 20 ? window.ActualHeight : window.Height;
+        if (wDip < 20 || hDip < 20) return;
+
+        double dpiScale = GetDpiForWindow(hwnd) / 96.0;
+        if (dpiScale <= 0.25) dpiScale = 1.0;
+
+        int wPx = Math.Max(16, (int)Math.Round(wDip * dpiScale));
+        int hPx = Math.Max(16, (int)Math.Round(hDip * dpiScale));
+        int diaPx = Math.Max(16, (int)Math.Round(cornerRadiusDip * 2.0 * dpiScale));
+
+        IntPtr rgn = CreateRoundRectRgn(0, 0, wPx + 1, hPx + 1, diaPx, diaPx);
+        if (rgn != IntPtr.Zero)
+        {
+            // Ownership of rgn transfers to Windows on success
+            if (SetWindowRgn(hwnd, rgn, true) == 0)
+                DeleteObject(rgn);
+        }
+    }
 
     public static void ApplyWindows11Acrylic(
         Window window,
@@ -117,7 +193,8 @@ public static class WindowBackdropHelper
         bool enableAcrylic,
         bool isClearLook = false,
         double glassTransparency = 0.65,
-        bool forceReapply = false)
+        bool forceReapply = false,
+        bool isMacOsStyle = false)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
@@ -135,11 +212,12 @@ public static class WindowBackdropHelper
             prev.IsDark == isDark &&
             prev.EnableAcrylic == enableAcrylic &&
             prev.IsClear == isClearLook &&
-            prev.AccentAlpha == accentAlpha)
+            prev.AccentAlpha == accentAlpha &&
+            prev.IsMacOs == isMacOsStyle)
         {
             return;
         }
-        BackdropCache[hwnd] = (isDark, enableAcrylic, isClearLook, accentAlpha);
+        BackdropCache[hwnd] = (isDark, enableAcrylic, isClearLook, accentAlpha, isMacOsStyle);
 
         // Keep WPF HwndSource background fully transparent so real DWM Acrylic shows through
         if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
@@ -151,11 +229,12 @@ public static class WindowBackdropHelper
         var margins = new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
         DwmExtendFrameIntoClientArea(hwnd, ref margins);
 
-        // Native Windows 11 rounded corners + delicate glass rim border color (0x00BBGGRR)
+        // Native Windows 11 rounded corners + delicate glass rim border color (0x00BBGGRR).
+        // In macOS mode, hide the 8px DWM border so our 22px macOS Tahoe specular rim owns the edge cleanly.
         int cornerPref = DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
-        int borderColor = isDark ? 0x004A4846 : 0x00E4E2E0;
+        int borderColor = isMacOsStyle ? DWMWA_COLOR_NONE : (isDark ? 0x004A4846 : 0x00E4E2E0);
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
 
         // Dark/light window chrome hint

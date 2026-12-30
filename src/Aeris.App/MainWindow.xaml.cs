@@ -35,14 +35,17 @@ public partial class MainWindow : Window
     private readonly SpringValue _navProgress = new(0.0, 0.96, 0.28); // 0 = Main, 1 = Settings
     private readonly SpringValue _styleNavProgress = new(0.0, 0.96, 0.28); // 0 = Settings, 1 = Style
     private readonly SpringValue _eqNavProgress = new(0.0, 0.96, 0.28); // 0 = Main, 1 = Equalizer
-
-    private static readonly BitmapCache SlideCache = new(1.0);
+    private readonly SpringValue _windowOpenScale = new(1.0, 0.88, 0.24);
+    private readonly SpringValue _windowOpenOpacity = new(1.0, 1.0, 0.16);
+    private readonly SpringValue _windowOpenY = new(0.0, 0.88, 0.24);
 
     private bool _isSettingsOpen;
     private bool _isStyleOpen;
     private bool _isEqualizerOpen;
     private bool _eqOpenedFromSettings;
     private bool _isSlideInFlight;
+    private bool _isHidingToTray;
+    private bool _isTrafficHover;
     private bool _allowRealClose;
     private bool _isUpdatingUi;
     private string? _loadedHeroPath;
@@ -110,6 +113,11 @@ public partial class MainWindow : Window
             StylePanel.RefreshUI();
             RenderDeviceState(_manager.CurrentState);
         };
+        SettingsPanel.AppearanceChanged += (_, _) =>
+        {
+            ApplyCurrentThemeAndBackdrop(forceBackdropReapply: true);
+            StylePanel.RefreshUI();
+        };
         SettingsPanel.EqualizerRequested += (_, _) => NavigateToEqualizer(true, fromSettings: true);
         SettingsPanel.ReplayWelcomeRequested += (_, _) =>
         {
@@ -130,7 +138,9 @@ public partial class MainWindow : Window
             bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
             bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
             bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
-            WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity);
+            WindowBackdropHelper.ApplyWindows11Acrylic(
+                this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity,
+                isMacOsStyle: _manager.Settings.MacOsWindowStyle);
             RequestGpuFrame();
         };
 
@@ -142,20 +152,50 @@ public partial class MainWindow : Window
         _manager.VolumeChanged += (_, vol) => Dispatcher.BeginInvoke(() => VolumeSlider.SetState(vol.Level, vol.IsMuted, vol.IsAvailable));
         _manager.StatusMessageRequested += (_, msg) => Dispatcher.BeginInvoke(() => ShowInlineFeedback(msg));
 
-        SourceInitialized += (_, _) => ApplyCurrentThemeAndBackdrop();
+        SourceInitialized += (_, _) =>
+        {
+            WindowBackdropHelper.EnableNativeWindowAnimations(this);
+            ApplyCurrentThemeAndBackdrop(forceBackdropReapply: true);
+        };
         Loaded += (_, _) =>
         {
             GlassViewport.EnsureInitialized();
-            ApplyCurrentThemeAndBackdrop();
+            ApplyCurrentThemeAndBackdrop(forceBackdropReapply: true);
             RenderDeviceState(_manager.CurrentState);
             var v = _manager.CurrentVolume;
             VolumeSlider.SetState(v.Level, v.IsMuted, v.IsAvailable);
             _toggleConvAdapter.SnapToCurrentState();
             _togglePersAdapter.SnapToCurrentState();
             _toggleEarAdapter.SnapToCurrentState();
+            GlassViewport.ForceRebindBackBuffer();
             RequestGpuFrame();
         };
-        SizeChanged += (_, _) => RequestGpuFrame();
+        SizeChanged += (_, _) =>
+        {
+            WindowBackdropHelper.ApplyMacOsCornerRegion(this, _manager.Settings.MacOsWindowStyle, 22.0);
+            RequestGpuFrame();
+        };
+        StateChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Minimized)
+            {
+                StopGpuRenderLoop();
+                SetAuraAnimationRunning(false);
+            }
+            else if (IsVisible)
+            {
+                GlassViewport.ForceRebindBackBuffer();
+                ApplyCurrentThemeAndBackdrop(forceBackdropReapply: true);
+                RequestGpuFrame();
+            }
+        };
+        Activated += (_, _) =>
+        {
+            UpdateTrafficLightsVisualState();
+            GlassViewport.ForceRebindBackBuffer();
+            RequestGpuFrame();
+        };
+        Deactivated += (_, _) => UpdateTrafficLightsVisualState();
         _auraTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Background, OnAuraTick, Dispatcher);
         _auraTimer.Stop();
 
@@ -198,7 +238,11 @@ public partial class MainWindow : Window
             accentHex,
             _manager.Settings.BackgroundStyle,
             _manager.Settings.GlassLook);
-        WindowBackdropHelper.ApplyWindows11Acrylic(this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity, forceReapply: forceBackdropReapply);
+        WindowBackdropHelper.ApplyWindows11Acrylic(
+            this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity,
+            forceReapply: forceBackdropReapply,
+            isMacOsStyle: _manager.Settings.MacOsWindowStyle);
+        ApplyMacOsWindowStyle(isDark);
         UpdateHardwareGlassBindings();
         UpdateAmbientAura(isDark, useAcrylic);
         ModeBar.RefreshTheme();
@@ -330,11 +374,12 @@ public partial class MainWindow : Window
 
     public void ShowFromTrayAnimated()
     {
-        bool wasVisible = IsVisible;
+        bool wasVisible = IsVisible && !_isHidingToTray;
+        _isHidingToTray = false;
         new WindowInteropHelper(this).EnsureHandle();
         WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
 
-        if (!wasVisible)
+        if (!IsVisible)
             Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
@@ -343,15 +388,49 @@ public partial class MainWindow : Window
         WindowBackdropHelper.PositionAnchoredToTray(this, _anchorProvider(), 12);
         WindowBackdropHelper.DismissTrayOverflowAndActivate(this);
         Activate();
+        GlassViewport.ForceRebindBackBuffer();
+
+        if (!wasVisible && !SpringScheduler.ShouldReduceMotion)
+        {
+            _windowOpenScale.Configure(0.84, 0.24);
+            _windowOpenOpacity.Configure(1.0, 0.16);
+            _windowOpenY.Configure(0.84, 0.24);
+            _windowOpenScale.SnapTo(0.94);
+            _windowOpenOpacity.SnapTo(0.0);
+            _windowOpenY.SnapTo(10.0);
+            _windowOpenScale.SetTarget(1.0);
+            _windowOpenOpacity.SetTarget(1.0);
+            _windowOpenY.SetTarget(0.0);
+        }
+        else
+        {
+            _windowOpenScale.SnapTo(1.0);
+            _windowOpenOpacity.SnapTo(1.0);
+            _windowOpenY.SnapTo(0.0);
+        }
+
         RequestGpuFrame();
     }
 
     public void HideToTrayAnimated()
     {
-        StopGpuRenderLoop();
-        SetAuraAnimationRunning(false);
-        if (!IsVisible) return;
-        Hide();
+        if (!IsVisible || _isHidingToTray) return;
+
+        if (SpringScheduler.ShouldReduceMotion)
+        {
+            StopGpuRenderLoop();
+            SetAuraAnimationRunning(false);
+            Hide();
+            return;
+        }
+
+        _isHidingToTray = true;
+        _windowOpenScale.Configure(0.96, 0.16);
+        _windowOpenOpacity.Configure(1.0, 0.12);
+        _windowOpenY.Configure(0.96, 0.16);
+        _windowOpenScale.SetTarget(0.95);
+        _windowOpenOpacity.SetTarget(0.0);
+        _windowOpenY.SetTarget(8.0);
     }
 
     public void ToggleFromTray()
@@ -402,10 +481,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        // GPU-cache layers only during slide transition so frame rate stays locked
         _isSlideInFlight = true;
-        MainViewContainer.CacheMode = SlideCache;
-        SettingsContainer.CacheMode = SlideCache;
         _navProgress.SetTarget(open ? 1.0 : 0.0);
     }
 
@@ -432,8 +508,6 @@ public partial class MainWindow : Window
         }
 
         _isSlideInFlight = true;
-        SettingsContainer.CacheMode = SlideCache;
-        StyleContainer.CacheMode = SlideCache;
         _styleNavProgress.SetTarget(open ? 1.0 : 0.0);
     }
 
@@ -473,8 +547,6 @@ public partial class MainWindow : Window
         }
 
         _isSlideInFlight = true;
-        MainViewContainer.CacheMode = SlideCache;
-        EqualizerContainer.CacheMode = SlideCache;
         _eqNavProgress.SetTarget(open ? 1.0 : 0.0);
     }
 
@@ -680,6 +752,24 @@ public partial class MainWindow : Window
         _heroScale.Updated = (v, _) => { HeroScale.ScaleX = v; HeroScale.ScaleY = v; };
         _heroOpacity.Updated = (v, _) => HeroImage.Opacity = Math.Clamp(v, 0, 1);
 
+        _windowOpenScale.Updated = (s, _) => { WindowAnimScale.ScaleX = s; WindowAnimScale.ScaleY = s; };
+        _windowOpenY.Updated = (y, _) => WindowAnimTranslate.Y = y;
+        _windowOpenOpacity.Updated = (o, _) => WindowSurface.Opacity = Math.Clamp(o, 0, 1);
+        _windowOpenOpacity.Settled = () =>
+        {
+            if (_isHidingToTray && _windowOpenOpacity.Target <= 0.01)
+            {
+                _isHidingToTray = false;
+                StopGpuRenderLoop();
+                SetAuraAnimationRunning(false);
+                Hide();
+                WindowSurface.Opacity = 1.0;
+                WindowAnimScale.ScaleX = 1.0;
+                WindowAnimScale.ScaleY = 1.0;
+                WindowAnimTranslate.Y = 0.0;
+            }
+        };
+
         _navProgress.Updated = (p, _) =>
         {
             double width = ActualWidth > 100 ? ActualWidth : Width;
@@ -864,6 +954,88 @@ public partial class MainWindow : Window
     private void OnSettingsClick(object sender, RoutedEventArgs e) => NavigateToSettings(true);
     private void OnEqualizerRowClick(object sender, MouseButtonEventArgs e) => NavigateToEqualizer(true, fromSettings: false);
     private void OnCloseClick(object sender, RoutedEventArgs e) => HideToTrayAnimated();
+
+    private void OnMacMinimizeClick(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void OnMacPinToggleClick(object sender, RoutedEventArgs e)
+    {
+        Topmost = !Topmost;
+        bool en = Loc.Current.IsEn;
+        ShowInlineFeedback(Topmost
+            ? (en ? "Pinned on top" : "Закреплено поверх окон")
+            : (en ? "Unpinned" : "Откреплено"));
+        UpdateTrafficLightsVisualState();
+    }
+
+    private void OnTrafficLightsMouseEnter(object sender, MouseEventArgs e)
+    {
+        _isTrafficHover = true;
+        UpdateTrafficLightsVisualState();
+    }
+
+    private void OnTrafficLightsMouseLeave(object sender, MouseEventArgs e)
+    {
+        _isTrafficHover = false;
+        UpdateTrafficLightsVisualState();
+    }
+
+    private void ApplyMacOsWindowStyle(bool isDark)
+    {
+        bool mac = _manager.Settings.MacOsWindowStyle;
+        double corner = mac ? 22.0 : 8.0;
+
+        WindowSurface.CornerRadius = new CornerRadius(corner);
+        MacOsWindowRim.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;
+        TrafficLightsPanel.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;
+        CloseButton.Visibility = mac ? Visibility.Collapsed : Visibility.Visible;
+
+        if (mac)
+        {
+            SettingsButton.HorizontalAlignment = HorizontalAlignment.Right;
+            SettingsButton.Margin = new Thickness(0, 8, 18, 0);
+        }
+        else
+        {
+            SettingsButton.HorizontalAlignment = HorizontalAlignment.Left;
+            SettingsButton.Margin = new Thickness(18, 8, 0, 0);
+        }
+
+        WindowBackdropHelper.ApplyMacOsCornerRegion(this, mac, corner);
+        UpdateTrafficLightsVisualState();
+    }
+
+    private void UpdateTrafficLightsVisualState()
+    {
+        if (TrafficLightsPanel.Visibility != Visibility.Visible) return;
+
+        bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
+        bool vivid = IsActive || _isTrafficHover;
+        TrafficLightsPanel.Tag = _isTrafficHover ? 1.0 : 0.0;
+
+        if (vivid)
+        {
+            BtnMacClose.Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x5F, 0x57));
+            BtnMacClose.BorderBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x44, 0x3E));
+            BtnMacMinimize.Background = new SolidColorBrush(Color.FromRgb(0xFE, 0xBC, 0x2E));
+            BtnMacMinimize.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD8, 0x9E, 0x24));
+            BtnMacZoom.Background = new SolidColorBrush(Topmost ? Color.FromRgb(0x34, 0xD8, 0x52) : Color.FromRgb(0x28, 0xC8, 0x40));
+            BtnMacZoom.BorderBrush = new SolidColorBrush(Color.FromRgb(0x1A, 0xAB, 0x29));
+        }
+        else
+        {
+            var dimFill = new SolidColorBrush(isDark ? Color.FromRgb(0x46, 0x48, 0x4E) : Color.FromRgb(0xD1, 0xD1, 0xD6));
+            var dimRim = new SolidColorBrush(isDark ? Color.FromRgb(0x55, 0x57, 0x5E) : Color.FromRgb(0xBC, 0xBC, 0xC2));
+            BtnMacClose.Background = dimFill;
+            BtnMacClose.BorderBrush = dimRim;
+            BtnMacMinimize.Background = dimFill;
+            BtnMacMinimize.BorderBrush = dimRim;
+            BtnMacZoom.Background = dimFill;
+            BtnMacZoom.BorderBrush = dimRim;
+        }
+    }
     private async void OnDriverNoticeClick(object sender, MouseButtonEventArgs e)
     {
         if (_manager.CurrentState.ServiceStatus == AerisServiceStatus.NativeGuard)
@@ -1330,7 +1502,7 @@ public partial class MainWindow : Window
                 };
             }
 
-            if (TryGetElementRect(CloseButton, slideX, out Rect closeRect))
+            if (CloseButton.Visibility == Visibility.Visible && TryGetElementRect(CloseButton, slideX, out Rect closeRect))
             {
                 float p = (float)Math.Clamp(_closeBtnPress.Value, 0.0, 1.0);
                 _gpuElements[count++] = new GlassElementDescriptor

@@ -92,6 +92,11 @@ public partial class ListeningModeBar : UserControl
         };
 
         TrackInner.SizeChanged += (_, _) => PositionCapsuleForActive(animate: false);
+        SegmentsGrid.SizeChanged += (_, _) => PositionCapsuleForActive(animate: false);
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) PositionCapsuleForActive(animate: false);
+        };
     }
 
     public void SetHardwareGlassActive(bool active)
@@ -126,9 +131,12 @@ public partial class ListeningModeBar : UserControl
         if (!IsVisible || PillTrack.ActualWidth < 20 || TrackInner.ActualWidth < 20)
             return false;
 
-        // Self-heal if active mode is known but capsule was never positioned (e.g. rapid reconnect/layout race)
-        if (_activeMode.HasValue && _capsuleOpacity.Target < 0.5 && _segments.Count > 0)
+        // Self-heal if active mode is known but capsule was never positioned or faded out during a layout/visibility race
+        if (_activeMode.HasValue && _segments.Count > 0 &&
+            (_capsuleOpacity.Target < 0.5 || _capsuleOpacity.Value < 0.05 || _targetWidth < 10 || (_rightEdge.Value - _leftEdge.Value) < 20))
+        {
             PositionCapsuleForActive(animate: false);
+        }
 
         try
         {
@@ -443,7 +451,11 @@ public partial class ListeningModeBar : UserControl
         }
 
         var targetHit = _segments[idx].HitSurface;
-        if (targetHit.ActualWidth < 10) return;
+        if (targetHit.ActualWidth < 10)
+        {
+            Dispatcher.BeginInvoke(() => PositionCapsuleForActive(animate: false), System.Windows.Threading.DispatcherPriority.Render);
+            return;
+        }
 
         Point rel = targetHit.TransformToAncestor(TrackInner).Transform(new Point(0, 0));
         double targetLeft = rel.X;
