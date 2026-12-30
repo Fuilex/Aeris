@@ -14,16 +14,11 @@ public static class WindowBackdropHelper
     private const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
     private const int DWMWA_CLOAK = 13;
 
+    private const int DWMWCP_DONOTROUND = 1;
     private const int DWMWCP_ROUND = 2;
     private const int DWMWA_COLOR_NONE = unchecked((int)0xFFFFFFFE);
     private const int DWMSBT_NONE = 1;
     private const int DWMSBT_TRANSIENTWINDOW = 3; // Desktop Acrylic (tinted)
-    private const int GWL_STYLE = -16;
-    private const int WS_CAPTION = 0x00C00000;
-    private const int WS_SYSMENU = 0x00080000;
-    private const int WS_MINIMIZEBOX = 0x00020000;
-    private const uint SWP_NOMOVE = 0x0002;
-    private const uint SWP_FRAMECHANGED = 0x0020;
 
     private const int WCA_ACCENT_POLICY = 19;
     private const int ACCENT_DISABLED = 0;
@@ -134,34 +129,18 @@ public static class WindowBackdropHelper
     private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic, bool IsClear, byte AccentAlpha, bool IsMacOs)> BackdropCache = new();
 
     /// <summary>
-    /// Ensures the HWND has standard WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX flags while
-    /// WindowChrome keeps the client area 100% frameless, enabling native Windows 11 DWM
-    /// open, close, minimize, and restore animations.
+    /// Applies a DPI-accurate macOS Tahoe super-rounded window clip region (22 DIP) when macOS + Acrylic
+    /// is active, or clears any Win32 region so anti-aliased DWM transparency handles the 22px clip cleanly.
     /// </summary>
-    public static void EnableNativeWindowAnimations(Window window)
+    public static void ApplyMacOsCornerRegion(Window window, bool enableMacOs, bool enableAcrylic, double cornerRadiusDip = 22.0)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        long style = GetWindowLongPtr64(hwnd, GWL_STYLE).ToInt64();
-        long desired = style | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        if (desired != style)
-        {
-            SetWindowLongPtr64(hwnd, GWL_STYLE, new IntPtr(desired));
-            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-        }
-    }
-
-    /// <summary>
-    /// Applies a DPI-accurate macOS Tahoe super-rounded window clip region (22 DIP) when macOS mode is active,
-    /// or restores the native Windows 11 8px DWM frame when disabled.
-    /// </summary>
-    public static void ApplyMacOsCornerRegion(Window window, bool enableMacOs, double cornerRadiusDip = 22.0)
-    {
-        IntPtr hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd == IntPtr.Zero) return;
-
-        if (!enableMacOs)
+        // When Acrylic is OFF, DwmExtendFrameIntoClientArea(-1) + transparent HwndSource lets WPF's
+        // anti-aliased RectangleGeometry clip produce razor-smooth 22px macOS corners with zero corner scraps!
+        // Only apply SetWindowRgn when DWM Acrylic is active (to clip the OS blur layer to 22px).
+        if (!enableMacOs || !enableAcrylic)
         {
             SetWindowRgn(hwnd, IntPtr.Zero, true);
             return;
@@ -181,7 +160,6 @@ public static class WindowBackdropHelper
         IntPtr rgn = CreateRoundRectRgn(0, 0, wPx + 1, hPx + 1, diaPx, diaPx);
         if (rgn != IntPtr.Zero)
         {
-            // Ownership of rgn transfers to Windows on success
             if (SetWindowRgn(hwnd, rgn, true) == 0)
                 DeleteObject(rgn);
         }
@@ -229,9 +207,8 @@ public static class WindowBackdropHelper
         var margins = new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
         DwmExtendFrameIntoClientArea(hwnd, ref margins);
 
-        // Native Windows 11 rounded corners + delicate glass rim border color (0x00BBGGRR).
-        // In macOS mode, hide the 8px DWM border so our 22px macOS Tahoe specular rim owns the edge cleanly.
-        int cornerPref = DWMWCP_ROUND;
+        // In macOS mode, disable Windows 11's 8px DWM corner & border so our anti-aliased 22px macOS clip owns the frame cleanly.
+        int cornerPref = isMacOsStyle ? DWMWCP_DONOTROUND : DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
         int borderColor = isMacOsStyle ? DWMWA_COLOR_NONE : (isDark ? 0x004A4846 : 0x00E4E2E0);

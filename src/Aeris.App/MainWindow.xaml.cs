@@ -154,7 +154,6 @@ public partial class MainWindow : Window
 
         SourceInitialized += (_, _) =>
         {
-            WindowBackdropHelper.EnableNativeWindowAnimations(this);
             ApplyCurrentThemeAndBackdrop(forceBackdropReapply: true);
         };
         Loaded += (_, _) =>
@@ -172,7 +171,9 @@ public partial class MainWindow : Window
         };
         SizeChanged += (_, _) =>
         {
-            WindowBackdropHelper.ApplyMacOsCornerRegion(this, _manager.Settings.MacOsWindowStyle, 22.0);
+            UpdateWindowClipGeometry();
+            bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
+            WindowBackdropHelper.ApplyMacOsCornerRegion(this, _manager.Settings.MacOsWindowStyle, useAcrylic, 22.0);
             RequestGpuFrame();
         };
         StateChanged += (_, _) =>
@@ -985,6 +986,7 @@ public partial class MainWindow : Window
     private void ApplyMacOsWindowStyle(bool isDark)
     {
         bool mac = _manager.Settings.MacOsWindowStyle;
+        bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         double corner = mac ? 22.0 : 8.0;
 
         WindowSurface.CornerRadius = new CornerRadius(corner);
@@ -1003,38 +1005,36 @@ public partial class MainWindow : Window
             SettingsButton.Margin = new Thickness(18, 8, 0, 0);
         }
 
-        WindowBackdropHelper.ApplyMacOsCornerRegion(this, mac, corner);
+        UpdateWindowClipGeometry();
+        WindowBackdropHelper.ApplyMacOsCornerRegion(this, mac, useAcrylic, corner);
         UpdateTrafficLightsVisualState();
+    }
+
+    private void UpdateWindowClipGeometry()
+    {
+        double w = WindowRootGrid.ActualWidth > 20 ? WindowRootGrid.ActualWidth : Width;
+        double h = WindowRootGrid.ActualHeight > 20 ? WindowRootGrid.ActualHeight : Height;
+        if (w < 20 || h < 20) return;
+
+        double corner = _manager.Settings.MacOsWindowStyle ? 22.0 : 8.0;
+        var clip = new RectangleGeometry(new Rect(0, 0, w, h), corner, corner);
+        clip.Freeze();
+        WindowRootGrid.Clip = clip;
     }
 
     private void UpdateTrafficLightsVisualState()
     {
         if (TrafficLightsPanel.Visibility != Visibility.Visible) return;
 
-        bool isDark = ThemeService.ResolveIsDark(_manager.Settings.Theme);
-        bool vivid = IsActive || _isTrafficHover;
+        // Always keep traffic lights vivid (even on Alt-Tab / inactive window); hover reveals all 3 glyphs simultaneously
         TrafficLightsPanel.Tag = _isTrafficHover ? 1.0 : 0.0;
 
-        if (vivid)
-        {
-            BtnMacClose.Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x5F, 0x57));
-            BtnMacClose.BorderBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x44, 0x3E));
-            BtnMacMinimize.Background = new SolidColorBrush(Color.FromRgb(0xFE, 0xBC, 0x2E));
-            BtnMacMinimize.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD8, 0x9E, 0x24));
-            BtnMacZoom.Background = new SolidColorBrush(Topmost ? Color.FromRgb(0x34, 0xD8, 0x52) : Color.FromRgb(0x28, 0xC8, 0x40));
-            BtnMacZoom.BorderBrush = new SolidColorBrush(Color.FromRgb(0x1A, 0xAB, 0x29));
-        }
-        else
-        {
-            var dimFill = new SolidColorBrush(isDark ? Color.FromRgb(0x46, 0x48, 0x4E) : Color.FromRgb(0xD1, 0xD1, 0xD6));
-            var dimRim = new SolidColorBrush(isDark ? Color.FromRgb(0x55, 0x57, 0x5E) : Color.FromRgb(0xBC, 0xBC, 0xC2));
-            BtnMacClose.Background = dimFill;
-            BtnMacClose.BorderBrush = dimRim;
-            BtnMacMinimize.Background = dimFill;
-            BtnMacMinimize.BorderBrush = dimRim;
-            BtnMacZoom.Background = dimFill;
-            BtnMacZoom.BorderBrush = dimRim;
-        }
+        BtnMacClose.Background = new SolidColorBrush(Color.FromRgb(0xFF, 0x5F, 0x57));
+        BtnMacClose.BorderBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0x44, 0x3E));
+        BtnMacMinimize.Background = new SolidColorBrush(Color.FromRgb(0xFE, 0xBC, 0x2E));
+        BtnMacMinimize.BorderBrush = new SolidColorBrush(Color.FromRgb(0xD8, 0x9E, 0x24));
+        BtnMacZoom.Background = new SolidColorBrush(Topmost ? Color.FromRgb(0x34, 0xD8, 0x52) : Color.FromRgb(0x28, 0xC8, 0x40));
+        BtnMacZoom.BorderBrush = new SolidColorBrush(Color.FromRgb(0x1A, 0xAB, 0x29));
     }
     private async void OnDriverNoticeClick(object sender, MouseButtonEventArgs e)
     {
