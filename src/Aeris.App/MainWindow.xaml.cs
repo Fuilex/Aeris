@@ -1315,7 +1315,8 @@ public partial class MainWindow : Window
         // In Clear mode, alpha stays ultra-low (0.02..0.24) so the desktop content beneath shines cleanly through!
         // In Tinted mode, alpha is higher (0.28..0.88) for increased opacity and contrast.
         Vector4 baseTop, baseMid, baseBot;
-        bool isLayeredUnblurred = useAcrylic && !_manager.Settings.EnableBackgroundBlur;
+        bool isLayeredMacOs = AllowsTransparency;
+        bool isBlurEnabled = _manager.Settings.EnableBackgroundBlur;
         if (effectiveDark)
         {
             float aTop, aMid, aBot;
@@ -1323,12 +1324,28 @@ public partial class MainWindow : Window
             {
                 aTop = aMid = aBot = 1.0f;
             }
-            else if (isLayeredUnblurred)
+            else if (isLayeredMacOs)
             {
-                // Unblurred crystal-clear translucent glass: balanced tint so text remains crisp without OS blur
-                aTop = (float)(isClear ? Math.Clamp(0.54 + density * 0.24, 0.54, 0.80) : Math.Clamp(0.76 + density * 0.16, 0.76, 0.94));
-                aMid = Math.Min(0.96f, aTop + 0.04f);
-                aBot = Math.Min(0.98f, aTop + 0.08f);
+                // Layered macOS 22px glass: Blur ON = rich frosted studio glass; Blur OFF = lighter crystal-clear tint
+                if (isBlurEnabled)
+                {
+                    aTop = (float)(isClear ? Math.Clamp(0.62 + density * 0.24, 0.62, 0.86) : Math.Clamp(0.80 + density * 0.14, 0.80, 0.94));
+                    aMid = Math.Min(0.96f, aTop + 0.04f);
+                    aBot = Math.Min(0.98f, aTop + 0.08f);
+                }
+                else
+                {
+                    aTop = (float)(isClear ? Math.Clamp(0.32 + density * 0.24, 0.32, 0.56) : Math.Clamp(0.58 + density * 0.20, 0.58, 0.78));
+                    aMid = Math.Min(0.84f, aTop + 0.04f);
+                    aBot = Math.Min(0.88f, aTop + 0.07f);
+                }
+            }
+            else if (!isBlurEnabled)
+            {
+                // Windows 11 8px glass with OS Acrylic blur disabled
+                aTop = (float)(isClear ? Math.Clamp(0.46 + density * 0.24, 0.46, 0.72) : Math.Clamp(0.72 + density * 0.18, 0.72, 0.90));
+                aMid = Math.Min(0.94f, aTop + 0.04f);
+                aBot = Math.Min(0.96f, aTop + 0.08f);
             }
             else
             {
@@ -1347,10 +1364,17 @@ public partial class MainWindow : Window
             {
                 aTop = aBot = 1.0f;
             }
-            else if (isLayeredUnblurred)
+            else if (isLayeredMacOs)
             {
-                aTop = (float)(isClear ? Math.Clamp(0.62 + density * 0.22, 0.62, 0.84) : Math.Clamp(0.80 + density * 0.14, 0.80, 0.96));
+                aTop = isBlurEnabled
+                    ? (float)(isClear ? Math.Clamp(0.68 + density * 0.20, 0.68, 0.88) : Math.Clamp(0.84 + density * 0.12, 0.84, 0.96))
+                    : (float)(isClear ? Math.Clamp(0.38 + density * 0.24, 0.38, 0.62) : Math.Clamp(0.64 + density * 0.18, 0.64, 0.82));
                 aBot = Math.Min(0.98f, aTop + 0.06f);
+            }
+            else if (!isBlurEnabled)
+            {
+                aTop = (float)(isClear ? Math.Clamp(0.56 + density * 0.22, 0.56, 0.78) : Math.Clamp(0.76 + density * 0.16, 0.76, 0.92));
+                aBot = Math.Min(0.96f, aTop + 0.06f);
             }
             else
             {

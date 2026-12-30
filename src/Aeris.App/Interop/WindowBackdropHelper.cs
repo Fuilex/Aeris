@@ -197,22 +197,13 @@ public static class WindowBackdropHelper
         }
         BackdropCache[hwnd] = (isDark, enableAcrylic, enableBlur, isClearLook, accentAlpha, isMacOsStyle);
 
-        // Layered per-pixel alpha macOS window: apply ACCENT_ENABLE_ACRYLICBLURBEHIND clipped by SetWindowRgn(22 DIP)
-        // when blur is ON, or pure crystal-clear per-pixel alpha when blur is OFF.
+        // Layered per-pixel alpha macOS window: never call ACCENT_ENABLE_ACRYLICBLURBEHIND here,
+        // because Windows 11 DWM ignores SetWindowRgn for WCA Acrylic and draws 90° square corner scraps.
+        // Instead, WPF + D3D11 per-pixel alpha owns the exact anti-aliased 22px macOS Tahoe frame cleanly.
         if (window.AllowsTransparency)
         {
-            if (activeBlur)
-            {
-                uint bgr = isDark ? 0x00161412u : 0x00FCF9F7u;
-                uint abgr = ((uint)accentAlpha << 24) | bgr;
-                SetAccentPolicy(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, abgr);
-                ApplyMacOsCornerRegion(window, enableMacOs: true, needsRgnClip: true, cornerRadiusDip: 22.0);
-            }
-            else
-            {
-                SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
-                ApplyMacOsCornerRegion(window, enableMacOs: false, needsRgnClip: false, cornerRadiusDip: 22.0);
-            }
+            SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
+            SetWindowRgn(hwnd, IntPtr.Zero, true);
             return;
         }
 
