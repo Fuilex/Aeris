@@ -129,18 +129,16 @@ public static class WindowBackdropHelper
     private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic, bool IsClear, byte AccentAlpha, bool IsMacOs)> BackdropCache = new();
 
     /// <summary>
-    /// Applies a DPI-accurate macOS Tahoe super-rounded window clip region (22 DIP) when macOS + Acrylic
-    /// is active, or clears any Win32 region so anti-aliased DWM transparency handles the 22px clip cleanly.
+    /// Applies a DPI-accurate macOS Tahoe super-rounded window clip region (22 DIP) when macOS mode
+    /// is active (physically cutting off DWM's 8px corner backdrop/shadow so zero corner scraps exist),
+    /// or restores the native Windows 11 8px frame when disabled.
     /// </summary>
-    public static void ApplyMacOsCornerRegion(Window window, bool enableMacOs, bool enableAcrylic, double cornerRadiusDip = 22.0)
+    public static void ApplyMacOsCornerRegion(Window window, bool enableMacOs, double cornerRadiusDip = 22.0)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        // When Acrylic is OFF, DwmExtendFrameIntoClientArea(-1) + transparent HwndSource lets WPF's
-        // anti-aliased RectangleGeometry clip produce razor-smooth 22px macOS corners with zero corner scraps!
-        // Only apply SetWindowRgn when DWM Acrylic is active (to clip the OS blur layer to 22px).
-        if (!enableMacOs || !enableAcrylic)
+        if (!enableMacOs)
         {
             SetWindowRgn(hwnd, IntPtr.Zero, true);
             return;

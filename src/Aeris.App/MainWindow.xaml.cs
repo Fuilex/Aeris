@@ -172,8 +172,7 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) =>
         {
             UpdateWindowClipGeometry();
-            bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
-            WindowBackdropHelper.ApplyMacOsCornerRegion(this, _manager.Settings.MacOsWindowStyle, useAcrylic, 22.0);
+            WindowBackdropHelper.ApplyMacOsCornerRegion(this, _manager.Settings.MacOsWindowStyle, 22.0);
             RequestGpuFrame();
         };
         StateChanged += (_, _) =>
@@ -986,10 +985,12 @@ public partial class MainWindow : Window
     private void ApplyMacOsWindowStyle(bool isDark)
     {
         bool mac = _manager.Settings.MacOsWindowStyle;
-        bool useAcrylic = _manager.Settings.EnableTransparency && SystemAppearanceReader.IsSystemTransparencyEnabled();
         double corner = mac ? 22.0 : 8.0;
 
         WindowSurface.CornerRadius = new CornerRadius(corner);
+        if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { } chrome)
+            chrome.CornerRadius = new CornerRadius(corner);
+
         MacOsWindowRim.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;
         TrafficLightsPanel.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;
         CloseButton.Visibility = mac ? Visibility.Collapsed : Visibility.Visible;
@@ -1006,7 +1007,7 @@ public partial class MainWindow : Window
         }
 
         UpdateWindowClipGeometry();
-        WindowBackdropHelper.ApplyMacOsCornerRegion(this, mac, useAcrylic, corner);
+        WindowBackdropHelper.ApplyMacOsCornerRegion(this, mac, corner);
         UpdateTrafficLightsVisualState();
     }
 
