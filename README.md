@@ -56,6 +56,21 @@
 
 ## Screenshots
 
+<table>
+  <tr>
+    <td width="64%" align="center">
+      <img src="docs/images/desktop-macos-showcase.png" width="100%" alt="Aeris macOS Window Style on Windows 11 desktop" />
+      <br />
+      <sub>Live capture on a macOS Tahoe themed Windows 11 desktop with 22 DIP rounded corners and traffic light controls.</sub>
+    </td>
+    <td width="36%" align="center">
+      <img src="docs/images/desktop-macos-closeup.png" width="100%" alt="Aeris macOS Window Style close-up" />
+      <br />
+      <sub>Close-up of macOS Tahoe Liquid Glass frame, traffic lights, and adaptive White accent.</sub>
+    </td>
+  </tr>
+</table>
+
 <p align="center">
   <img src="docs/images/settings-v3-showcase.png" width="100%" alt="Aeris 3.0 Settings, Microphone DSP Pipeline, and Adaptive White Accent Palette" />
   <br />
