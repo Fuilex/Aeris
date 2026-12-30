@@ -1867,7 +1867,8 @@ public partial class MainWindow : Window
         var dv = new DrawingVisual();
         using (var dc = dv.RenderOpen())
         {
-            var clip = new RectangleGeometry(new Rect(0, 0, wDip, hDip), 10, 10);
+            double r = _manager.Settings.MacOsWindowStyle ? 22.0 : 10.0;
+            var clip = new RectangleGeometry(new Rect(0, 0, wDip, hDip), r, r);
             dc.PushClip(clip);
             if (gpuPixels is not null)
             {
@@ -1876,7 +1877,7 @@ public partial class MainWindow : Window
             }
             dc.DrawImage(wpfLayer, new Rect(0, 0, wDip, hDip));
             // Crisp 0.8px Apple outer hairline rim
-            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)), 0.8), new Rect(0.4, 0.4, wDip - 0.8, hDip - 0.8), 10, 10);
+            dc.DrawRoundedRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)), 0.8), new Rect(0.4, 0.4, wDip - 0.8, hDip - 0.8), r, r);
             dc.Pop();
         }
 

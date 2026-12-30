@@ -451,10 +451,11 @@ internal static class DocsShowcaseExporter
             AppThemePreference.Dark, ThemeService.StyleObsidian, presetIndex: 0,
             ListeningMode.NoiseCancellation, waveSec: 0.36);
 
-        // 2. Center: Sapphire Dark + AirPods Pro 2 USB-C (Adaptive Audio waves)
+        // 2. Center: macOS Tahoe Window Style + Sapphire Dark + Adaptive White accent + Adaptive Audio waves
         BitmapSource shotSapphire = CaptureMainWindowShot(
             AppThemePreference.Dark, ThemeService.StyleAuroraBlue, presetIndex: 0,
-            ListeningMode.Adaptive, waveSec: 0.56);
+            ListeningMode.Adaptive, waveSec: 0.56,
+            macOsStyle: true, accentHex: ThemeService.AccentWhiteHex);
 
         // 3. Right: Glass Light + AirPods Max (Transparency)
         BitmapSource shotLight = CaptureMainWindowShot(
@@ -475,7 +476,7 @@ internal static class DocsShowcaseExporter
         {
             DrawFramedCard(dc, shotObsidian, new Rect(startX, ySide, cardW, cardH), 12);
             DrawFramedCard(dc, shotLight, new Rect(startX + (cardW + gap) * 2, ySide, cardW, cardH), 12);
-            DrawFramedCard(dc, shotSapphire, new Rect(startX + cardW + gap, yCenter, cardW, cardH), 12, elevated: true);
+            DrawFramedCard(dc, shotSapphire, new Rect(startX + cardW + gap, yCenter, cardW, cardH), 22, elevated: true);
         });
     }
 
@@ -622,14 +623,17 @@ internal static class DocsShowcaseExporter
         string style,
         int presetIndex,
         ListeningMode mode,
-        double waveSec)
+        double waveSec,
+        bool macOsStyle = false,
+        string accentHex = "#0A84FF")
     {
         using var mgr = new AirPodsManager(isDemoMode: true);
         mgr.Settings.Language = "en";
         mgr.Settings.Theme = theme;
         mgr.Settings.BackgroundStyle = style;
         mgr.Settings.EnableTransparency = false;
-        mgr.Settings.AccentColorHex = "#0A84FF";
+        mgr.Settings.AccentColorHex = accentHex;
+        mgr.Settings.MacOsWindowStyle = macOsStyle;
         mgr.Settings.ReduceMotion = true;
         Loc.Current.Language = "en";
         mgr.SelectDemoPreset(presetIndex);

@@ -44,7 +44,7 @@
 - **Conversation Awareness & Ear Detection**: automatic Windows media ducking, pause, or mute when you start speaking (`0x4B`), plus configurable auto-pause (`Both Buds Out` / `Any Bud Out`) and auto-resume.
 - **Microphone Pipeline, Scenarios & Multi-Device Switching**: mic routing (`0x01`), DSP & pre-call microphone tools, Hold-to-Talk Quick Transparency hotkey, per-app audio sessions and automatic listening-mode rules, and one-click switching between paired AirPods or pulling them back from a nearby iPhone/iPad.
 - **1% Battery Readings & Apple Controls**: true 1% AACP battery rings, Press Speed (`0x17`), Press & Hold Duration (`0x18`) & cycle selection (`0x1A`), Tone Volume (`0x1F`), Hearing Assistance, AirPods Pro 3 heart-rate readout, and Find My Play Sound (L/R/Both).
-- **Direct3D 11 Liquid Glass & 60–240 Hz Motion**: HLSL SM5.0 Liquid Glass surfaces, iOS 26 progressive scroll-edge blur, primary Blue & adaptive White accents + custom HSV color palette, 60–240 Hz AirPods Pro case open/reveal animations, tray mini-player, and `aeris-cli`.
+- **Direct3D 11 Liquid Glass, macOS Window Style & 60–240 Hz Motion**: HLSL SM5.0 Liquid Glass surfaces, optional **macOS Tahoe window style** (22 DIP rounded corners, traffic light controls, and spring open/close animations), toggleable Background Blur, iOS 26 progressive scroll-edge blur, primary Blue & adaptive White accents + custom HSV color palette, 60–240 Hz AirPods Pro case open/reveal animations, tray mini-player, and `aeris-cli`.
 
 ## Demo
 
