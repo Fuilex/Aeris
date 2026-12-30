@@ -150,7 +150,8 @@ public partial class MainWindow : Window
             bool isClear = ThemeService.ResolveGlassLookIsClear(_manager.Settings.GlassLook);
             WindowBackdropHelper.ApplyWindows11Acrylic(
                 this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity,
-                isMacOsStyle: _manager.Settings.MacOsWindowStyle);
+                isMacOsStyle: _manager.Settings.MacOsWindowStyle,
+                enableBlur: _manager.Settings.EnableBackgroundBlur);
             RequestGpuFrame();
         };
 
@@ -182,7 +183,8 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) =>
         {
             UpdateWindowClipGeometry();
-            WindowBackdropHelper.ApplyMacOsCornerRegion(this, _manager.Settings.MacOsWindowStyle, 22.0);
+            bool needsRgn = _manager.Settings.MacOsWindowStyle && _manager.Settings.EnableTransparency && _manager.Settings.EnableBackgroundBlur && SystemAppearanceReader.IsSystemTransparencyEnabled();
+            WindowBackdropHelper.ApplyMacOsCornerRegion(this, _manager.Settings.MacOsWindowStyle, needsRgn, 22.0);
             RequestGpuFrame();
         };
         StateChanged += (_, _) =>
@@ -251,7 +253,8 @@ public partial class MainWindow : Window
         WindowBackdropHelper.ApplyWindows11Acrylic(
             this, isDark, useAcrylic, isClear, _manager.Settings.GlassOpacity,
             forceReapply: forceBackdropReapply,
-            isMacOsStyle: _manager.Settings.MacOsWindowStyle);
+            isMacOsStyle: _manager.Settings.MacOsWindowStyle,
+            enableBlur: _manager.Settings.EnableBackgroundBlur);
         ApplyMacOsWindowStyle(isDark);
         UpdateHardwareGlassBindings();
         UpdateAmbientAura(isDark, useAcrylic);
@@ -1023,7 +1026,8 @@ public partial class MainWindow : Window
         }
 
         UpdateWindowClipGeometry();
-        WindowBackdropHelper.ApplyMacOsCornerRegion(this, mac, corner);
+        bool needsRgn = mac && _manager.Settings.EnableTransparency && _manager.Settings.EnableBackgroundBlur && SystemAppearanceReader.IsSystemTransparencyEnabled();
+        WindowBackdropHelper.ApplyMacOsCornerRegion(this, mac, needsRgn, corner);
         UpdateTrafficLightsVisualState();
     }
 
@@ -1311,7 +1315,7 @@ public partial class MainWindow : Window
         // In Clear mode, alpha stays ultra-low (0.02..0.24) so the desktop content beneath shines cleanly through!
         // In Tinted mode, alpha is higher (0.28..0.88) for increased opacity and contrast.
         Vector4 baseTop, baseMid, baseBot;
-        bool isLayeredMacOs = AllowsTransparency;
+        bool isLayeredUnblurred = useAcrylic && !_manager.Settings.EnableBackgroundBlur;
         if (effectiveDark)
         {
             float aTop, aMid, aBot;
@@ -1319,10 +1323,10 @@ public partial class MainWindow : Window
             {
                 aTop = aMid = aBot = 1.0f;
             }
-            else if (isLayeredMacOs)
+            else if (isLayeredUnblurred)
             {
-                // Layered macOS Tahoe glass (no OS Acrylic behind it): rich frosted studio glass density
-                aTop = (float)(isClear ? Math.Clamp(0.56 + density * 0.24, 0.56, 0.82) : Math.Clamp(0.78 + density * 0.16, 0.78, 0.94));
+                // Unblurred crystal-clear translucent glass: balanced tint so text remains crisp without OS blur
+                aTop = (float)(isClear ? Math.Clamp(0.54 + density * 0.24, 0.54, 0.80) : Math.Clamp(0.76 + density * 0.16, 0.76, 0.94));
                 aMid = Math.Min(0.96f, aTop + 0.04f);
                 aBot = Math.Min(0.98f, aTop + 0.08f);
             }
@@ -1343,9 +1347,9 @@ public partial class MainWindow : Window
             {
                 aTop = aBot = 1.0f;
             }
-            else if (isLayeredMacOs)
+            else if (isLayeredUnblurred)
             {
-                aTop = (float)(isClear ? Math.Clamp(0.64 + density * 0.22, 0.64, 0.86) : Math.Clamp(0.82 + density * 0.14, 0.82, 0.96));
+                aTop = (float)(isClear ? Math.Clamp(0.62 + density * 0.22, 0.62, 0.84) : Math.Clamp(0.80 + density * 0.14, 0.80, 0.96));
                 aBot = Math.Min(0.98f, aTop + 0.06f);
             }
             else

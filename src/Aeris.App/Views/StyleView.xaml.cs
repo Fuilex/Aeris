@@ -112,6 +112,7 @@ public partial class StyleView : UserControl
             LblGlassTinted.Text = loc.GlassLookTinted;
             TxtGlassLookHint.Text = loc.GlassLookDescription;
             LblBlur.Text = loc.BlurIntensityLabel;
+            LblBgBlurToggle.Text = loc.IsEn ? "Background Blur" : "Размытие фона";
             LblMacOsStyle.Text = loc.IsEn ? "macOS Window Style" : "Стиль окна macOS";
             SubMacOsStyle.Text = loc.IsEn ? "Liquid Glass rounded corners & traffic lights" : "Скругление Liquid Glass и кнопки светофора";
             LblReduceMotion.Text = loc.ReduceMotionLabel;
@@ -123,6 +124,7 @@ public partial class StyleView : UserControl
 
             ToggleAnimatedBg.IsChecked = s.AnimatedBackground;
             ToggleTransparency.IsChecked = s.EnableTransparency;
+            ToggleBackgroundBlur.IsChecked = s.EnableBackgroundBlur;
             BlurRowWrap.Visibility = s.EnableTransparency ? Visibility.Visible : Visibility.Collapsed;
             SliderBlur.Value = Math.Clamp(s.GlassOpacity, 0.0, 1.0);
             ValGlassOpacity.Text = $"{(int)Math.Round(SliderBlur.Value * 100)}%";
@@ -784,6 +786,14 @@ public partial class StyleView : UserControl
     {
         if (_isLoading || _manager is null) return;
         _manager.Settings.MacOsWindowStyle = ToggleMacOsStyle.IsChecked == true;
+        _manager.SaveSettings();
+        AppearanceChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnBackgroundBlurToggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading || _manager is null) return;
+        _manager.Settings.EnableBackgroundBlur = ToggleBackgroundBlur.IsChecked == true;
         _manager.SaveSettings();
         AppearanceChanged?.Invoke(this, EventArgs.Empty);
     }

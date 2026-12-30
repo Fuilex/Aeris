@@ -391,6 +391,15 @@
                                        Margin="4,0,4,10" />
 
                             <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
+                            <Grid Height="46">
+                                <TextBlock x:Name="LblBgBlurToggle" Text="Размытие фона" VerticalAlignment="Center"
+                                           FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                <ToggleButton x:Name="ToggleBackgroundBlur" Style="{StaticResource AppleToggleSwitchStyle}"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              Click="OnBackgroundBlurToggled" />
+                            </Grid>
+
+                            <Border Height="0.7" Background="{DynamicResource DividerBrush}" />
                             <Grid Height="48">
                                 <TextBlock x:Name="LblBlur" Text="Прозрачность эффекта" VerticalAlignment="Center"
                                            FontSize="13.5" Foreground="{DynamicResource PrimaryTextBrush}" />

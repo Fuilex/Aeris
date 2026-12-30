@@ -137,6 +137,7 @@ public sealed class AppSettings
     public bool AutoCheckUpdates { get; set; } = false;
 
     public bool EnableTransparency { get; set; } = false;
+    public bool EnableBackgroundBlur { get; set; } = true;
     public double BlurIntensity { get; set; } = 0.85;
     /// <summary>Liquid Glass style: "clear" (more transparent) or "tinted" (higher opacity & contrast).</summary>
     public string GlassLook { get; set; } = "clear";

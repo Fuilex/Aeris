@@ -126,21 +126,19 @@ public static class WindowBackdropHelper
     private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
 
-    private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic, bool IsClear, byte AccentAlpha, bool IsMacOs)> BackdropCache = new();
+    private static readonly Dictionary<IntPtr, (bool IsDark, bool EnableAcrylic, bool EnableBlur, bool IsClear, byte AccentAlpha, bool IsMacOs)> BackdropCache = new();
 
     /// <summary>
-    /// Applies a DPI-accurate macOS Tahoe super-rounded window clip region (22 DIP) when macOS mode
-    /// is active (physically cutting off DWM's 8px corner backdrop/shadow so zero corner scraps exist),
-    /// or restores the native Windows 11 8px frame when disabled.
+    /// Applies a DPI-accurate macOS Tahoe super-rounded window clip region (22 DIP) when macOS + OS Acrylic blur
+    /// is active (so Windows DWM clips the Acrylic blur strictly to the 22px curve with zero scraps),
+    /// or clears the GDI region when unblurred per-pixel alpha handles the corners natively.
     /// </summary>
-    public static void ApplyMacOsCornerRegion(Window window, bool enableMacOs, double cornerRadiusDip = 22.0)
+    public static void ApplyMacOsCornerRegion(Window window, bool enableMacOs, bool needsRgnClip, double cornerRadiusDip = 22.0)
     {
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        // When AllowsTransparency is true (true per-pixel alpha macOS window), WPF's anti-aliased
-        // RectangleGeometry clip handles the 22px corners with zero scraps and zero GDI stair-stepping.
-        if (!enableMacOs || window.AllowsTransparency)
+        if (!enableMacOs || !needsRgnClip)
         {
             SetWindowRgn(hwnd, IntPtr.Zero, true);
             return;
@@ -172,18 +170,15 @@ public static class WindowBackdropHelper
         bool isClearLook = false,
         double glassTransparency = 0.65,
         bool forceReapply = false,
-        bool isMacOsStyle = false)
+        bool isMacOsStyle = false,
+        bool enableBlur = true)
     {
-        // Layered per-pixel alpha window (macOS mode) is 100% composited by WPF/D3D11 with zero DWM 8px frame
-        if (window.AllowsTransparency)
-            return;
-
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
 
+        bool activeBlur = enableAcrylic && enableBlur;
+
         // Compute accent tint alpha (0x06 .. 0xC8).
-        // In Clear mode we bypass Windows 11's heavy ~75% tinted DWMSBT_TRANSIENTWINDOW and use
-        // ACCENT_ENABLE_ACRYLICBLURBEHIND with ultra-low alpha (0x06..0x2C) so content behind truly shines through!
         double density = 1.0 - Math.Clamp(glassTransparency, 0.0, 1.0);
         byte accentAlpha = isClearLook
             ? (byte)Math.Clamp(6 + density * 46, 6, 56)
@@ -193,13 +188,33 @@ public static class WindowBackdropHelper
             BackdropCache.TryGetValue(hwnd, out var prev) &&
             prev.IsDark == isDark &&
             prev.EnableAcrylic == enableAcrylic &&
+            prev.EnableBlur == enableBlur &&
             prev.IsClear == isClearLook &&
             prev.AccentAlpha == accentAlpha &&
             prev.IsMacOs == isMacOsStyle)
         {
             return;
         }
-        BackdropCache[hwnd] = (isDark, enableAcrylic, isClearLook, accentAlpha, isMacOsStyle);
+        BackdropCache[hwnd] = (isDark, enableAcrylic, enableBlur, isClearLook, accentAlpha, isMacOsStyle);
+
+        // Layered per-pixel alpha macOS window: apply ACCENT_ENABLE_ACRYLICBLURBEHIND clipped by SetWindowRgn(22 DIP)
+        // when blur is ON, or pure crystal-clear per-pixel alpha when blur is OFF.
+        if (window.AllowsTransparency)
+        {
+            if (activeBlur)
+            {
+                uint bgr = isDark ? 0x00161412u : 0x00FCF9F7u;
+                uint abgr = ((uint)accentAlpha << 24) | bgr;
+                SetAccentPolicy(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, abgr);
+                ApplyMacOsCornerRegion(window, enableMacOs: true, needsRgnClip: true, cornerRadiusDip: 22.0);
+            }
+            else
+            {
+                SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
+                ApplyMacOsCornerRegion(window, enableMacOs: false, needsRgnClip: false, cornerRadiusDip: 22.0);
+            }
+            return;
+        }
 
         // Keep WPF HwndSource background transparent
         if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
@@ -207,25 +222,19 @@ public static class WindowBackdropHelper
             target.BackgroundColor = Colors.Transparent;
         }
 
-        // CRITICAL: In macOS mode, MARGINS must be 0 (NOT -1) so DWM does NOT paint its 8px glass frame
-        // behind our 22px SetWindowRgn clip (which caused dark 8px corner scraps!).
-        var margins = isMacOsStyle
-            ? new MARGINS { cxLeftWidth = 0, cxRightWidth = 0, cyTopHeight = 0, cyBottomHeight = 0 }
-            : new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
+        var margins = new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
         DwmExtendFrameIntoClientArea(hwnd, ref margins);
 
-        // In macOS mode, disable Windows 11's 8px DWM corner & border so SetWindowRgn owns the exact 22px curve.
-        int cornerPref = isMacOsStyle ? DWMWCP_DONOTROUND : DWMWCP_ROUND;
+        int cornerPref = DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
-        int borderColor = isMacOsStyle ? DWMWA_COLOR_NONE : (isDark ? 0x004A4846 : 0x00E4E2E0);
+        int borderColor = isDark ? 0x004A4846 : 0x00E4E2E0;
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
 
-        // Dark/light window chrome hint
         int dark = isDark ? 1 : 0;
         DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int));
 
-        if (!enableAcrylic)
+        if (!activeBlur)
         {
             SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
             int none = DWMSBT_NONE;
@@ -233,20 +242,17 @@ public static class WindowBackdropHelper
             return;
         }
 
-        if (isClearLook || isMacOsStyle)
+        if (isClearLook)
         {
-            // Clear Liquid Glass (and macOS mode): use ACCENT_ENABLE_ACRYLICBLURBEHIND which cleanly obeys SetWindowRgn!
             int none = DWMSBT_NONE;
             DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref none, sizeof(int));
 
-            // 0xAABBGGRR: subtle cool-white for Light tone, subtle deep slate for Dark tone
             uint bgr = isDark ? 0x00161412u : 0x00FCF9F7u;
             uint abgr = ((uint)accentAlpha << 24) | bgr;
             SetAccentPolicy(hwnd, ACCENT_ENABLE_ACRYLICBLURBEHIND, abgr);
         }
         else
         {
-            // Tinted Liquid Glass (Windows 11 8px frame): higher opacity & contrast
             SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
             int backdrop = DWMSBT_TRANSIENTWINDOW;
             DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
