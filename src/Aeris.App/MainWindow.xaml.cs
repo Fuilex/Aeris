@@ -988,8 +988,26 @@ public partial class MainWindow : Window
         double corner = mac ? 22.0 : 8.0;
 
         WindowSurface.CornerRadius = new CornerRadius(corner);
-        if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { } chrome)
-            chrome.CornerRadius = new CornerRadius(corner);
+
+        // Detach WPF WindowChrome in macOS mode so WindowChrome does not overwrite SetWindowRgn or re-apply GlassFrameThickness=-1
+        if (mac)
+        {
+            if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is not null)
+                System.Windows.Shell.WindowChrome.SetWindowChrome(this, null);
+        }
+        else
+        {
+            if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is null)
+            {
+                System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
+                {
+                    GlassFrameThickness = new Thickness(-1),
+                    CaptionHeight = 0,
+                    ResizeBorderThickness = new Thickness(0),
+                    CornerRadius = new CornerRadius(8)
+                });
+            }
+        }
 
         MacOsWindowRim.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;
         TrafficLightsPanel.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;

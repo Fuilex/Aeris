@@ -195,17 +195,20 @@ public static class WindowBackdropHelper
         }
         BackdropCache[hwnd] = (isDark, enableAcrylic, isClearLook, accentAlpha, isMacOsStyle);
 
-        // Keep WPF HwndSource background fully transparent so real DWM Acrylic shows through
+        // Keep WPF HwndSource background transparent
         if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
         {
             target.BackgroundColor = Colors.Transparent;
         }
 
-        // Extend glass frame into entire client area
-        var margins = new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
+        // CRITICAL: In macOS mode, MARGINS must be 0 (NOT -1) so DWM does NOT paint its 8px glass frame
+        // behind our 22px SetWindowRgn clip (which caused dark 8px corner scraps!).
+        var margins = isMacOsStyle
+            ? new MARGINS { cxLeftWidth = 0, cxRightWidth = 0, cyTopHeight = 0, cyBottomHeight = 0 }
+            : new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
         DwmExtendFrameIntoClientArea(hwnd, ref margins);
 
-        // In macOS mode, disable Windows 11's 8px DWM corner & border so our anti-aliased 22px macOS clip owns the frame cleanly.
+        // In macOS mode, disable Windows 11's 8px DWM corner & border so SetWindowRgn owns the exact 22px curve.
         int cornerPref = isMacOsStyle ? DWMWCP_DONOTROUND : DWMWCP_ROUND;
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
@@ -224,9 +227,9 @@ public static class WindowBackdropHelper
             return;
         }
 
-        if (isClearLook)
+        if (isClearLook || isMacOsStyle)
         {
-            // Clear Liquid Glass: disable heavy system tinted backdrop and apply crystal-clear custom Acrylic blur
+            // Clear Liquid Glass (and macOS mode): use ACCENT_ENABLE_ACRYLICBLURBEHIND which cleanly obeys SetWindowRgn!
             int none = DWMSBT_NONE;
             DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref none, sizeof(int));
 
@@ -237,7 +240,7 @@ public static class WindowBackdropHelper
         }
         else
         {
-            // Tinted Liquid Glass: higher opacity & contrast
+            // Tinted Liquid Glass (Windows 11 8px frame): higher opacity & contrast
             SetAccentPolicy(hwnd, ACCENT_DISABLED, 0);
             int backdrop = DWMSBT_TRANSIENTWINDOW;
             DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int));
