@@ -1311,19 +1311,48 @@ public partial class MainWindow : Window
         // In Clear mode, alpha stays ultra-low (0.02..0.24) so the desktop content beneath shines cleanly through!
         // In Tinted mode, alpha is higher (0.28..0.88) for increased opacity and contrast.
         Vector4 baseTop, baseMid, baseBot;
+        bool isLayeredMacOs = AllowsTransparency;
         if (effectiveDark)
         {
-            float aTop = useAcrylic ? (float)(isClear ? Math.Clamp((6 + density * 48) / 255.0, 0.02, 0.24) : Math.Clamp((70 + density * 145) / 255.0, 0.27, 0.86)) : 1.0f;
-            float aMid = useAcrylic ? (float)(isClear ? Math.Clamp((10 + density * 52) / 255.0, 0.04, 0.27) : Math.Clamp((82 + density * 146) / 255.0, 0.32, 0.89)) : 1.0f;
-            float aBot = useAcrylic ? (float)(isClear ? Math.Clamp((14 + density * 56) / 255.0, 0.05, 0.29) : Math.Clamp((94 + density * 146) / 255.0, 0.37, 0.92)) : 1.0f;
+            float aTop, aMid, aBot;
+            if (!useAcrylic)
+            {
+                aTop = aMid = aBot = 1.0f;
+            }
+            else if (isLayeredMacOs)
+            {
+                // Layered macOS Tahoe glass (no OS Acrylic behind it): rich frosted studio glass density
+                aTop = (float)(isClear ? Math.Clamp(0.56 + density * 0.24, 0.56, 0.82) : Math.Clamp(0.78 + density * 0.16, 0.78, 0.94));
+                aMid = Math.Min(0.96f, aTop + 0.04f);
+                aBot = Math.Min(0.98f, aTop + 0.08f);
+            }
+            else
+            {
+                aTop = (float)(isClear ? Math.Clamp((6 + density * 48) / 255.0, 0.02, 0.24) : Math.Clamp((70 + density * 145) / 255.0, 0.27, 0.86));
+                aMid = (float)(isClear ? Math.Clamp((10 + density * 52) / 255.0, 0.04, 0.27) : Math.Clamp((82 + density * 146) / 255.0, 0.32, 0.89));
+                aBot = (float)(isClear ? Math.Clamp((14 + density * 56) / 255.0, 0.05, 0.29) : Math.Clamp((94 + density * 146) / 255.0, 0.37, 0.92));
+            }
             baseTop = new Vector4(palette.BaseTop.R / 255f, palette.BaseTop.G / 255f, palette.BaseTop.B / 255f, aTop);
             baseMid = new Vector4(palette.BaseMid.R / 255f, palette.BaseMid.G / 255f, palette.BaseMid.B / 255f, aMid);
             baseBot = new Vector4(palette.BaseBot.R / 255f, palette.BaseBot.G / 255f, palette.BaseBot.B / 255f, aBot);
         }
         else
         {
-            float aTop = useAcrylic ? (float)(isClear ? Math.Clamp((12 + density * 58) / 255.0, 0.04, 0.29) : Math.Clamp((115 + density * 116) / 255.0, 0.45, 0.91)) : 1.0f;
-            float aBot = useAcrylic ? (float)(isClear ? Math.Clamp((18 + density * 64) / 255.0, 0.07, 0.33) : Math.Clamp((132 + density * 110) / 255.0, 0.52, 0.94)) : 1.0f;
+            float aTop, aBot;
+            if (!useAcrylic)
+            {
+                aTop = aBot = 1.0f;
+            }
+            else if (isLayeredMacOs)
+            {
+                aTop = (float)(isClear ? Math.Clamp(0.64 + density * 0.22, 0.64, 0.86) : Math.Clamp(0.82 + density * 0.14, 0.82, 0.96));
+                aBot = Math.Min(0.98f, aTop + 0.06f);
+            }
+            else
+            {
+                aTop = (float)(isClear ? Math.Clamp((12 + density * 58) / 255.0, 0.04, 0.29) : Math.Clamp((115 + density * 116) / 255.0, 0.45, 0.91));
+                aBot = (float)(isClear ? Math.Clamp((18 + density * 64) / 255.0, 0.07, 0.33) : Math.Clamp((132 + density * 110) / 255.0, 0.52, 0.94));
+            }
             Color lTop = palette.ShowOrbs ? BlendLightPreview(palette.Orb1, 0.92f) : Color.FromRgb(0xF6, 0xF7, 0xFA);
             Color lBot = palette.ShowOrbs ? BlendLightPreview(palette.Orb2, 0.90f) : Color.FromRgb(0xEE, 0xF0, 0xF5);
             baseTop = new Vector4(lTop.R / 255f, lTop.G / 255f, lTop.B / 255f, aTop);
