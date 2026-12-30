@@ -151,6 +151,7 @@ public partial class App : Application
             ShowConnectionPopupNow,
             ShowWelcomeWindow,
             RegisterHotkeys);
+        _mainWindow.RecreateWindowRequested += OnMainWindowRecreateRequested;
 
         // Initialize HWND before attaching tray & global hotkeys
         var helper = new WindowInteropHelper(_mainWindow);
@@ -232,6 +233,76 @@ public partial class App : Application
         if (!shouldStartMinimized)
         {
             _mainWindow.ShowFromTrayAnimated();
+        }
+    }
+
+    private void OnMainWindowRecreateRequested(object? sender, (bool OpenSettings, bool OpenStyle, double Left, double Top) args)
+    {
+        if (_manager is null || _tray is null || _hotkeys is null) return;
+
+        var oldWin = _mainWindow;
+        if (oldWin is not null)
+            oldWin.RecreateWindowRequested -= OnMainWindowRecreateRequested;
+
+        _hwndSource?.RemoveHook(WndProc);
+        _tray.Dispose();
+        _hotkeys.Dispose();
+
+        var newWin = new MainWindow(
+            _manager,
+            () => _tray.GetIconRect(),
+            ShowConnectionPopupNow,
+            ShowWelcomeWindow,
+            RegisterHotkeys)
+        {
+            Left = args.Left,
+            Top = args.Top
+        };
+        newWin.RecreateWindowRequested += OnMainWindowRecreateRequested;
+        _mainWindow = newWin;
+
+        IntPtr newHwnd = new WindowInteropHelper(newWin).EnsureHandle();
+        _hwndSource = HwndSource.FromHwnd(newHwnd);
+        _hwndSource?.AddHook(WndProc);
+
+        _tray = new TrayIconManager { MenuModelProvider = BuildTrayMenuModel };
+        _tray.LeftClicked += (_, _) => Dispatcher.Invoke(() =>
+        {
+            if (_trayMenuWindow?.IsVisible == true) _trayMenuWindow.Hide();
+            _mainWindow?.ToggleFromTray();
+        });
+        _tray.RightClicked += (_, _) => Dispatcher.Invoke(() =>
+        {
+            _trayMenuWindow?.ShowAtCursor(
+                BuildTrayMenuModel(),
+                _manager.Settings.Theme,
+                _manager.Settings.EnableTransparency,
+                _manager.Settings.GlassLook,
+                _manager.Settings.GlassOpacity);
+        });
+        _tray.ModeSelected += async (_, mode) => await _manager.SetListeningModeAsync(mode);
+        _tray.ConnectToggleRequested += async (_, _) => await _manager.ConnectOrOpenSettingsAsync();
+        _tray.SettingsRequested += (_, _) => Dispatcher.Invoke(() => _mainWindow?.OpenSettingsDirectly());
+        _tray.ExitRequested += (_, _) => Dispatcher.Invoke(ExitCleanly);
+
+        string? icon = _manager.AssetManager.GetTrayIconPath(_manager.CurrentState.ResolvedModel, _manager.CurrentState.IsConnected);
+        _tray.Initialize(newHwnd, icon, BuildTrayTooltip(_manager.CurrentState));
+
+        _hotkeys = new GlobalHotkeyService();
+        _hotkeys.AttachWindow(newHwnd);
+        RegisterHotkeys();
+
+        newWin.Show();
+        if (args.OpenStyle)
+            newWin.SnapNavigationForDocs(showSettings: false, showStyle: true, showEqualizer: false);
+        else if (args.OpenSettings)
+            newWin.SnapNavigationForDocs(showSettings: true, showStyle: false, showEqualizer: false);
+        newWin.Activate();
+
+        if (oldWin is not null)
+        {
+            oldWin.SetAllowRealClose();
+            oldWin.Close();
         }
     }
 

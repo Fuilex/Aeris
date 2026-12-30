@@ -138,7 +138,9 @@ public static class WindowBackdropHelper
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        if (!enableMacOs)
+        // When AllowsTransparency is true (true per-pixel alpha macOS window), WPF's anti-aliased
+        // RectangleGeometry clip handles the 22px corners with zero scraps and zero GDI stair-stepping.
+        if (!enableMacOs || window.AllowsTransparency)
         {
             SetWindowRgn(hwnd, IntPtr.Zero, true);
             return;
@@ -172,6 +174,10 @@ public static class WindowBackdropHelper
         bool forceReapply = false,
         bool isMacOsStyle = false)
     {
+        // Layered per-pixel alpha window (macOS mode) is 100% composited by WPF/D3D11 with zero DWM 8px frame
+        if (window.AllowsTransparency)
+            return;
+
         IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
 

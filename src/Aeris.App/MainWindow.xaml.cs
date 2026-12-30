@@ -48,6 +48,8 @@ public partial class MainWindow : Window
     private bool _isTrafficHover;
     private bool _allowRealClose;
     private bool _isUpdatingUi;
+
+    public event EventHandler<(bool OpenSettings, bool OpenStyle, double Left, double Top)>? RecreateWindowRequested;
     private string? _loadedHeroPath;
     private AirPodsModel _lastRenderedModel = AirPodsModel.Unknown;
     private CancellationTokenSource? _toastCts;
@@ -82,6 +84,14 @@ public partial class MainWindow : Window
         _showPopupAction = showPopupAction;
         _showWelcomeAction = showWelcomeAction;
         _reloadHotkeysAction = reloadHotkeysAction;
+
+        // Enable true per-pixel alpha BEFORE HWND creation in macOS mode so Windows 11 DWM never
+        // paints an 8px corner frame/scrap outside our anti-aliased 22px macOS Tahoe rounded corners.
+        if (_manager.Settings.MacOsWindowStyle)
+        {
+            System.Windows.Shell.WindowChrome.SetWindowChrome(this, null);
+            AllowsTransparency = true;
+        }
 
         ModeBar.SetAssetManager(_manager.AssetManager);
         RingSingle.SetRingSize(72, 42, 5.4);
@@ -985,29 +995,17 @@ public partial class MainWindow : Window
     private void ApplyMacOsWindowStyle(bool isDark)
     {
         bool mac = _manager.Settings.MacOsWindowStyle;
+
+        // If user toggled macOS mode live while window is open, seamlessly recreate the window
+        // so AllowsTransparency matches (true for macOS 22px per-pixel alpha, false for Win11 8px Acrylic).
+        if (IsLoaded && mac != AllowsTransparency && RecreateWindowRequested is not null)
+        {
+            RecreateWindowRequested.Invoke(this, (_isSettingsOpen, _isStyleOpen, Left, Top));
+            return;
+        }
+
         double corner = mac ? 22.0 : 8.0;
-
         WindowSurface.CornerRadius = new CornerRadius(corner);
-
-        // Detach WPF WindowChrome in macOS mode so WindowChrome does not overwrite SetWindowRgn or re-apply GlassFrameThickness=-1
-        if (mac)
-        {
-            if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is not null)
-                System.Windows.Shell.WindowChrome.SetWindowChrome(this, null);
-        }
-        else
-        {
-            if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is null)
-            {
-                System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
-                {
-                    GlassFrameThickness = new Thickness(-1),
-                    CaptionHeight = 0,
-                    ResizeBorderThickness = new Thickness(0),
-                    CornerRadius = new CornerRadius(8)
-                });
-            }
-        }
 
         MacOsWindowRim.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;
         TrafficLightsPanel.Visibility = mac ? Visibility.Visible : Visibility.Collapsed;
